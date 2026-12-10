@@ -18,6 +18,9 @@ import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.StrategyRunRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -34,6 +37,7 @@ import org.mockito.ArgumentCaptor;
 class Intraday70PBounceNotificationFlowTest {
 
   private IntradayPriceRepository intradayPriceRepository;
+  private StrategyRunRepository strategyRunRepository;
   private TelegramNotificationService notificationService;
   private NiftyOptionSelectorService niftyOptionSelectorService;
   private Intraday70PBounceStrategy strategy;
@@ -43,15 +47,20 @@ class Intraday70PBounceNotificationFlowTest {
   @BeforeEach
   void setUp() {
     intradayPriceRepository = mock(IntradayPriceRepository.class);
+    strategyRunRepository = mock(StrategyRunRepository.class);
+    when(strategyRunRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     notificationService = mock(TelegramNotificationService.class);
     niftyOptionSelectorService = mock(NiftyOptionSelectorService.class);
     NotificationTemplateEngine notificationTemplateEngine = new NotificationTemplateEngine();
+    ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     strategy =
         new Intraday70PBounceStrategy(
             intradayPriceRepository,
+            strategyRunRepository,
             notificationService,
             niftyOptionSelectorService,
-            notificationTemplateEngine);
+            notificationTemplateEngine,
+            objectMapper);
 
     niftyTicker =
         Ticker.builder()

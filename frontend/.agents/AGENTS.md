@@ -2,7 +2,7 @@
 
 ## Tech Stack
 - React 19, TypeScript 5.7, Vite 8, TailwindCSS 4, Lucide React, Lightweight Charts 5.
-- Dev server runs on port `5174` (proxying `/api` to `http://localhost:8081`).
+- Dev server runs on port `5176` (proxying `/api` to `http://localhost:8081`).
 
 ## Architecture & Layout
 - Single-screen Intraday trading dashboard (no tabs, no swing/daily modals).

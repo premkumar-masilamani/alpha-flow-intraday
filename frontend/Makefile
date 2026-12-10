@@ -12,7 +12,7 @@ export NODE_OPTIONS=--max-old-space-size=4096
 all: dev
 
 dev:
-	@echo "Starting development environment on port 5174..."
+	@echo "Starting development environment on port 5176..."
 	$(NPM) run dev
 
 test:

@@ -14,6 +14,7 @@ import com.alphaflow.engine.downloaders.AngelOneDownloader;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.Intraday70PBounceStrategy;
+import com.alphaflow.engine.strategies.StrategyExecutionService;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
 import java.math.BigDecimal;
@@ -34,6 +35,7 @@ class IntradaySchedulerTest {
   private AngelOneDownloader downloader;
   private Intraday70PBounceStrategy strategy;
   private AngelOneScripMasterManager scripMasterManager;
+  private StrategyExecutionService strategyExecutionService;
   private IntradayScheduler scheduler;
   private Ticker niftyTicker;
   private LiveQuote liveQuote;
@@ -41,6 +43,7 @@ class IntradaySchedulerTest {
   @BeforeEach
   void setUp() {
     TradingCalendarService.clearHolidays();
+    TradingCalendarService.setTradingDayOverride(true);
     config = new AngelOneConfig();
     config.setSessionStartTime(LocalTime.MIN);
     config.setSessionEndTime(LocalTime.MAX);
@@ -48,7 +51,10 @@ class IntradaySchedulerTest {
     downloader = mock(AngelOneDownloader.class);
     strategy = mock(Intraday70PBounceStrategy.class);
     scripMasterManager = mock(AngelOneScripMasterManager.class);
-    scheduler = new IntradayScheduler(config, downloader, strategy, scripMasterManager);
+    strategyExecutionService = mock(StrategyExecutionService.class);
+    scheduler =
+        new IntradayScheduler(
+            config, downloader, strategy, scripMasterManager, strategyExecutionService);
 
     niftyTicker =
         Ticker.builder()
@@ -94,6 +100,7 @@ class IntradaySchedulerTest {
     scheduler.runOnStartup();
     verify(scripMasterManager, times(1)).preWarmScripMaster();
     verify(downloader, times(1)).downloadAndPersistIntradayPrices();
+    verify(strategyExecutionService, times(1)).runAllStrategiesOnStartup();
   }
 
   @Test
@@ -146,6 +153,7 @@ class IntradaySchedulerTest {
 
   @Test
   void testMarketSessionClosedSkipsLiveQuoteUpdate() {
+    TradingCalendarService.setTradingDayOverride(false);
     TradingCalendarService.setHolidays(Map.of(LocalDate.now(), "Test Holiday"));
 
     scheduler.runLiveQuoteUpdate();

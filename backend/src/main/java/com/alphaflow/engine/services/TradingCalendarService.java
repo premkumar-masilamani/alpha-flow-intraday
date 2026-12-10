@@ -22,6 +22,7 @@ public class TradingCalendarService {
 
   private static final Set<LocalDate> HOLIDAYS = new HashSet<>();
   private static final Map<LocalDate, String> HOLIDAY_NAMES = new HashMap<>();
+  private static Boolean tradingDayOverride = null;
 
   private final MarketHolidayRepository marketHolidayRepository;
 
@@ -61,6 +62,11 @@ public class TradingCalendarService {
   public static synchronized void clearHolidays() {
     HOLIDAYS.clear();
     HOLIDAY_NAMES.clear();
+    tradingDayOverride = null;
+  }
+
+  public static synchronized void setTradingDayOverride(Boolean override) {
+    tradingDayOverride = override;
   }
 
   public static synchronized void setHolidays(Map<LocalDate, String> holidays) {
@@ -80,6 +86,9 @@ public class TradingCalendarService {
   }
 
   public static boolean isTradingDay(LocalDate date) {
+    if (tradingDayOverride != null) {
+      return tradingDayOverride;
+    }
     DayOfWeek dayOfWeek = date.getDayOfWeek();
     if (dayOfWeek != DayOfWeek.SATURDAY && dayOfWeek != DayOfWeek.SUNDAY) {
       return !HOLIDAYS.contains(date);

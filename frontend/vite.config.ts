@@ -7,7 +7,7 @@ export default defineConfig({
   envDir: '../',
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   server: {
-    port: 5174,
+    port: 5176,
     strictPort: true,
     proxy: {
       '/api': {

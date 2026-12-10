@@ -1,13 +1,9 @@
 package com.alphaflow.engine.services;
 
-import com.alphaflow.common.exceptions.NotificationException;
 import com.alphaflow.engine.configs.TelegramConfig;
-import com.alphaflow.persistence.entities.NotificationLog;
-import com.alphaflow.persistence.repositories.NotificationLogRepository;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.OffsetDateTime;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -24,14 +20,11 @@ public class TelegramNotificationService {
           '_', '*', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!');
 
   private final TelegramConfig telegramConfig;
-  private final NotificationLogRepository notificationLogRepository;
   private final RestClient restClient;
 
   @Autowired
-  public TelegramNotificationService(
-      TelegramConfig telegramConfig, NotificationLogRepository notificationLogRepository) {
+  public TelegramNotificationService(TelegramConfig telegramConfig) {
     this.telegramConfig = telegramConfig;
-    this.notificationLogRepository = notificationLogRepository;
     this.restClient = RestClient.builder().build();
   }
 
@@ -51,7 +44,7 @@ public class TelegramNotificationService {
     }
   }
 
-  public void sendNotification(String message) {
+  public boolean sendNotification(String message) {
     if (message != null) {
       int maxLength = telegramConfig.getMaxMessageLength();
       String messageToSend;
@@ -62,29 +55,13 @@ public class TelegramNotificationService {
       }
 
       String targetUri = resolveTargetUri(messageToSend);
-      String error = null;
-      Exception capturedException = null;
-
       try {
         restClient.get().uri(URI.create(targetUri)).retrieve().toBodilessEntity();
-      } catch (Exception exception) {
-        error = exception.getMessage();
-        capturedException = exception;
-      }
-
-      NotificationLog notificationLog =
-          NotificationLog.builder()
-              .message(message)
-              .error(error)
-              .createdAt(OffsetDateTime.now())
-              .build();
-      notificationLogRepository.save(notificationLog);
-
-      if (capturedException == null) {
         log.info("Telegram notification sent successfully.");
-      } else {
-        log.error("Failed to send Telegram notification: {}", error);
-        throw new NotificationException("Failed to send Telegram notification", capturedException);
+        return true;
+      } catch (Exception exception) {
+        log.error("Failed to send Telegram notification: {}", exception.getMessage(), exception);
+        return false;
       }
     } else {
       log.error("Notification message cannot be null");
