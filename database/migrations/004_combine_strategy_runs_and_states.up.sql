@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS strategy_runs (
     strategy_name VARCHAR(100) NOT NULL,
     ticker_id INT8 NOT NULL REFERENCES tickers(ticker_id) ON DELETE CASCADE,
     session_date DATE NOT NULL,
-    notification_sent BOOLEAN NOT NULL DEFAULT false,
+    notification BOOLEAN NOT NULL DEFAULT false,
     state_data JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uk_strategy_runs_session UNIQUE (strategy_name, ticker_id, session_date)
@@ -17,8 +17,9 @@ ALTER TABLE IF EXISTS strategy_runs
     DROP COLUMN IF EXISTS last_processed_time,
     DROP COLUMN IF EXISTS status,
     DROP COLUMN IF EXISTS created_at,
+    DROP COLUMN IF EXISTS notification_sent,
     ADD COLUMN IF NOT EXISTS session_date DATE NOT NULL DEFAULT CURRENT_DATE,
-    ADD COLUMN IF NOT EXISTS notification_sent BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS notification BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS state_data JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 ALTER TABLE IF EXISTS strategy_runs

@@ -50,9 +50,9 @@ public class StrategyRun {
   @Column(name = "session_date", nullable = false)
   private LocalDate sessionDate;
 
-  @Column(name = "notification_sent", nullable = false)
+  @Column(name = "notification", nullable = false)
   @Builder.Default
-  private Boolean notificationSent = false;
+  private Boolean notification = false;
 
   @JdbcTypeCode(SqlTypes.JSON)
   @Column(name = "state_data", columnDefinition = "jsonb", nullable = false)

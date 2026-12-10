@@ -37,7 +37,7 @@ class StrategyRunTest {
             .strategyName("INTRADAY_70P_BOUNCE")
             .ticker(ticker)
             .sessionDate(sessionDate)
-            .notificationSent(true)
+            .notification(true)
             .stateData(stateData)
             .updatedAt(now)
             .build();
@@ -46,7 +46,7 @@ class StrategyRunTest {
     assertEquals("INTRADAY_70P_BOUNCE", run.getStrategyName());
     assertEquals(ticker, run.getTicker());
     assertEquals(sessionDate, run.getSessionDate());
-    assertTrue(run.getNotificationSent());
+    assertTrue(run.getNotification());
     assertEquals(stateData, run.getStateData());
     assertEquals(now, run.getUpdatedAt());
     assertNotNull(run.toString());

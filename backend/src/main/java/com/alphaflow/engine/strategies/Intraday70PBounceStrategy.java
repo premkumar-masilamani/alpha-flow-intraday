@@ -135,7 +135,7 @@ public class Intraday70PBounceStrategy {
   private void persistStrategyRun(
       Ticker ticker, LocalDate sessionDate, Intraday70PBounceStrategyState state) {
     Map<String, Object> stateData = serializeState(state);
-    boolean notificationSent =
+    boolean notification =
         Boolean.TRUE.equals(state.getBearBreachNotificationSent())
             || Boolean.TRUE.equals(state.getBearReversalNotificationSent())
             || Boolean.TRUE.equals(state.getBullBreachNotificationSent())
@@ -150,13 +150,13 @@ public class Intraday70PBounceStrategy {
                         .strategyName(STRATEGY_NAME)
                         .ticker(ticker)
                         .sessionDate(sessionDate)
-                        .notificationSent(notificationSent)
+                        .notification(notification)
                         .stateData(stateData)
                         .updatedAt(OffsetDateTime.now())
                         .build());
 
     strategyRun.setStateData(stateData);
-    strategyRun.setNotificationSent(notificationSent);
+    strategyRun.setNotification(notification);
     strategyRun.setUpdatedAt(OffsetDateTime.now());
     strategyRunRepository.save(strategyRun);
   }
