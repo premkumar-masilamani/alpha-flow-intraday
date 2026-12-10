@@ -25,7 +25,7 @@ class StrategyRunTest {
 
     LocalDate sessionDate = LocalDate.of(2026, 11, 20);
     OffsetDateTime now = OffsetDateTime.now();
-    Map<String, Object> stateData =
+    Map<String, Object> state =
         Map.of(
             "bearBreachDetected", true,
             "bearLowestPrice", "24750.0000",
@@ -38,7 +38,7 @@ class StrategyRunTest {
             .ticker(ticker)
             .sessionDate(sessionDate)
             .notification(true)
-            .stateData(stateData)
+            .state(state)
             .updatedAt(now)
             .build();
 
@@ -47,7 +47,7 @@ class StrategyRunTest {
     assertEquals(ticker, run.getTicker());
     assertEquals(sessionDate, run.getSessionDate());
     assertTrue(run.getNotification());
-    assertEquals(stateData, run.getStateData());
+    assertEquals(state, run.getState());
     assertEquals(now, run.getUpdatedAt());
     assertNotNull(run.toString());
   }

@@ -1,3 +1,4 @@
+DROP INDEX IF EXISTS idx_strategy_runs_state;
 DROP INDEX IF EXISTS idx_strategy_runs_data;
 DROP INDEX IF EXISTS idx_strategy_runs_lookup;
 
@@ -5,7 +6,7 @@ ALTER TABLE IF EXISTS strategy_runs
     DROP CONSTRAINT IF EXISTS uk_strategy_runs_session,
     DROP COLUMN IF EXISTS session_date,
     DROP COLUMN IF EXISTS notification,
-    DROP COLUMN IF EXISTS state_data,
+    DROP COLUMN IF EXISTS state,
     ADD COLUMN IF NOT EXISTS last_run_date DATE NOT NULL DEFAULT CURRENT_DATE,
     ADD COLUMN IF NOT EXISTS last_processed_time TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'COMPLETED';

@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS strategy_runs (
     ticker_id INT8 NOT NULL REFERENCES tickers(ticker_id) ON DELETE CASCADE,
     session_date DATE NOT NULL,
     notification BOOLEAN NOT NULL DEFAULT false,
-    state_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    state JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uk_strategy_runs_session UNIQUE (strategy_name, ticker_id, session_date)
 );
@@ -18,9 +18,10 @@ ALTER TABLE IF EXISTS strategy_runs
     DROP COLUMN IF EXISTS status,
     DROP COLUMN IF EXISTS created_at,
     DROP COLUMN IF EXISTS notification_sent,
+    DROP COLUMN IF EXISTS state_data,
     ADD COLUMN IF NOT EXISTS session_date DATE NOT NULL DEFAULT CURRENT_DATE,
     ADD COLUMN IF NOT EXISTS notification BOOLEAN NOT NULL DEFAULT false,
-    ADD COLUMN IF NOT EXISTS state_data JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ADD COLUMN IF NOT EXISTS state JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 ALTER TABLE IF EXISTS strategy_runs
     ALTER COLUMN session_date DROP DEFAULT;
@@ -37,4 +38,5 @@ END $$;
 
 DROP INDEX IF EXISTS idx_strategy_runs_lookup;
 CREATE INDEX IF NOT EXISTS idx_strategy_runs_lookup ON strategy_runs (strategy_name, ticker_id, session_date DESC);
-CREATE INDEX IF NOT EXISTS idx_strategy_runs_data ON strategy_runs USING gin (state_data);
+DROP INDEX IF EXISTS idx_strategy_runs_data;
+CREATE INDEX IF NOT EXISTS idx_strategy_runs_state ON strategy_runs USING gin (state);

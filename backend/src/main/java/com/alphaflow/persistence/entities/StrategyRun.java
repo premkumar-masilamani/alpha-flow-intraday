@@ -55,9 +55,9 @@ public class StrategyRun {
   private Boolean notification = false;
 
   @JdbcTypeCode(SqlTypes.JSON)
-  @Column(name = "state_data", columnDefinition = "jsonb", nullable = false)
+  @Column(name = "state", columnDefinition = "jsonb", nullable = false)
   @Builder.Default
-  private Map<String, Object> stateData = new HashMap<>();
+  private Map<String, Object> state = new HashMap<>();
 
   @Column(name = "updated_at", nullable = false)
   @Builder.Default

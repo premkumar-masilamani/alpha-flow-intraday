@@ -116,7 +116,7 @@ public class Intraday70PBounceStrategy {
         strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
             STRATEGY_NAME, ticker, sessionDate);
     if (existing.isPresent()) {
-      return deserializeState(existing.get().getStateData());
+      return deserializeState(existing.get().getState());
     } else {
       Optional<PriceBar> previousDayData = fetchPreviousTradingDayData(ticker, sessionDate);
       if (previousDayData.isPresent()) {
@@ -134,7 +134,7 @@ public class Intraday70PBounceStrategy {
 
   private void persistStrategyRun(
       Ticker ticker, LocalDate sessionDate, Intraday70PBounceStrategyState state) {
-    Map<String, Object> stateData = serializeState(state);
+    Map<String, Object> serializedState = serializeState(state);
     boolean notification =
         Boolean.TRUE.equals(state.getBearBreachNotificationSent())
             || Boolean.TRUE.equals(state.getBearReversalNotificationSent())
@@ -151,11 +151,11 @@ public class Intraday70PBounceStrategy {
                         .ticker(ticker)
                         .sessionDate(sessionDate)
                         .notification(notification)
-                        .stateData(stateData)
+                        .state(serializedState)
                         .updatedAt(OffsetDateTime.now())
                         .build());
 
-    strategyRun.setStateData(stateData);
+    strategyRun.setState(serializedState);
     strategyRun.setNotification(notification);
     strategyRun.setUpdatedAt(OffsetDateTime.now());
     strategyRunRepository.save(strategyRun);
