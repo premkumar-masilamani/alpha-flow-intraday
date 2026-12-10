@@ -28,6 +28,6 @@ You can also run each service in its own terminal without installing `mprocs`:
 ```bash
 make run_database      # Start Postgres (port 5433), apply migrations, and load seed data
 make run_backend       # Start Spring Boot backend (port 8081) with live reload
-make run_frontend      # Start Vite frontend dev server (port 5174)
+make run_frontend      # Start Vite frontend dev server (port 5176)
 make connect_database  # Open interactive psql session
 ```

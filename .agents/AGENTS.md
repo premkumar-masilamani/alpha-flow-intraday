@@ -52,7 +52,7 @@ database/          # Postgres 16 / Docker / migrate
 - **Intraday Engine Independence**: `alpha-flow-intraday` operates exclusively on 15M candles (`intraday_prices`), `live_quotes`, `tickers`, `market_holidays`, and `strategy_runs`. There is no `daily_prices` table; previous day high (PDH), low (PDL), and close (PDC) are computed directly from the prior trading day's 15-minute candles via `intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc`.
 - **Dedicated Port Alignments**:
   - Backend: `8081`
-  - Frontend: `5174` (Vite, strictPort, proxying `/api` -> `http://localhost:8081`)
+  - Frontend: `5176` (Vite, strictPort, proxying `/api` -> `http://localhost:8081`)
   - PostgreSQL Database: `5433` (Database name: `alphaflow_intraday`)
 - **Single-Screen Intraday UI**: The root screen directly displays the 15-minute trading dashboard with session traversal (`<` and `>`), 15M candlestick chart, PriceSummaryBanner, and market status badge. Tab switchers and swing/positional modals are removed.
 
