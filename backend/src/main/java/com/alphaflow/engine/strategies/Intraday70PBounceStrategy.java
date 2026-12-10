@@ -13,11 +13,9 @@ import com.alphaflow.engine.strategies.options.enums.OptionType;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.StrategyRun;
-import com.alphaflow.persistence.entities.StrategyState;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
-import com.alphaflow.persistence.repositories.StrategyStateRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -47,7 +45,6 @@ public class Intraday70PBounceStrategy {
       DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH);
 
   private final IntradayPriceRepository intradayPriceRepository;
-  private final StrategyStateRepository strategyStateRepository;
   private final StrategyRunRepository strategyRunRepository;
   private final TelegramNotificationService notificationService;
   private final NiftyOptionSelectorService niftyOptionSelectorService;
@@ -58,14 +55,12 @@ public class Intraday70PBounceStrategy {
 
   public Intraday70PBounceStrategy(
       IntradayPriceRepository intradayPriceRepository,
-      StrategyStateRepository strategyStateRepository,
       StrategyRunRepository strategyRunRepository,
       TelegramNotificationService notificationService,
       NiftyOptionSelectorService niftyOptionSelectorService,
       NotificationTemplateEngine notificationTemplateEngine,
       ObjectMapper objectMapper) {
     this.intradayPriceRepository = intradayPriceRepository;
-    this.strategyStateRepository = strategyStateRepository;
     this.strategyRunRepository = strategyRunRepository;
     this.notificationService = notificationService;
     this.niftyOptionSelectorService = niftyOptionSelectorService;
@@ -96,8 +91,7 @@ public class Intraday70PBounceStrategy {
       evaluateBearCaseLive(ticker, liveQuote, state, currentPrice, previousDayLow);
       evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
 
-      persistStrategyState(ticker, sessionDate, state);
-      updateStrategyRun(ticker, sessionDate, liveQuote.getQuoteTime());
+      persistStrategyRun(ticker, sessionDate, state);
     }
     return state;
   }
@@ -110,7 +104,7 @@ public class Intraday70PBounceStrategy {
         evaluateBearCandle(ticker, candle, state);
         evaluateBullCandle(ticker, candle, state);
       }
-      persistStrategyState(ticker, sessionDate, state);
+      persistStrategyRun(ticker, sessionDate, state);
       stateMap.put(ticker.getTickerId(), state);
     }
     return state;
@@ -118,8 +112,8 @@ public class Intraday70PBounceStrategy {
 
   private Intraday70PBounceStrategyState resolveStrategyState(
       Ticker ticker, LocalDate sessionDate) {
-    Optional<StrategyState> existing =
-        strategyStateRepository.findByStrategyNameAndTickerAndSessionDate(
+    Optional<StrategyRun> existing =
+        strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
             STRATEGY_NAME, ticker, sessionDate);
     if (existing.isPresent()) {
       return deserializeState(existing.get().getStateData());
@@ -130,7 +124,7 @@ public class Intraday70PBounceStrategy {
         Intraday70PBounceStrategyState newState =
             new Intraday70PBounceStrategyState(
                 sessionDate, priceBar.date(), priceBar.high(), priceBar.low());
-        persistStrategyState(ticker, sessionDate, newState);
+        persistStrategyRun(ticker, sessionDate, newState);
         return newState;
       } else {
         return new Intraday70PBounceStrategyState(sessionDate);
@@ -138,7 +132,7 @@ public class Intraday70PBounceStrategy {
     }
   }
 
-  private void persistStrategyState(
+  private void persistStrategyRun(
       Ticker ticker, LocalDate sessionDate, Intraday70PBounceStrategyState state) {
     Map<String, Object> stateData = serializeState(state);
     boolean notificationSent =
@@ -147,25 +141,24 @@ public class Intraday70PBounceStrategy {
             || Boolean.TRUE.equals(state.getBullBreachNotificationSent())
             || Boolean.TRUE.equals(state.getBullReversalNotificationSent());
 
-    StrategyState strategyState =
-        strategyStateRepository
+    StrategyRun strategyRun =
+        strategyRunRepository
             .findByStrategyNameAndTickerAndSessionDate(STRATEGY_NAME, ticker, sessionDate)
             .orElseGet(
                 () ->
-                    StrategyState.builder()
+                    StrategyRun.builder()
                         .strategyName(STRATEGY_NAME)
                         .ticker(ticker)
                         .sessionDate(sessionDate)
                         .notificationSent(notificationSent)
                         .stateData(stateData)
-                        .createdAt(OffsetDateTime.now())
                         .updatedAt(OffsetDateTime.now())
                         .build());
 
-    strategyState.setStateData(stateData);
-    strategyState.setNotificationSent(notificationSent);
-    strategyState.setUpdatedAt(OffsetDateTime.now());
-    strategyStateRepository.save(strategyState);
+    strategyRun.setStateData(stateData);
+    strategyRun.setNotificationSent(notificationSent);
+    strategyRun.setUpdatedAt(OffsetDateTime.now());
+    strategyRunRepository.save(strategyRun);
   }
 
   private Map<String, Object> serializeState(Intraday70PBounceStrategyState state) {
@@ -357,29 +350,6 @@ public class Intraday70PBounceStrategy {
         recommendedOption.ifPresent(opt -> state.setBullRecommendedOption(opt.tradingSymbol()));
       }
     }
-  }
-
-  private void updateStrategyRun(
-      Ticker ticker, LocalDate sessionDate, OffsetDateTime processedTime) {
-    StrategyRun strategyRun =
-        strategyRunRepository
-            .findByStrategyNameAndTicker(STRATEGY_NAME, ticker)
-            .orElseGet(
-                () ->
-                    StrategyRun.builder()
-                        .strategyName(STRATEGY_NAME)
-                        .ticker(ticker)
-                        .lastRunDate(sessionDate)
-                        .lastProcessedTime(processedTime)
-                        .status("COMPLETED")
-                        .updatedAt(OffsetDateTime.now())
-                        .build());
-
-    strategyRun.setLastRunDate(sessionDate);
-    strategyRun.setLastProcessedTime(processedTime);
-    strategyRun.setStatus("COMPLETED");
-    strategyRun.setUpdatedAt(OffsetDateTime.now());
-    strategyRunRepository.save(strategyRun);
   }
 
   private Optional<RecommendedOptionDto> fetchOptionRecommendation(

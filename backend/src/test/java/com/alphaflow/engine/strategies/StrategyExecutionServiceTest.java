@@ -26,7 +26,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class StrategyExecutionServiceTest {
 
@@ -40,6 +39,7 @@ class StrategyExecutionServiceTest {
   @BeforeEach
   void setUp() {
     TradingCalendarService.clearHolidays();
+    TradingCalendarService.setTradingDayOverride(true);
     tickerRepository = mock(TickerRepository.class);
     intradayPriceRepository = mock(IntradayPriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
@@ -70,7 +70,7 @@ class StrategyExecutionServiceTest {
   @Test
   void testRunAllStrategiesOnStartup_NoExistingRun_BackfillsFromOldestDate() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
-    when(strategyRunRepository.findByStrategyNameAndTicker(
+    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
             eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
 
@@ -102,14 +102,6 @@ class StrategyExecutionServiceTest {
 
     verify(intraday70PBounceStrategy, times(1))
         .replaySession(eq(activeTicker), eq(oldestDate), any());
-
-    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
-    verify(strategyRunRepository).save(runCaptor.capture());
-    StrategyRun savedRun = runCaptor.getValue();
-    org.junit.jupiter.api.Assertions.assertEquals(
-        Intraday70PBounceStrategy.STRATEGY_NAME, savedRun.getStrategyName());
-    org.junit.jupiter.api.Assertions.assertEquals(activeTicker, savedRun.getTicker());
-    org.junit.jupiter.api.Assertions.assertEquals("COMPLETED", savedRun.getStatus());
   }
 
   @Test
@@ -120,13 +112,12 @@ class StrategyExecutionServiceTest {
             .strategyRunId(10L)
             .strategyName(Intraday70PBounceStrategy.STRATEGY_NAME)
             .ticker(activeTicker)
-            .lastRunDate(lastRunDate)
-            .status("COMPLETED")
+            .sessionDate(lastRunDate)
             .updatedAt(OffsetDateTime.now())
             .build();
 
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
-    when(strategyRunRepository.findByStrategyNameAndTicker(
+    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
             eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.of(existingRun));
 
@@ -152,13 +143,12 @@ class StrategyExecutionServiceTest {
         .findFirstByTickerAndTimeframeOrderByPriceTimeAsc(any(), any());
     verify(intraday70PBounceStrategy, times(1))
         .replaySession(eq(activeTicker), eq(lastRunDate), any());
-    verify(strategyRunRepository).save(existingRun);
   }
 
   @Test
   void testRunAllStrategiesOnStartup_NoCandles_HandlesGracefully() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
-    when(strategyRunRepository.findByStrategyNameAndTicker(
+    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
             eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
     when(intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
@@ -168,6 +158,5 @@ class StrategyExecutionServiceTest {
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
     verify(intraday70PBounceStrategy, never()).replaySession(any(), any(), any());
-    verify(strategyRunRepository, never()).save(any());
   }
 }

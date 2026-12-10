@@ -51,18 +51,19 @@ public class StrategyExecutionService {
   public void runStrategyForTicker(Ticker ticker) {
     String strategyName = Intraday70PBounceStrategy.STRATEGY_NAME;
     Optional<StrategyRun> existingRun =
-        strategyRunRepository.findByStrategyNameAndTicker(strategyName, ticker);
+        strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
+            strategyName, ticker);
 
     LocalDate today = LocalDate.now(MarketConfig.IST_ZONE);
 
     if (existingRun.isPresent()) {
-      LocalDate lastRunDate = existingRun.get().getLastRunDate();
+      LocalDate lastRunDate = existingRun.get().getSessionDate();
       log.info(
           "Resuming strategy {} for ticker {} from last run date {}",
           strategyName,
           ticker.getTickerSymbol(),
           lastRunDate);
-      executeHistoricalRange(ticker, strategyName, lastRunDate, today);
+      executeHistoricalRange(ticker, lastRunDate, today);
     } else {
       Optional<IntradayPrice> oldestPrice =
           intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
@@ -76,7 +77,7 @@ public class StrategyExecutionService {
             strategyName,
             ticker.getTickerSymbol(),
             oldestDate);
-        executeHistoricalRange(ticker, strategyName, oldestDate, today);
+        executeHistoricalRange(ticker, oldestDate, today);
       } else {
         log.warn(
             "No 15M candles found for ticker {}. Skipping initial backfill.",
@@ -85,10 +86,8 @@ public class StrategyExecutionService {
     }
   }
 
-  private void executeHistoricalRange(
-      Ticker ticker, String strategyName, LocalDate startDate, LocalDate endDate) {
+  private void executeHistoricalRange(Ticker ticker, LocalDate startDate, LocalDate endDate) {
     LocalDate currentDate = startDate;
-    LocalDate latestCompletedDate = startDate;
 
     while (!currentDate.isAfter(endDate)) {
       if (TradingCalendarService.isTradingDay(currentDate)) {
@@ -103,7 +102,6 @@ public class StrategyExecutionService {
 
         if (!sessionCandles.isEmpty()) {
           intraday70PBounceStrategy.replaySession(ticker, currentDate, sessionCandles);
-          latestCompletedDate = currentDate;
         } else {
           log.debug(
               "No 15M candles for ticker {} on session date {}",
@@ -113,27 +111,5 @@ public class StrategyExecutionService {
       }
       currentDate = currentDate.plusDays(1);
     }
-
-    updateStrategyRun(ticker, strategyName, latestCompletedDate);
-  }
-
-  private void updateStrategyRun(Ticker ticker, String strategyName, LocalDate lastRunDate) {
-    StrategyRun strategyRun =
-        strategyRunRepository
-            .findByStrategyNameAndTicker(strategyName, ticker)
-            .orElseGet(
-                () ->
-                    StrategyRun.builder()
-                        .strategyName(strategyName)
-                        .ticker(ticker)
-                        .lastRunDate(lastRunDate)
-                        .status("COMPLETED")
-                        .updatedAt(OffsetDateTime.now())
-                        .build());
-
-    strategyRun.setLastRunDate(lastRunDate);
-    strategyRun.setStatus("COMPLETED");
-    strategyRun.setUpdatedAt(OffsetDateTime.now());
-    strategyRunRepository.save(strategyRun);
   }
 }

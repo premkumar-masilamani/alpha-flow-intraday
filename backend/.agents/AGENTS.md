@@ -200,7 +200,7 @@ if (dailyBars.size() >= MIN_BARS) {
   - Explicitly annotate single-abstract-method service interfaces with `@FunctionalInterface` to comply with PMD's `ImplicitFunctionalInterface` rule.
   - Always provide an explicit character set (e.g. `StandardCharsets.UTF_8`) to `String.getBytes(...)` in tests and network handlers to conform to PMD's `RelianceOnDefaultCharset` check.
 - **Notification Delivery Status**:
-  - Strategy notification dispatch status is preserved directly via boolean flags (e.g. `bear_breach_notification_sent`, `bear_reversal_notification_sent`, etc.) on `strategy_states` rather than maintaining a separate `notification_logs` table.
+  - Strategy notification dispatch status and strategy-specific JSONB state are preserved directly on `strategy_runs` (`notification_sent` and `state_data`) rather than maintaining separate `strategy_states` or `notification_logs` tables.
 - **FreeMarker Markdown Template Hygiene**:
   - Keep FreeMarker `.md` notification templates free of inline `<#if ...>` directives when `${...}` placeholders are present, because IDE Markdown LaTeX parsers treat text between `$` symbols as math mode and flag `#` as a macro parameter error.
   - Keep `TelegramNotificationService.escape(...)` directly inside `TelegramNotificationService` rather than in a separate single-method helper class.

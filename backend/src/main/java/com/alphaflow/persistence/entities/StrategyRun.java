@@ -11,6 +11,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -18,6 +20,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "strategy_runs")
@@ -43,14 +47,17 @@ public class StrategyRun {
   @JoinColumn(name = "ticker_id", nullable = false)
   private Ticker ticker;
 
-  @Column(name = "last_run_date", nullable = false)
-  private LocalDate lastRunDate;
+  @Column(name = "session_date", nullable = false)
+  private LocalDate sessionDate;
 
-  @Column(name = "last_processed_time")
-  private OffsetDateTime lastProcessedTime;
+  @Column(name = "notification_sent", nullable = false)
+  @Builder.Default
+  private Boolean notificationSent = false;
 
-  @Column(name = "status", nullable = false, length = 50)
-  private String status;
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "state_data", columnDefinition = "jsonb", nullable = false)
+  @Builder.Default
+  private Map<String, Object> stateData = new HashMap<>();
 
   @Column(name = "updated_at", nullable = false)
   @Builder.Default
