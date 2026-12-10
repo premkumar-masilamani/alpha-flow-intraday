@@ -72,6 +72,13 @@ connect_database:
 	docker exec -it $(POSTGRES_DB) psql -U $(POSTGRES_USER) -d $(POSTGRES_DB)
 
 clean:
+	@echo "You are about to delete the following resources:"
+	@echo "  - Container: $(POSTGRES_DB)"
+	@echo "  - Volume:    $(DOCKER_POSTGRES_VOLUME)"
+	@echo "  - Network:   $(DOCKER_NETWORK_NAME)"
+	@echo ""
+	@printf "Are you sure you want to delete these? (yes/no): " && read ans && [ "$$ans" = "yes" ] || (echo "Aborted." && exit 1)
+	@printf "Please type 'delete' to confirm irreversible removal: " && read ans && [ "$$ans" = "delete" ] || (echo "Aborted." && exit 1)
 	@echo "Cleaning up containers, volumes, and network..."
 	-docker rm -f $(POSTGRES_DB) >/dev/null 2>&1 || true
 	-docker volume rm -f $(DOCKER_POSTGRES_VOLUME) >/dev/null 2>&1 || true
