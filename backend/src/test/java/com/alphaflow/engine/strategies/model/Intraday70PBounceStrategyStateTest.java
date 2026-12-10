@@ -97,12 +97,12 @@ class Intraday70PBounceStrategyStateTest {
             .previousTradingDate(previousTradingDate)
             .previousDayHigh(high)
             .previousDayLow(low)
-            .bearBreachNotified(true)
+            .bearBreachDetected(true)
             .bearLowestPrice(lowestPrice)
-            .bearReversalNotified(false)
-            .bullBreachNotified(false)
+            .bearReversalDetected(false)
+            .bullBreachDetected(false)
             .bullHighestPrice(highestPrice)
-            .bullReversalNotified(true)
+            .bullReversalDetected(true)
             .build();
 
     assertEquals(sessionDate, state.getSessionDate());
@@ -128,12 +128,12 @@ class Intraday70PBounceStrategyStateTest {
             .previousTradingDate(LocalDate.of(2026, 10, 14))
             .previousDayHigh(new BigDecimal("24500.00"))
             .previousDayLow(new BigDecimal("23900.00"))
-            .bearBreachNotified(true)
+            .bearBreachDetected(true)
             .bearLowestPrice(new BigDecimal("23950.00"))
-            .bearReversalNotified(true)
-            .bullBreachNotified(true)
+            .bearReversalDetected(true)
+            .bullBreachDetected(true)
             .bullHighestPrice(new BigDecimal("24550.00"))
-            .bullReversalNotified(true)
+            .bullReversalDetected(true)
             .build();
 
     state.resetForNewSession(nextDate);
