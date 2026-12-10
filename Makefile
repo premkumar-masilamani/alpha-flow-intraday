@@ -10,11 +10,11 @@ endif
 
 .PHONY: all run run_database connect_database run_backend run_frontend test lint
 
-all: run_backend
+all: run
 
-run: run_database
+run:
 	@command -v mprocs >/dev/null 2>&1 || { echo "mprocs is not installed. Run: brew install mprocs"; exit 1; }
-	@mprocs --config mprocs.yaml
+	@mprocs --config mprocs.json
 
 run_database:
 	@echo "Starting the database on port $(POSTGRES_PORT)..."

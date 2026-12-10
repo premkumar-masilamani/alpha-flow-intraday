@@ -1,0 +1,14 @@
+{
+  "procs": {
+    "backend": {
+      "shell": "make run_backend"
+    },
+    "frontend": {
+      "shell": "make run_frontend"
+    },
+    "database": {
+      "shell": "make connect_database"
+    }
+  },
+  "scrollback": 10000
+}

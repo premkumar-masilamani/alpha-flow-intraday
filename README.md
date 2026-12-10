@@ -10,11 +10,13 @@ For a single-command workflow with separate scrollable log panes for the backend
 brew install mprocs
 ```
 
-Then start the full stack with:
+Then start the backend, frontend, and `psql` panes with:
 
 ```bash
-make run
+make        # or: make run
 ```
+
+*(Ensure PostgreSQL is running first via `make run_database` if not already started.)*
 
 * Use `↑` / `↓` (or `j` / `k`) to switch between **backend**, **frontend**, and **database** panes.
 * Press `i` (or `Ctrl+a`) to focus the interactive `database` (`psql`) terminal; press `Ctrl+a` again to return to the sidebar.
