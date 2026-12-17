@@ -63,10 +63,7 @@ class TradingCalendarServiceTest {
   @Test
   void testHolidaysConfiguration() {
     assertEquals(
-        Set.of(
-            LocalDate.of(2026, 1, 26),
-            LocalDate.of(2026, 8, 15),
-            LocalDate.of(2026, 10, 2)),
+        Set.of(LocalDate.of(2026, 1, 26), LocalDate.of(2026, 8, 15), LocalDate.of(2026, 10, 2)),
         TradingCalendarService.getHolidays());
   }
 
@@ -82,14 +79,12 @@ class TradingCalendarServiceTest {
         Optional.of("Mahatma Gandhi Jayanti"),
         TradingCalendarService.getHolidayName(LocalDate.of(2026, 10, 2)));
     assertEquals(
-        Optional.empty(),
-        TradingCalendarService.getHolidayName(LocalDate.of(2026, 1, 27)));
+        Optional.empty(), TradingCalendarService.getHolidayName(LocalDate.of(2026, 1, 27)));
   }
 
   @Test
   void testSetHolidays() {
-    Map<LocalDate, String> custom =
-        Map.of(LocalDate.of(2026, 12, 25), "Christmas");
+    Map<LocalDate, String> custom = Map.of(LocalDate.of(2026, 12, 25), "Christmas");
     TradingCalendarService.setHolidays(custom);
     assertEquals(Set.of(LocalDate.of(2026, 12, 25)), TradingCalendarService.getHolidays());
     assertEquals(
@@ -162,7 +157,8 @@ class TradingCalendarServiceTest {
         LocalDate.of(2026, 10, 9),
         TradingCalendarService.getPreviousTradingDay(LocalDate.of(2026, 10, 12)));
 
-    // Day after India holiday (Tuesday 2026-01-27 after Republic Day Monday 2026-01-26) -> Friday 2026-01-23
+    // Day after India holiday (Tuesday 2026-01-27 after Republic Day Monday 2026-01-26) -> Friday
+    // 2026-01-23
     assertEquals(
         LocalDate.of(2026, 1, 23),
         TradingCalendarService.getPreviousTradingDay(LocalDate.of(2026, 1, 27)));

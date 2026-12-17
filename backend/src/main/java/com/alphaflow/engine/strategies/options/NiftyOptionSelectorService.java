@@ -125,11 +125,10 @@ public class NiftyOptionSelectorService {
     return instruments.stream()
         .map(AngelOneInstrument::expiry)
         .distinct()
-        .filter(
-            expiry -> {
-              long dte = ChronoUnit.DAYS.between(sessionDate, expiry);
-              return dte >= MIN_DTE && dte <= MAX_DTE;
-            })
+        .filter(expiry -> {
+          long dte = ChronoUnit.DAYS.between(sessionDate, expiry);
+          return dte >= MIN_DTE && dte <= MAX_DTE;
+        })
         .min(Comparator.naturalOrder());
   }
 

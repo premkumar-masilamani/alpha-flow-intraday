@@ -67,7 +67,8 @@ class NotificationTemplateEngineTest {
   void testClearCache() {
     engine.render("notifications/bear_breach.md", Map.of("ticker", "NIFTY"));
     assertDoesNotThrow(() -> engine.clearCache());
-    String resultAfterClear = engine.render("notifications/bear_breach.md", Map.of("ticker", "NIFTY"));
+    String resultAfterClear =
+        engine.render("notifications/bear_breach.md", Map.of("ticker", "NIFTY"));
     assertNotNull(resultAfterClear);
   }
 }

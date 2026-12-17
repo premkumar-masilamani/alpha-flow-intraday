@@ -21,34 +21,26 @@ public class Intraday70PBounceStrategyState {
   private BigDecimal previousDayHigh;
   private BigDecimal previousDayLow;
 
-  @Builder.Default
-  private Boolean bearBreachDetected = false;
+  @Builder.Default private Boolean bearBreachDetected = false;
   private OffsetDateTime bearBreachTime;
   private BigDecimal bearLowestPrice;
-  @Builder.Default
-  private Boolean bearBreachNotificationSent = false;
+  @Builder.Default private Boolean bearBreachNotificationSent = false;
 
-  @Builder.Default
-  private Boolean bearReversalDetected = false;
+  @Builder.Default private Boolean bearReversalDetected = false;
   private OffsetDateTime bearReversalTime;
   private BigDecimal bearReversalPrice;
-  @Builder.Default
-  private Boolean bearReversalNotificationSent = false;
+  @Builder.Default private Boolean bearReversalNotificationSent = false;
   private String bearRecommendedOption;
 
-  @Builder.Default
-  private Boolean bullBreachDetected = false;
+  @Builder.Default private Boolean bullBreachDetected = false;
   private OffsetDateTime bullBreachTime;
   private BigDecimal bullHighestPrice;
-  @Builder.Default
-  private Boolean bullBreachNotificationSent = false;
+  @Builder.Default private Boolean bullBreachNotificationSent = false;
 
-  @Builder.Default
-  private Boolean bullReversalDetected = false;
+  @Builder.Default private Boolean bullReversalDetected = false;
   private OffsetDateTime bullReversalTime;
   private BigDecimal bullReversalPrice;
-  @Builder.Default
-  private Boolean bullReversalNotificationSent = false;
+  @Builder.Default private Boolean bullReversalNotificationSent = false;
   private String bullRecommendedOption;
 
   public Intraday70PBounceStrategyState(LocalDate sessionDate) {

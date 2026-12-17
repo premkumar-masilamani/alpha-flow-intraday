@@ -41,6 +41,7 @@ describe('Header Component', () => {
     });
 
     it('gracefully handles holiday fetch failure', async () => {
+        const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         vi.mocked(api.getCachedMarketHolidays).mockRejectedValueOnce(new Error('Network error'));
 
         render(<Header />);
@@ -50,5 +51,14 @@ describe('Header Component', () => {
 
         const marketStatus = screen.getByText(/Market (Open|Closed)/i);
         expect(marketStatus).toBeInTheDocument();
+
+        await waitFor(() => {
+            expect(consoleWarnSpy).toHaveBeenCalledWith(
+                'Failed to load market holidays in header:',
+                expect.any(Error)
+            );
+        });
+
+        consoleWarnSpy.mockRestore();
     });
 });

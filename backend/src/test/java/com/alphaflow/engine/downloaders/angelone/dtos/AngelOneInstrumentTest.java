@@ -15,14 +15,7 @@ class AngelOneInstrumentTest {
 
     AngelOneInstrument instrument =
         new AngelOneInstrument(
-            "12345",
-            "NIFTY09NOV2625000PE",
-            "NIFTY",
-            expiry,
-            strike,
-            65,
-            "OPTIDX",
-            "NFO");
+            "12345", "NIFTY09NOV2625000PE", "NIFTY", expiry, strike, 65, "OPTIDX", "NFO");
 
     assertEquals("12345", instrument.token());
     assertEquals("NIFTY09NOV2625000PE", instrument.symbol());

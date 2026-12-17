@@ -13,10 +13,7 @@ class RateLimiterTest {
   @Test
   void testAllEndpointThrottlesWithZeroDelay() {
     RateLimiterConfig rateLimiterConfig =
-        RateLimiterConfig.builder()
-            .delayMilliseconds(0L)
-            .interChunkDelayMilliseconds(0L)
-            .build();
+        RateLimiterConfig.builder().delayMilliseconds(0L).interChunkDelayMilliseconds(0L).build();
 
     RateLimiter rateLimiter = new RateLimiter(rateLimiterConfig);
 
@@ -29,9 +26,7 @@ class RateLimiterTest {
   @Test
   void testThrottlePositiveDelay() {
     RateLimiterConfig rateLimiterConfig =
-        RateLimiterConfig.builder()
-            .delayMilliseconds(20L)
-            .build();
+        RateLimiterConfig.builder().delayMilliseconds(20L).build();
 
     RateLimiter rateLimiter = new RateLimiter(rateLimiterConfig);
 
@@ -45,10 +40,7 @@ class RateLimiterTest {
 
   @Test
   void testThrottleExplicitDelayElapsedBranch() {
-    RateLimiterConfig rateLimiterConfig =
-        RateLimiterConfig.builder()
-            .delayMilliseconds(0L)
-            .build();
+    RateLimiterConfig rateLimiterConfig = RateLimiterConfig.builder().delayMilliseconds(0L).build();
 
     RateLimiter rateLimiter = new RateLimiter(rateLimiterConfig);
     AtomicLong tracker = new AtomicLong(0);
@@ -65,9 +57,7 @@ class RateLimiterTest {
   @Test
   void testThrottleInterrupted() {
     RateLimiterConfig rateLimiterConfig =
-        RateLimiterConfig.builder()
-            .delayMilliseconds(1000L)
-            .build();
+        RateLimiterConfig.builder().delayMilliseconds(1000L).build();
 
     RateLimiter rateLimiter = new RateLimiter(rateLimiterConfig);
     AtomicLong tracker = new AtomicLong(System.currentTimeMillis() + 500);

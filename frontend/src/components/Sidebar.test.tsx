@@ -5,11 +5,12 @@ import type { Ticker } from '../services/api';
 
 describe('Sidebar Component', () => {
     const mockTickers: Ticker[] = [
-        { id: 1, symbol: 'NIFTY50', name: 'NIFTY 50' },
-        { id: 2, symbol: 'BANKNIFTY', name: 'BANK NIFTY' },
+        { id: 1, symbol: 'NIFTY50', name: 'NIFTY 50', type: 'INDEX' },
+        { id: 2, symbol: 'BANKNIFTY', name: 'BANK NIFTY', type: 'INDEX' },
+        { id: 3, symbol: 'RELIANCE', name: 'Reliance Industries Ltd.', type: 'STOCK' },
     ];
 
-    it('renders a simple flat list of tickers without category headers', () => {
+    it('groups tickers into IN - INDEX and IN - STOCK collapsible sections', () => {
         render(
             <Sidebar
                 tickers={mockTickers}
@@ -18,18 +19,17 @@ describe('Sidebar Component', () => {
             />
         );
 
-        // Header
         expect(screen.getByText('Tickers')).toBeInTheDocument();
+        expect(screen.getByText('IN - INDEX (2)')).toBeInTheDocument();
+        expect(screen.getByText('IN - STOCK (1)')).toBeInTheDocument();
 
-        // No accordion/category headers
-        expect(screen.queryByText(/IN - STOCK/i)).not.toBeInTheDocument();
-        expect(screen.queryByText(/IN - INDEX/i)).not.toBeInTheDocument();
-
-        // All tickers directly visible
         mockTickers.forEach((ticker) => {
             expect(screen.getByText(ticker.symbol)).toBeInTheDocument();
             expect(screen.getByText(ticker.name)).toBeInTheDocument();
         });
+
+        fireEvent.click(screen.getByText('IN - STOCK (1)'));
+        expect(screen.queryByText('RELIANCE')).not.toBeInTheDocument();
     });
 
     it('renders "None available" when ticker list is empty', () => {

@@ -52,6 +52,8 @@ public interface IntradayPriceRepository extends JpaRepository<IntradayPrice, Lo
   List<IntradayPrice> findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
       Ticker ticker, String timeframe, OffsetDateTime start, OffsetDateTime end);
 
+  List<IntradayPrice> findByTickerAndTimeframeOrderByPriceTimeAsc(Ticker ticker, String timeframe);
+
   Optional<IntradayPrice> findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
       Ticker ticker, String timeframe);
 

@@ -7,7 +7,6 @@ import com.alphaflow.engine.services.TradingCalendarService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -54,13 +53,16 @@ public class AngelOneScripMasterManager {
         (restClientBuilder != null ? restClientBuilder : RestClient.builder()).build();
   }
 
-  @PostConstruct
   public void initializeScripMaster() {
-    log.info("Triggering eager Angel One Scrip Master pre-warm on application startup...");
-    preWarmScripMaster();
+    log.info("Triggering Angel One Scrip Master cache...");
+    cacheScripMaster();
   }
 
-  public void preWarmScripMaster(LocalDate sessionDate) {
+  public void cacheScripMaster() {
+    cacheScripMaster(LocalDate.now(MarketConfig.IST_ZONE));
+  }
+
+  public void cacheScripMaster(LocalDate sessionDate) {
     if (TradingCalendarService.isTradingDay(sessionDate)) {
       if (!sessionDate.equals(cachedSessionDate)) {
         log.info("Eagerly pre-warming Angel One Scrip Master for trading date {}...", sessionDate);
@@ -73,10 +75,6 @@ public class AngelOneScripMasterManager {
           "Skipping Angel One Scrip Master pre-warm: {} is not an active Indian trading day.",
           sessionDate);
     }
-  }
-
-  public void preWarmScripMaster() {
-    preWarmScripMaster(LocalDate.now(MarketConfig.IST_ZONE));
   }
 
   public List<AngelOneInstrument> getNfoOptions(String underlyingName, LocalDate sessionDate) {

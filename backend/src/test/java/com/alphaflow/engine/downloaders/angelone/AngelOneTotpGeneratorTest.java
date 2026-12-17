@@ -43,8 +43,10 @@ class AngelOneTotpGeneratorTest {
 
   @Test
   void testNullOrEmptySecretThrows() {
-    assertThrows(IllegalArgumentException.class, () -> angelOneTotpGenerator.generateTotp(null, 100L));
-    assertThrows(IllegalArgumentException.class, () -> angelOneTotpGenerator.generateTotp("   ", 100L));
+    assertThrows(
+        IllegalArgumentException.class, () -> angelOneTotpGenerator.generateTotp(null, 100L));
+    assertThrows(
+        IllegalArgumentException.class, () -> angelOneTotpGenerator.generateTotp("   ", 100L));
   }
 
   @Test

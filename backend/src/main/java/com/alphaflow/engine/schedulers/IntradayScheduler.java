@@ -45,19 +45,20 @@ public class IntradayScheduler {
   }
 
   @Scheduled(cron = "0 0 9 * * MON-FRI", zone = MarketConfig.TIMEZONE_KOLKATA)
-  public void runScheduledScripMasterPreWarm() {
-    log.info("Starting scheduled daily Angel One Scrip Master pre-warm at 9 AM IST...");
-    angelOneScripMasterManager.preWarmScripMaster();
+  public void runScheduledScripMasterCache() {
+    log.info("Starting Mon-Fri 9 AM scheduler - AngelOne Scrip Master Cache");
+    angelOneScripMasterManager.cacheScripMaster();
   }
 
   @Scheduled(cron = "30 0,15,30,45 9-15 * * MON-FRI", zone = MarketConfig.TIMEZONE_KOLKATA)
   public void runScheduledCandleSync() {
-    log.info("Starting scheduled Angel One 15-minute intraday candle sync...");
+    log.info("Starting 15-minute scheduler - intraday candle data sync");
     syncIntradayCandles();
   }
 
   @Scheduled(cron = "0 * 9-15 * * MON-FRI", zone = MarketConfig.TIMEZONE_KOLKATA)
   public void runScheduledLiveQuoteUpdate() {
+    log.info("Starting 1-minute scheduler - intraday live quote");
     runLiveQuoteUpdate();
   }
 
@@ -65,7 +66,7 @@ public class IntradayScheduler {
   @EventListener(ApplicationReadyEvent.class)
   public void runOnStartup() {
     log.info("Starting initial Angel One intraday sync upon startup...");
-    angelOneScripMasterManager.preWarmScripMaster();
+    angelOneScripMasterManager.cacheScripMaster();
     syncIntradayCandles();
     strategyExecutionService.runAllStrategiesOnStartup();
     runLiveQuoteUpdate();
@@ -138,8 +139,7 @@ public class IntradayScheduler {
       }
     } else {
       log.debug(
-          "Skipping live quote update: Indian market session is closed at {}.",
-          currentMarketTime);
+          "Skipping live quote update: Indian market session is closed at {}.", currentMarketTime);
     }
   }
 }
