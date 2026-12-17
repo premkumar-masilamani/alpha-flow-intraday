@@ -26,8 +26,6 @@ import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Slf4j
@@ -65,7 +63,6 @@ public class AngelOneDownloader {
     this.intradayIndicatorCalculator = intradayIndicatorCalculator;
   }
 
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
   public synchronized int downloadAndPersistIntradayPrices() {
     log.info("Starting Angel One 15-minute intraday data download process...");
 

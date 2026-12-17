@@ -7,7 +7,6 @@ import com.alphaflow.engine.services.TradingCalendarService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -54,9 +53,8 @@ public class AngelOneScripMasterManager {
         (restClientBuilder != null ? restClientBuilder : RestClient.builder()).build();
   }
 
-  @PostConstruct
   public void initializeScripMaster() {
-    log.info("Triggering eager Angel One Scrip Master pre-warm on application startup...");
+    log.info("Triggering Angel One Scrip Master cache...");
     cacheScripMaster();
   }
 
