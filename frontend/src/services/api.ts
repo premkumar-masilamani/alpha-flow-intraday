@@ -67,10 +67,13 @@ class BoundedLruCache<T> {
   }
 }
 
+export type TickerType = 'STOCK' | 'INDEX';
+
 export interface Ticker {
   id: number;
   symbol: string;
   name: string;
+  type?: TickerType;
 }
 
 export interface DailyCandleData {
