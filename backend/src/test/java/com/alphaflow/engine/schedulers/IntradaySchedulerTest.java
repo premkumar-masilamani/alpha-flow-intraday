@@ -60,7 +60,8 @@ class IntradaySchedulerTest {
         Ticker.builder()
             .tickerId(1L)
             .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
+            .token("99926000")
+            .scripSymbol("NIFTY")
             .isActive(true)
             .build();
 
@@ -90,15 +91,15 @@ class IntradaySchedulerTest {
 
   @Test
   void testRunScheduledScripMasterPreWarm() {
-    scheduler.runScheduledScripMasterPreWarm();
-    verify(scripMasterManager, times(1)).preWarmScripMaster();
+    scheduler.runScheduledScripMasterCache();
+    verify(scripMasterManager, times(1)).cacheScripMaster();
   }
 
   @Test
   void testRunScheduledLiveQuoteUpdateAndRunOnStartup() {
     scheduler.runScheduledLiveQuoteUpdate();
     scheduler.runOnStartup();
-    verify(scripMasterManager, times(1)).preWarmScripMaster();
+    verify(scripMasterManager, times(1)).cacheScripMaster();
     verify(downloader, times(1)).downloadAndPersistIntradayPrices();
     verify(strategyExecutionService, times(1)).runAllStrategiesOnStartup();
   }

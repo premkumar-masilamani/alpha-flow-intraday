@@ -57,10 +57,14 @@ public class AngelOneScripMasterManager {
   @PostConstruct
   public void initializeScripMaster() {
     log.info("Triggering eager Angel One Scrip Master pre-warm on application startup...");
-    preWarmScripMaster();
+    cacheScripMaster();
   }
 
-  public void preWarmScripMaster(LocalDate sessionDate) {
+  public void cacheScripMaster() {
+    cacheScripMaster(LocalDate.now(MarketConfig.IST_ZONE));
+  }
+
+  public void cacheScripMaster(LocalDate sessionDate) {
     if (TradingCalendarService.isTradingDay(sessionDate)) {
       if (!sessionDate.equals(cachedSessionDate)) {
         log.info("Eagerly pre-warming Angel One Scrip Master for trading date {}...", sessionDate);
@@ -73,10 +77,6 @@ public class AngelOneScripMasterManager {
           "Skipping Angel One Scrip Master pre-warm: {} is not an active Indian trading day.",
           sessionDate);
     }
-  }
-
-  public void preWarmScripMaster() {
-    preWarmScripMaster(LocalDate.now(MarketConfig.IST_ZONE));
   }
 
   public List<AngelOneInstrument> getNfoOptions(String underlyingName, LocalDate sessionDate) {

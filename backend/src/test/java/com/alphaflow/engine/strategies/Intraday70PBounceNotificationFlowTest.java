@@ -31,8 +31,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /**
- * End-to-end test case that simulates the full 70-point reversal flow
- * with option selection and prints the exact generated notification payload.
+ * End-to-end test case that simulates the full 70-point reversal flow with option selection and
+ * prints the exact generated notification payload.
  */
 class Intraday70PBounceNotificationFlowTest {
 
@@ -86,7 +86,8 @@ class Intraday70PBounceNotificationFlowTest {
             .priceClose(new BigDecimal("24950.00"))
             .volume(BigDecimal.ZERO)
             .build();
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(yesterday));
 
     // 2. Tick 1: Spot breaches PDL -> Drops to 24700 (Day's Low = 24700)
@@ -163,7 +164,8 @@ class Intraday70PBounceNotificationFlowTest {
             .priceClose(new BigDecimal("25150.00"))
             .volume(BigDecimal.ZERO)
             .build();
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(yesterday));
 
     // 2. Tick 1: Spot breaches PDH -> Rallies to 25300 (Day's High = 25300)

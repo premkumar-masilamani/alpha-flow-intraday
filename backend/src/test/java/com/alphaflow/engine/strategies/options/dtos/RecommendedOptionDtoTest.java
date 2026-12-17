@@ -19,15 +19,7 @@ class RecommendedOptionDtoTest {
 
     RecommendedOptionDto dto =
         new RecommendedOptionDto(
-            "NIFTY09NOV2625000PE",
-            "12345",
-            strike,
-            OptionType.PUT,
-            expiry,
-            12L,
-            ltp,
-            iv,
-            tv);
+            "NIFTY09NOV2625000PE", "12345", strike, OptionType.PUT, expiry, 12L, ltp, iv, tv);
 
     assertEquals("NIFTY09NOV2625000PE", dto.tradingSymbol());
     assertEquals("12345", dto.token());

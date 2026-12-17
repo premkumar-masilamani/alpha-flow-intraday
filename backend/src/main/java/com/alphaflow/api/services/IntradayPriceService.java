@@ -67,8 +67,7 @@ public class IntradayPriceService {
 
       if (!persistedPrices.isEmpty()
           && !persistedPrices.getFirst().getPriceTime().isBefore(expectedCompletedTime)) {
-        log.debug(
-            "Intraday prices for {} are already up to date.", ticker.getTickerSymbol());
+        log.debug("Intraday prices for {} are already up to date.", ticker.getTickerSymbol());
       } else {
         log.info(
             "Intraday prices for {} are missing or outdated. Syncing now...",

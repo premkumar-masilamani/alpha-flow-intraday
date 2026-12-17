@@ -30,8 +30,7 @@ class IntradayPriceControllerTest {
     LiveQuoteService liveQuoteService = mock(LiveQuoteService.class);
     TickerService tickerService = mock(TickerService.class);
 
-    Ticker ticker =
-        Ticker.builder().tickerSymbol("NIFTY50").isActive(true).build();
+    Ticker ticker = Ticker.builder().tickerSymbol("NIFTY50").isActive(true).build();
     when(tickerService.getTicker("NIFTY50")).thenReturn(ticker);
 
     OffsetDateTime candleTime =
@@ -48,11 +47,9 @@ class IntradayPriceControllerTest {
     LocalDate explicitEndDate = LocalDate.of(2026, 9, 23);
     LocalDate todayInMarket = LocalDate.now(MarketConfig.IST_ZONE);
 
-    when(intradayPriceService.getIntradayPrice(
-            ticker, Timeframe._15M, todayInMarket, 0, 250))
+    when(intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, todayInMarket, 0, 250))
         .thenReturn(List.of(dto));
-    when(intradayPriceService.getIntradayPrice(
-            ticker, Timeframe._15M, explicitEndDate, 0, 250))
+    when(intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, explicitEndDate, 0, 250))
         .thenReturn(List.of(dto));
 
     IntradayPriceController controller =
@@ -89,8 +86,7 @@ class IntradayPriceControllerTest {
     LiveQuoteService liveQuoteService = mock(LiveQuoteService.class);
     TickerService tickerService = mock(TickerService.class);
 
-    Ticker ticker =
-        Ticker.builder().tickerSymbol("NIFTY50").isActive(true).build();
+    Ticker ticker = Ticker.builder().tickerSymbol("NIFTY50").isActive(true).build();
     when(tickerService.getTicker("NIFTY50")).thenReturn(ticker);
 
     LocalDate todayInMarket = LocalDate.now(MarketConfig.IST_ZONE);
@@ -120,8 +116,7 @@ class IntradayPriceControllerTest {
     LiveQuoteService liveQuoteService = mock(LiveQuoteService.class);
     TickerService tickerService = mock(TickerService.class);
 
-    Ticker ticker =
-        Ticker.builder().tickerSymbol("NIFTY50").isActive(true).build();
+    Ticker ticker = Ticker.builder().tickerSymbol("NIFTY50").isActive(true).build();
     when(tickerService.getTicker("NIFTY50")).thenReturn(ticker);
 
     IntradayPriceController controller =
@@ -146,8 +141,6 @@ class IntradayPriceControllerTest {
 
     assertThrows(
         ResourceNotFoundException.class,
-        () ->
-            controller.getIntradayPriceDataForTicker(
-                "UNKNOWN", Timeframe._15M, 0, 250, null));
+        () -> controller.getIntradayPriceDataForTicker("UNKNOWN", Timeframe._15M, 0, 250, null));
   }
 }

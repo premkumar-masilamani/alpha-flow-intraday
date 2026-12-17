@@ -13,12 +13,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.Timeframe;
-import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneClient;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneCandle;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneQuote;
+import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
@@ -62,14 +62,12 @@ class AngelOneDownloaderTest {
     intradayRepo = mock(IntradayPriceRepository.class);
     tickerRepo = mock(TickerRepository.class);
     liveQuoteRepo = mock(LiveQuoteRepository.class);
-    downloader =
-        new AngelOneDownloader(config, client, intradayRepo, tickerRepo, liveQuoteRepo);
+    downloader = new AngelOneDownloader(config, client, intradayRepo, tickerRepo, liveQuoteRepo);
   }
 
   @Test
   void testDownloadEmptyActiveTickers() {
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue()))
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
         .thenReturn(Map.of());
 
     int result = downloader.downloadAndPersistIntradayPrices();
@@ -81,15 +79,11 @@ class AngelOneDownloaderTest {
   @Test
   void testDownloadTickerUpToDateSkipped() {
     Ticker ticker =
-        Ticker.builder()
-            .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
-            .build();
+        Ticker.builder().tickerSymbol("NIFTY50").token("99926000").scripSymbol("NIFTY").build();
 
     // Latest saved time is far in future (greater than expected completed time)
     OffsetDateTime futureTime = OffsetDateTime.now(istZone).plusDays(1);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue()))
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
         .thenReturn(Map.of(ticker, futureTime));
 
     int result = downloader.downloadAndPersistIntradayPrices();
@@ -101,10 +95,7 @@ class AngelOneDownloaderTest {
   @Test
   void testDownloadTickerOutdatedSyncSuccessSingleChunk() {
     Ticker ticker =
-        Ticker.builder()
-            .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
-            .build();
+        Ticker.builder().tickerSymbol("NIFTY50").token("99926000").scripSymbol("NIFTY").build();
 
     OffsetDateTime expectedCompletedTime =
         TradingCalendarService.getExpectedLatestCompletedCandleTime(
@@ -113,8 +104,7 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue()))
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
         .thenReturn(Map.of(ticker, latestTime));
 
     // Candle 1: older than latestTime (filtered out by timestamp > effectiveMinTime)
@@ -147,11 +137,7 @@ class AngelOneDownloaderTest {
             new BigDecimal("25085.00"),
             BigDecimal.ONE);
 
-    when(client.fetch15mCandles(
-            eq(MarketConfig.EXCHANGE_NSE),
-            eq("99926000"),
-            any(),
-            any()))
+    when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
         .thenReturn(List.of(oldCandle, validCandle, futureCandle));
 
     int result = downloader.downloadAndPersistIntradayPrices();
@@ -163,16 +149,12 @@ class AngelOneDownloaderTest {
   @Test
   void testDownloadNewTickerHistoricalBackfillMultiChunk() {
     Ticker ticker =
-        Ticker.builder()
-            .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
-            .build();
+        Ticker.builder().tickerSymbol("NIFTY50").token("99926000").scripSymbol("NIFTY").build();
 
     // No existing candles (latestSavedTime == null)
     Map<Ticker, OffsetDateTime> tickerMap = new LinkedHashMap<>();
     tickerMap.put(ticker, null);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue()))
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
         .thenReturn(tickerMap);
 
     OffsetDateTime expectedCompletedTime =
@@ -205,11 +187,7 @@ class AngelOneDownloaderTest {
             new BigDecimal("24120"),
             BigDecimal.TEN);
 
-    when(client.fetch15mCandles(
-            eq(MarketConfig.EXCHANGE_NSE),
-            eq("99926000"),
-            any(),
-            any()))
+    when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
         .thenReturn(List.of(candleChunk1, candleChunk2));
 
     int result = downloader.downloadAndPersistIntradayPrices();
@@ -222,10 +200,7 @@ class AngelOneDownloaderTest {
   @Test
   void testDownloadDeduplicatesDuplicateCandlesInBatch() {
     Ticker ticker =
-        Ticker.builder()
-            .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
-            .build();
+        Ticker.builder().tickerSymbol("NIFTY50").token("99926000").scripSymbol("NIFTY").build();
 
     OffsetDateTime expectedCompletedTime =
         TradingCalendarService.getExpectedLatestCompletedCandleTime(
@@ -234,8 +209,7 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue()))
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
         .thenReturn(Map.of(ticker, latestTime));
 
     OffsetDateTime candleTime = expectedCompletedTime.minusMinutes(15);
@@ -256,11 +230,7 @@ class AngelOneDownloaderTest {
             new BigDecimal("24050"),
             BigDecimal.ONE);
 
-    when(client.fetch15mCandles(
-            eq(MarketConfig.EXCHANGE_NSE),
-            eq("99926000"),
-            any(),
-            any()))
+    when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
         .thenReturn(List.of(candle1, candleDuplicate));
 
     int result = downloader.downloadAndPersistIntradayPrices();
@@ -272,10 +242,7 @@ class AngelOneDownloaderTest {
   @Test
   void testDownloadChunkReturnsEmptyCandles() {
     Ticker ticker =
-        Ticker.builder()
-            .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
-            .build();
+        Ticker.builder().tickerSymbol("NIFTY50").token("99926000").scripSymbol("NIFTY").build();
 
     OffsetDateTime expectedCompletedTime =
         TradingCalendarService.getExpectedLatestCompletedCandleTime(
@@ -284,8 +251,7 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue()))
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
         .thenReturn(Map.of(ticker, latestTime));
 
     when(client.fetch15mCandles(any(), any(), any(), any())).thenReturn(List.of());
@@ -300,10 +266,7 @@ class AngelOneDownloaderTest {
   @Test
   void testDownloadChunkReturnsCandlesButAllFilteredOut() {
     Ticker ticker =
-        Ticker.builder()
-            .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
-            .build();
+        Ticker.builder().tickerSymbol("NIFTY50").token("99926000").scripSymbol("NIFTY").build();
 
     OffsetDateTime expectedCompletedTime =
         TradingCalendarService.getExpectedLatestCompletedCandleTime(
@@ -312,8 +275,7 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue()))
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
         .thenReturn(Map.of(ticker, latestTime));
 
     // Candle equal to latestTime -> timestamp.isAfter(latestTime) is false
@@ -341,7 +303,8 @@ class AngelOneDownloaderTest {
         Ticker.builder()
             .tickerId(1L)
             .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
+            .token("99926000")
+            .scripSymbol("NIFTY")
             .isActive(true)
             .build();
     Ticker activeTicker2 =
@@ -355,8 +318,7 @@ class AngelOneDownloaderTest {
 
     OffsetDateTime currentTimestamp = OffsetDateTime.now(MarketConfig.IST_ZONE);
 
-    when(tickerRepo.findByIsActiveTrue())
-        .thenReturn(List.of(activeTicker1, activeTicker2));
+    when(tickerRepo.findByIsActiveTrue()).thenReturn(List.of(activeTicker1, activeTicker2));
 
     when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("99926000")))
         .thenReturn(
@@ -386,7 +348,8 @@ class AngelOneDownloaderTest {
         Ticker.builder()
             .tickerId(1L)
             .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
+            .token("99926000")
+            .scripSymbol("NIFTY")
             .isActive(true)
             .build();
 
@@ -408,7 +371,8 @@ class AngelOneDownloaderTest {
     when(liveQuoteRepo.save(any(LiveQuote.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    Optional<LiveQuote> updatedOpt = downloader.downloadAndPersistLiveQuoteForTicker(ticker, currentTimestamp);
+    Optional<LiveQuote> updatedOpt =
+        downloader.downloadAndPersistLiveQuoteForTicker(ticker, currentTimestamp);
 
     assertTrue(updatedOpt.isPresent());
     LiveQuote updated = updatedOpt.get();
@@ -424,7 +388,8 @@ class AngelOneDownloaderTest {
         Ticker.builder()
             .tickerId(1L)
             .tickerSymbol("NIFTY50")
-            .token("99926000").scripSymbol("NIFTY")
+            .token("99926000")
+            .scripSymbol("NIFTY")
             .isActive(true)
             .build();
 
@@ -432,7 +397,8 @@ class AngelOneDownloaderTest {
         .thenReturn(Map.of());
 
     Optional<LiveQuote> result =
-        downloader.downloadAndPersistLiveQuoteForTicker(ticker, OffsetDateTime.now(MarketConfig.IST_ZONE));
+        downloader.downloadAndPersistLiveQuoteForTicker(
+            ticker, OffsetDateTime.now(MarketConfig.IST_ZONE));
 
     assertFalse(result.isPresent());
     verify(liveQuoteRepo, never()).save(any());

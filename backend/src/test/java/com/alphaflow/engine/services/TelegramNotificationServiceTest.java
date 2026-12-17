@@ -101,8 +101,7 @@ class TelegramNotificationServiceTest {
   @Test
   void testSendNotificationHttpErrorReturnsFalse() {
     telegramConfig.setMessageUrl(
-        serverBaseUrl
-            + "/error/sendMessage?chat_id={chatId}&text={message}&parse_mode=MarkdownV2");
+        serverBaseUrl + "/error/sendMessage?chat_id={chatId}&text={message}&parse_mode=MarkdownV2");
 
     boolean result = service.sendNotification("Test error payload");
     assertFalse(result);

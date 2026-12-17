@@ -1,7 +1,6 @@
 package com.alphaflow.engine.downloaders.angelone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.engine.configs.AngelOneConfig;
@@ -277,10 +276,10 @@ class AngelOneScripMasterManagerTest {
         ]
         """;
     responseContent.set(sampleJson);
-    manager.preWarmScripMaster(tradingDay);
+    manager.cacheScripMaster(tradingDay);
 
     // Call again to test already pre-warmed branch
-    manager.preWarmScripMaster(tradingDay);
+    manager.cacheScripMaster(tradingDay);
 
     List<AngelOneInstrument> instruments = manager.getNfoOptions("NIFTY", tradingDay);
     assertEquals(1, instruments.size());
@@ -289,14 +288,14 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testPreWarmScripMasterNonTradingDay() {
     LocalDate sunday = LocalDate.of(2026, 10, 18);
-    manager.preWarmScripMaster(sunday);
+    manager.cacheScripMaster(sunday);
     assertTrue(manager.getNfoOptions("NIFTY", sunday).isEmpty());
   }
 
   @Test
   void testInitializeScripMasterAndNoArgPreWarm() {
     manager.initializeScripMaster();
-    manager.preWarmScripMaster();
+    manager.cacheScripMaster();
     // Verify it executes cleanly without throwing
     assertTrue(true);
   }

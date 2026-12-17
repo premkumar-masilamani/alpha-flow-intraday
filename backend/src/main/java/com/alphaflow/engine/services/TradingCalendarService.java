@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class TradingCalendarService {
 
+  private static final Object HOLIDAY_LOCK = new Object();
   private static final Set<LocalDate> HOLIDAYS = new HashSet<>();
   private static final Map<LocalDate, String> HOLIDAY_NAMES = new HashMap<>();
   private static Boolean tradingDayOverride = null;
@@ -44,36 +45,44 @@ public class TradingCalendarService {
     }
   }
 
-  public final synchronized void loadHolidays() {
-    if (marketHolidayRepository != null) {
-      List<MarketHoliday> holidayList = marketHolidayRepository.findAllByOrderByHolidayDateAsc();
-      HOLIDAYS.clear();
-      HOLIDAY_NAMES.clear();
+  public final void loadHolidays() {
+    synchronized (HOLIDAY_LOCK) {
+      if (marketHolidayRepository != null) {
+        List<MarketHoliday> holidayList = marketHolidayRepository.findAllByOrderByHolidayDateAsc();
+        HOLIDAYS.clear();
+        HOLIDAY_NAMES.clear();
 
-      for (MarketHoliday holiday : holidayList) {
-        HOLIDAYS.add(holiday.getHolidayDate());
-        HOLIDAY_NAMES.put(holiday.getHolidayDate(), holiday.getName());
+        for (MarketHoliday holiday : holidayList) {
+          HOLIDAYS.add(holiday.getHolidayDate());
+          HOLIDAY_NAMES.put(holiday.getHolidayDate(), holiday.getName());
+        }
+      } else {
+        clearHolidays();
       }
-    } else {
-      clearHolidays();
     }
   }
 
-  public static synchronized void clearHolidays() {
-    HOLIDAYS.clear();
-    HOLIDAY_NAMES.clear();
-    tradingDayOverride = null;
+  public static void clearHolidays() {
+    synchronized (HOLIDAY_LOCK) {
+      HOLIDAYS.clear();
+      HOLIDAY_NAMES.clear();
+      tradingDayOverride = null;
+    }
   }
 
-  public static synchronized void setTradingDayOverride(Boolean override) {
-    tradingDayOverride = override;
+  public static void setTradingDayOverride(Boolean override) {
+    synchronized (HOLIDAY_LOCK) {
+      tradingDayOverride = override;
+    }
   }
 
-  public static synchronized void setHolidays(Map<LocalDate, String> holidays) {
-    clearHolidays();
-    if (holidays != null) {
-      HOLIDAYS.addAll(holidays.keySet());
-      HOLIDAY_NAMES.putAll(holidays);
+  public static void setHolidays(Map<LocalDate, String> holidays) {
+    synchronized (HOLIDAY_LOCK) {
+      clearHolidays();
+      if (holidays != null) {
+        HOLIDAYS.addAll(holidays.keySet());
+        HOLIDAY_NAMES.putAll(holidays);
+      }
     }
   }
 
@@ -98,9 +107,7 @@ public class TradingCalendarService {
   }
 
   public static boolean isMarketSessionOpen(
-      ZonedDateTime currentMarketTime,
-      LocalTime sessionStartTime,
-      LocalTime sessionEndTime) {
+      ZonedDateTime currentMarketTime, LocalTime sessionStartTime, LocalTime sessionEndTime) {
     LocalTime currentTime = currentMarketTime.toLocalTime();
     return isTradingDay(currentMarketTime.toLocalDate())
         && !currentTime.isBefore(sessionStartTime)
@@ -116,10 +123,7 @@ public class TradingCalendarService {
   }
 
   public static OffsetDateTime getExpectedLatestCompletedCandleTime(
-      ZonedDateTime nowInMarket,
-      LocalTime sessionStart,
-      LocalTime sessionEnd,
-      int candleMinutes) {
+      ZonedDateTime nowInMarket, LocalTime sessionStart, LocalTime sessionEnd, int candleMinutes) {
     LocalTime lastCandleStartTime = sessionEnd.minusMinutes(candleMinutes);
     LocalDate currentDate = nowInMarket.toLocalDate();
     LocalTime currentTime = nowInMarket.toLocalTime();

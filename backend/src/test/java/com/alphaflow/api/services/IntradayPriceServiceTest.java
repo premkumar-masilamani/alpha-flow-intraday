@@ -63,8 +63,7 @@ class IntradayPriceServiceTest {
             .isActive(true)
             .build();
     testDate = LocalDate.of(2026, 9, 23);
-    endDateTime =
-        testDate.atTime(LocalTime.MAX).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
+    endDateTime = testDate.atTime(LocalTime.MAX).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
   }
 
   @Test
@@ -327,8 +326,7 @@ class IntradayPriceServiceTest {
     when(liveQuoteRepository.findByTicker(angelOneTicker)).thenReturn(Optional.empty());
 
     List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(
-            angelOneTicker, Timeframe._15M, testDate, 0, 250);
+        intradayPriceService.getIntradayPrice(angelOneTicker, Timeframe._15M, testDate, 0, 250);
 
     assertEquals(1, result.size());
     assertEquals(barTime, result.getFirst().priceDate());
@@ -378,8 +376,7 @@ class IntradayPriceServiceTest {
     when(liveQuoteRepository.findByTicker(angelOneTicker)).thenReturn(Optional.empty());
 
     List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(
-            angelOneTicker, Timeframe._15M, testDate, 0, 250);
+        intradayPriceService.getIntradayPrice(angelOneTicker, Timeframe._15M, testDate, 0, 250);
 
     assertEquals(1, result.size());
     assertEquals(newBarTime, result.getFirst().priceDate());
@@ -415,8 +412,7 @@ class IntradayPriceServiceTest {
     when(liveQuoteRepository.findByTicker(angelOneTicker)).thenReturn(Optional.empty());
 
     List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(
-            angelOneTicker, Timeframe._15M, testDate, 0, 250);
+        intradayPriceService.getIntradayPrice(angelOneTicker, Timeframe._15M, testDate, 0, 250);
 
     assertEquals(1, result.size());
     assertEquals(futureBarTime, result.getFirst().priceDate());
@@ -442,8 +438,7 @@ class IntradayPriceServiceTest {
     when(liveQuoteRepository.findByTicker(angelOneTicker)).thenReturn(Optional.empty());
 
     List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(
-            angelOneTicker, Timeframe._15M, testDate, 0, 250);
+        intradayPriceService.getIntradayPrice(angelOneTicker, Timeframe._15M, testDate, 0, 250);
 
     assertEquals(0, result.size());
     verify(angelOneDownloader, times(1)).downloadAndPersistIntradayPrices();
@@ -465,8 +460,7 @@ class IntradayPriceServiceTest {
     when(liveQuoteRepository.findByTicker(angelOneTicker)).thenReturn(Optional.empty());
 
     List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(
-            angelOneTicker, Timeframe._15M, testDate, 1, 250);
+        intradayPriceService.getIntradayPrice(angelOneTicker, Timeframe._15M, testDate, 1, 250);
 
     assertEquals(0, result.size());
     verify(angelOneDownloader, never()).downloadAndPersistIntradayPrices();

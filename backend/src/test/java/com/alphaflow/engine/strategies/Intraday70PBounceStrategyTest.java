@@ -40,7 +40,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.domain.PageRequest;
 
 class Intraday70PBounceStrategyTest {
 
@@ -70,11 +69,7 @@ class Intraday70PBounceStrategyTest {
             notificationTemplateEngine,
             objectMapper);
 
-    ticker =
-        Ticker.builder()
-            .tickerId(101L)
-            .tickerSymbol("NIFTY50")
-            .build();
+    ticker = Ticker.builder().tickerId(101L).tickerSymbol("NIFTY50").build();
     baseQuoteTime =
         LocalDate.of(2026, 10, 16)
             .atTime(10, 30, 0)
@@ -109,7 +104,8 @@ class Intraday70PBounceStrategyTest {
   void testNoPriorIntradayPrices_SkipsEvaluationGracefully_AndDoesNotQueryDbAgainForSameSession() {
     LiveQuote quote1 = createLiveQuote(new BigDecimal("23950.00"), baseQuoteTime);
     LiveQuote quote2 = createLiveQuote(new BigDecimal("23900.00"), baseQuoteTime.plusMinutes(1));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(Collections.emptyList());
 
     assertDoesNotThrow(() -> strategy.execute(ticker, quote1));
@@ -124,7 +120,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     LiveQuote quote = createLiveQuote(new BigDecimal("24250.00"), baseQuoteTime);
@@ -138,7 +135,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     LiveQuote quote = createLiveQuote(new BigDecimal("23980.00"), baseQuoteTime);
@@ -161,7 +159,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDL (24000) at 23980 -> Notification 1
@@ -180,7 +179,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDL at 23920
@@ -199,7 +199,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick: Breach PDL at 23920
@@ -236,7 +237,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     LiveQuote quote = createLiveQuote(new BigDecimal("24510.00"), baseQuoteTime);
@@ -259,7 +261,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDH (24500) at 24520 -> Notification 1
@@ -278,7 +281,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDH at 24580
@@ -297,7 +301,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDH at 24580 -> Notification 1
@@ -330,7 +335,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     doThrow(new NotificationException("Network timeout", new RuntimeException("Timeout")))
@@ -352,7 +358,8 @@ class Intraday70PBounceStrategyTest {
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24300.00"), new BigDecimal("23800.00"));
 
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(day1PreviousPrice))
         .thenReturn(List.of(day2PreviousPrice));
 
@@ -401,8 +408,7 @@ class Intraday70PBounceStrategyTest {
   @Test
   void testHolidayBeforeSession_ResolvesPriorActiveTradingDay() {
     // If Friday 2026-10-16 was a holiday, Monday 2026-10-19 resolves to Thursday 2026-10-15
-    TradingCalendarService.setHolidays(
-        Map.of(LocalDate.of(2026, 10, 16), "Test Holiday"));
+    TradingCalendarService.setHolidays(Map.of(LocalDate.of(2026, 10, 16), "Test Holiday"));
 
     OffsetDateTime mondayTime =
         LocalDate.of(2026, 10, 19)
@@ -434,7 +440,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDL at 23900
@@ -483,7 +490,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDH at 24600
@@ -530,7 +538,8 @@ class Intraday70PBounceStrategyTest {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(any(), any(), any(), any()))
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
     // First tick breaches PDL at 23900

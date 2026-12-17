@@ -44,7 +44,12 @@ class AngelOneAuthManagerTest {
     RateLimiter rateLimiter = new RateLimiter(rateLimiterConfig);
     authManager =
         new AngelOneAuthManager(
-            config, angelOneTotpGenerator, objectMapper, networkHelper, rateLimiter, RestClient.builder());
+            config,
+            angelOneTotpGenerator,
+            objectMapper,
+            networkHelper,
+            rateLimiter,
+            RestClient.builder());
   }
 
   @AfterEach

@@ -75,12 +75,12 @@ spotless {
     enforceCheck = false
     java {
         target 'src/*/java/**/*.java'
-        googleJavaFormat('1.27.0')
+        googleJavaFormat('2.0.0')
     }
 }
 
 pmd {
-    toolVersion = '7.21.0'
+    toolVersion = '7.27.0'
     ignoreFailures = true
     consoleOutput = true
     ruleSets = []

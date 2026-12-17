@@ -1,6 +1,47 @@
 import type { Time } from 'lightweight-charts';
-import type { DailyCandleData } from '../services/api';
+import type { DailyCandleData, IndicatorPoint } from '../services/api';
 import { getMarketParts } from './marketStatus';
+
+export interface SanitizedIndicatorPoint {
+    time: Time;
+    value: number;
+    direction: number;
+}
+
+export const sanitizeIndicatorPoints = (
+    points: IndicatorPoint[]
+): SanitizedIndicatorPoint[] => {
+    const valid: SanitizedIndicatorPoint[] = [];
+    for (const point of points) {
+        if (!point || !point.date || !point.values) continue;
+        const time = toChartTime(point.date);
+        const value = Number(point.values.value);
+        const direction = Number(point.values.direction ?? 1);
+        if (
+            typeof time !== 'number' ||
+            isNaN(time) ||
+            !Number.isFinite(value)
+        ) {
+            continue;
+        }
+        valid.push({ time, value, direction });
+    }
+
+    valid.sort((a, b) => Number(a.time) - Number(b.time));
+
+    const deduplicated: SanitizedIndicatorPoint[] = [];
+    for (const item of valid) {
+        if (
+            deduplicated.length === 0 ||
+            Number(item.time) > Number(deduplicated[deduplicated.length - 1].time)
+        ) {
+            deduplicated.push(item);
+        } else {
+            deduplicated[deduplicated.length - 1] = item;
+        }
+    }
+    return deduplicated;
+};
 
 export interface SanitizedCandle {
     time: Time;

@@ -49,8 +49,7 @@ public class NotificationTemplateEngine {
           templatePath,
           exception.getMessage(),
           exception);
-      throw new IllegalArgumentException(
-          "Error rendering template: " + templatePath, exception);
+      throw new IllegalArgumentException("Error rendering template: " + templatePath, exception);
     }
   }
 

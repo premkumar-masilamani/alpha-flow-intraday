@@ -195,3 +195,10 @@ VALUES -- 2015
        ('IN', '2026-11-24', 'Prakash Gurpurb Sri Guru Nanak Dev'),
        ('IN', '2026-12-25', 'Christmas')
 ON CONFLICT (country, holiday_date) DO NOTHING;
+
+INSERT INTO indicator_definitions (indicator_type, source, params)
+VALUES ('SUPERTREND', 'CLOSE', '{"period": 7, "multiplier": 3}'),
+       ('SUPERTREND', 'CLOSE', '{"period": 14, "multiplier": 2}'),
+       ('SUPERTREND', 'CLOSE', '{"period": 21, "multiplier": 1}'),
+       ('SMA', 'VOLUME', '{"period": 20}')
+ON CONFLICT (indicator_type, source, params) DO NOTHING;
