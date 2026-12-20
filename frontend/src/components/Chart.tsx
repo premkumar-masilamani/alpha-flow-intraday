@@ -178,7 +178,7 @@ const Chart: React.FC<ChartProps> = ({
 
             const line: ISeriesApi<'Line'> = chart.addSeries(LineSeries, {
                 color: latestColor,
-                lineWidth: isVolumeSma ? 1 : 2,
+                lineWidth: 1,
                 priceLineVisible: false,
                 lastValueVisible: true,
                 ...(isVolumeSma ? { priceScaleId: '' } : {}),
