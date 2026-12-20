@@ -104,10 +104,7 @@ public class AngelOneClient {
         String toDateStr = currentWindowEnd.format(CHUNK_DATE_TIME_FORMATTER);
 
         log.info(
-            "Syncing 15m candles for token {} from {} to {}",
-            symbolToken,
-            fromDateStr,
-            toDateStr);
+            "Syncing 15m candles for token {} from {} to {}", symbolToken, fromDateStr, toDateStr);
 
         List<AngelOneCandle> chunk =
             getCandleData(exchange, symbolToken, Timeframe._15M, fromDateStr, toDateStr);
@@ -130,11 +127,7 @@ public class AngelOneClient {
   }
 
   public List<AngelOneCandle> getCandleData(
-      String exchange,
-      String symbolToken,
-      Timeframe timeframe,
-      String fromDate,
-      String toDate) {
+      String exchange, String symbolToken, Timeframe timeframe, String fromDate, String toDate) {
 
     String angelOneInterval = mapToAngelOneInterval(timeframe);
 
@@ -160,9 +153,8 @@ public class AngelOneClient {
             restClient
                 .post()
                 .uri(config.getCandleUrl())
-                .headers(
-                    headers ->
-                        networkHelper.applyAuthenticatedHeaders(headers, config.getApiKey(), jwt))
+                .headers(headers ->
+                    networkHelper.applyAuthenticatedHeaders(headers, config.getApiKey(), jwt))
                 .body(body)
                 .retrieve()
                 .toEntity(String.class);
@@ -240,9 +232,8 @@ public class AngelOneClient {
               restClient
                   .post()
                   .uri(config.getQuoteUrl())
-                  .headers(
-                      headers ->
-                          networkHelper.applyAuthenticatedHeaders(headers, config.getApiKey(), jwt))
+                  .headers(headers ->
+                      networkHelper.applyAuthenticatedHeaders(headers, config.getApiKey(), jwt))
                   .body(body)
                   .retrieve()
                   .toEntity(String.class);
@@ -262,17 +253,11 @@ public class AngelOneClient {
                             ? new BigDecimal(item.path("ltp").asText())
                             : BigDecimal.ZERO;
                     BigDecimal open =
-                        item.hasNonNull("open")
-                            ? new BigDecimal(item.path("open").asText())
-                            : ltp;
+                        item.hasNonNull("open") ? new BigDecimal(item.path("open").asText()) : ltp;
                     BigDecimal high =
-                        item.hasNonNull("high")
-                            ? new BigDecimal(item.path("high").asText())
-                            : ltp;
+                        item.hasNonNull("high") ? new BigDecimal(item.path("high").asText()) : ltp;
                     BigDecimal low =
-                        item.hasNonNull("low")
-                            ? new BigDecimal(item.path("low").asText())
-                            : ltp;
+                        item.hasNonNull("low") ? new BigDecimal(item.path("low").asText()) : ltp;
                     BigDecimal close =
                         item.hasNonNull("close")
                             ? new BigDecimal(item.path("close").asText())

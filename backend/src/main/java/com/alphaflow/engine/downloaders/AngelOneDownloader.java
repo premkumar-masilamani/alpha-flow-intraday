@@ -1,6 +1,7 @@
 package com.alphaflow.engine.downloaders;
 
 import com.alphaflow.common.enums.Timeframe;
+import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneClient;
@@ -14,7 +15,6 @@ import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -24,9 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Slf4j
@@ -37,6 +36,7 @@ public class AngelOneDownloader {
   private final IntradayPriceRepository intradayPriceRepository;
   private final TickerRepository tickerRepository;
   private final LiveQuoteRepository liveQuoteRepository;
+  private final IntradayIndicatorCalculator intradayIndicatorCalculator;
 
   public AngelOneDownloader(
       AngelOneConfig config,
@@ -44,20 +44,30 @@ public class AngelOneDownloader {
       IntradayPriceRepository intradayPriceRepository,
       TickerRepository tickerRepository,
       LiveQuoteRepository liveQuoteRepository) {
+    this(config, client, intradayPriceRepository, tickerRepository, liveQuoteRepository, null);
+  }
+
+  @Autowired
+  public AngelOneDownloader(
+      AngelOneConfig config,
+      AngelOneClient client,
+      IntradayPriceRepository intradayPriceRepository,
+      TickerRepository tickerRepository,
+      LiveQuoteRepository liveQuoteRepository,
+      IntradayIndicatorCalculator intradayIndicatorCalculator) {
     this.config = config;
     this.client = client;
     this.intradayPriceRepository = intradayPriceRepository;
     this.tickerRepository = tickerRepository;
     this.liveQuoteRepository = liveQuoteRepository;
+    this.intradayIndicatorCalculator = intradayIndicatorCalculator;
   }
 
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
   public synchronized int downloadAndPersistIntradayPrices() {
     log.info("Starting Angel One 15-minute intraday data download process...");
 
     Map<Ticker, OffsetDateTime> latestSavedTimes =
-        intradayPriceRepository.findLatestPriceTimesForActiveTickers(
-            Timeframe._15M.getValue());
+        intradayPriceRepository.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue());
 
     log.info("Found {} active Angel One tickers to sync.", latestSavedTimes.size());
 
@@ -147,6 +157,9 @@ public class AngelOneDownloader {
             "Successfully synced {} new 15-minute candles for {}",
             toSave.size(),
             ticker.getTickerSymbol());
+        if (intradayIndicatorCalculator != null) {
+          intradayIndicatorCalculator.calculateForTicker(ticker);
+        }
       } else {
         log.info(
             "No new 15-minute data points to save for ticker {} from {} to {}.",
@@ -167,8 +180,7 @@ public class AngelOneDownloader {
 
   public List<LiveQuote> downloadLiveQuotes(OffsetDateTime currentTimestamp) {
     log.info("Starting Angel One live quote download process...");
-    List<Ticker> activeTickers =
-        tickerRepository.findByIsActiveTrue();
+    List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
     List<LiveQuote> savedQuotes = new ArrayList<>();
     for (Ticker ticker : activeTickers) {
       Optional<LiveQuote> liveQuoteOptional =
@@ -179,8 +191,7 @@ public class AngelOneDownloader {
         log.warn("Skipping live quote update: no quote returned for {}", ticker.getTickerSymbol());
       }
     }
-    log.info(
-        "Angel One live quote download completed. Persisted {} quotes.", savedQuotes.size());
+    log.info("Angel One live quote download completed. Persisted {} quotes.", savedQuotes.size());
     return savedQuotes;
   }
 

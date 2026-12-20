@@ -144,16 +144,15 @@ public class Intraday70PBounceStrategy {
     StrategyRun strategyRun =
         strategyRunRepository
             .findByStrategyNameAndTickerAndSessionDate(STRATEGY_NAME, ticker, sessionDate)
-            .orElseGet(
-                () ->
-                    StrategyRun.builder()
-                        .strategyName(STRATEGY_NAME)
-                        .ticker(ticker)
-                        .sessionDate(sessionDate)
-                        .notification(notification)
-                        .state(serializedState)
-                        .updatedAt(OffsetDateTime.now())
-                        .build());
+            .orElseGet(() ->
+                StrategyRun.builder()
+                    .strategyName(STRATEGY_NAME)
+                    .ticker(ticker)
+                    .sessionDate(sessionDate)
+                    .notification(notification)
+                    .state(serializedState)
+                    .updatedAt(OffsetDateTime.now())
+                    .build());
 
     strategyRun.setState(serializedState);
     strategyRun.setNotification(notification);
@@ -199,9 +198,7 @@ public class Intraday70PBounceStrategy {
       BigDecimal open = prices.getFirst().getPriceOpen();
       BigDecimal close = prices.getLast().getPriceClose();
       BigDecimal volume =
-          prices.stream()
-              .map(IntradayPrice::getVolume)
-              .reduce(BigDecimal.ZERO, BigDecimal::add);
+          prices.stream().map(IntradayPrice::getVolume).reduce(BigDecimal.ZERO, BigDecimal::add);
 
       return Optional.of(new PriceBar(previousTradingDate, open, high, low, close, volume));
     } else {
@@ -337,8 +334,9 @@ public class Intraday70PBounceStrategy {
       if (candle.getPriceHigh().compareTo(state.getBullHighestPrice()) > 0) {
         state.setBullHighestPrice(candle.getPriceHigh());
       }
-      if (candle.getPriceLow().compareTo(
-              state.getBullHighestPrice().subtract(REBOUND_THRESHOLD_POINTS))
+      if (candle
+              .getPriceLow()
+              .compareTo(state.getBullHighestPrice().subtract(REBOUND_THRESHOLD_POINTS))
           <= 0) {
         state.setBullReversalDetected(true);
         state.setBullReversalTime(candle.getPriceTime());
@@ -385,8 +383,7 @@ public class Intraday70PBounceStrategy {
                 "spotPrice",
                 TelegramNotificationService.escape(formatPrice(liveQuote.getLastPrice()))),
             Map.entry(
-                "previousDayLow",
-                TelegramNotificationService.escape(formatPrice(previousDayLow))),
+                "previousDayLow", TelegramNotificationService.escape(formatPrice(previousDayLow))),
             Map.entry(
                 "timestamp",
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))));
@@ -410,8 +407,7 @@ public class Intraday70PBounceStrategy {
             Map.entry(
                 "reboundPoints", TelegramNotificationService.escape(formatPrice(reboundPoints))),
             Map.entry(
-                "previousDayLow",
-                TelegramNotificationService.escape(formatPrice(previousDayLow))),
+                "previousDayLow", TelegramNotificationService.escape(formatPrice(previousDayLow))),
             Map.entry(
                 "timestamp",
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))),
@@ -452,8 +448,7 @@ public class Intraday70PBounceStrategy {
                 TelegramNotificationService.escape(formatPrice(liveQuote.getLastPrice()))),
             Map.entry("dayHigh", TelegramNotificationService.escape(formatPrice(highestPrice))),
             Map.entry(
-                "pullbackPoints",
-                TelegramNotificationService.escape(formatPrice(pullbackPoints))),
+                "pullbackPoints", TelegramNotificationService.escape(formatPrice(pullbackPoints))),
             Map.entry(
                 "previousDayHigh",
                 TelegramNotificationService.escape(formatPrice(previousDayHigh))),

@@ -1,186 +1,82 @@
-import React, { useEffect, useRef } from 'react';
-import type {
-    ISeriesApi,
-    ISeriesPrimitive,
-    IPrimitivePaneView,
-    IPrimitivePaneRenderer,
-    AutoscaleInfo,
-    IPriceLine,
+import React, { useEffect, useRef, useState } from 'react';
+import type { ISeriesApi, Logical, LogicalRange } from 'lightweight-charts';
+import {
+    CandlestickSeries,
+    ColorType,
+    HistogramSeries,
+    LineSeries,
+    createChart,
 } from 'lightweight-charts';
-import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineStyle } from 'lightweight-charts';
-import { RefreshCw } from 'lucide-react';
-import type { DailyCandleData } from '../services/api';
-import { sanitizeAndOrderCandles } from '../utils/chartHelpers';
+import { INDICATOR_ORDER, SUPERTREND_COLORS } from '../config/indicatorColors';
+import { type DailyCandleData, type IndicatorSeries, indicatorKey } from '../services/api';
+import { sanitizeAndOrderCandles, sanitizeIndicatorPoints } from '../utils/chartHelpers';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
-class PrevDayLevelsPrimitive implements ISeriesPrimitive {
-    private _series: ISeriesApi<any> | null = null;
-    private _requestUpdate?: () => void;
-    private _pdh: number | null;
-    private _pdl: number | null;
-
-    constructor(pdh: number | null, pdl: number | null) {
-        this._pdh = pdh;
-        this._pdl = pdl;
-    }
-
-    attached(param: { series: ISeriesApi<any>; requestUpdate?: () => void }) {
-        this._series = param.series;
-        this._requestUpdate = param.requestUpdate;
-    }
-
-    detached() {
-        this._series = null;
-        this._requestUpdate = undefined;
-    }
-
-    paneViews() {
-        return [new PrevDayLevelsPaneView(this)];
-    }
-
-    getPdh() { return this._pdh; }
-    getPdl() { return this._pdl; }
-    getSeries() { return this._series; }
-
-    updateLevels(pdh: number | null, pdl: number | null) {
-        this._pdh = pdh;
-        this._pdl = pdl;
-        if (this._requestUpdate) {
-            this._requestUpdate();
-        }
-    }
+interface LegendEntry {
+    label: string;
+    color: string;
 }
 
-class PrevDayLevelsPaneView implements IPrimitivePaneView {
-    private _primitive: PrevDayLevelsPrimitive;
-
-    constructor(primitive: PrevDayLevelsPrimitive) {
-        this._primitive = primitive;
-    }
-
-    zOrder() {
-        return 'top' as const;
-    }
-
-    renderer() {
-        return new PrevDayLevelsRenderer(this._primitive);
-    }
-}
-
-class PrevDayLevelsRenderer implements IPrimitivePaneRenderer {
-    private _primitive: PrevDayLevelsPrimitive;
-
-    constructor(primitive: PrevDayLevelsPrimitive) {
-        this._primitive = primitive;
-    }
-
-    draw(target: any) {
-        const series = this._primitive.getSeries();
-        if (!series) return;
-
-        const pdh = this._primitive.getPdh();
-        const pdl = this._primitive.getPdl();
-        if (pdh == null && pdl == null) return;
-
-        target.useBitmapCoordinateSpace((scope: any) => {
-            const ctx = scope.context;
-            const hRatio = scope.horizontalPixelRatio;
-            const vRatio = scope.verticalPixelRatio;
-
-            const drawLabel = (price: number, label: string, color: string) => {
-                const y = series.priceToCoordinate(price);
-                if (y === null || isNaN(y)) return;
-
-                ctx.save();
-                ctx.font = `bold ${Math.max(10, Math.round(11 * vRatio))}px sans-serif`;
-                const text = `${label} (${price.toFixed(2)})`;
-                const textWidth = ctx.measureText(text).width;
-                const x = 12 * hRatio;
-                const boxHeight = 16 * vRatio;
-                const boxY = (y - 8) * vRatio;
-                const padding = 5 * hRatio;
-
-                // Draw background pill
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-                ctx.strokeStyle = color;
-                ctx.lineWidth = 1 * vRatio;
-                ctx.beginPath();
-                if (typeof ctx.roundRect === 'function') {
-                    ctx.roundRect(x, boxY, textWidth + padding * 2, boxHeight, 3 * vRatio);
-                } else {
-                    ctx.rect(x, boxY, textWidth + padding * 2, boxHeight);
-                }
-                ctx.fill();
-                ctx.stroke();
-
-                // Draw text
-                ctx.fillStyle = color;
-                ctx.textBaseline = 'middle';
-                ctx.fillText(text, x + padding, y * vRatio);
-                ctx.restore();
-            };
-
-            if (pdh != null && !isNaN(pdh)) {
-                drawLabel(pdh, 'Prev Day High', '#22c55e');
-            }
-            if (pdl != null && !isNaN(pdl)) {
-                drawLabel(pdl, 'Prev Day Low', '#ef4444');
-            }
-        });
-    }
-}
-
-export interface ChartProps {
+interface ChartProps {
     data: DailyCandleData[];
-    symbol: string | null;
-    timeframe?: string;
-    showVolume?: boolean;
-    previousDayHigh?: number | null;
-    previousDayLow?: number | null;
+    indicators?: IndicatorSeries[];
+    enabled?: Set<string>;
+    symbol: string;
+    timeframe: string;
     onLoadOlderData?: () => void;
+    showVolume?: boolean;
 }
+
+const DEFAULT_VISIBLE_BARS = 250;
+const RIGHT_MARGIN_BARS = 10;
 
 const Chart: React.FC<ChartProps> = ({
     data,
+    indicators = [],
+    enabled = new Set<string>(),
     symbol,
-    timeframe = '15M',
+    timeframe,
+    onLoadOlderData,
     showVolume = false,
-    previousDayHigh = null,
-    previousDayLow = null,
 }) => {
     const chartContainerRef = useRef<HTMLDivElement>(null);
     const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
-    const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
-    const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
-    const primitiveRef = useRef<PrevDayLevelsPrimitive | null>(null);
-    const pdhLineRef = useRef<IPriceLine | null>(null);
-    const pdlLineRef = useRef<IPriceLine | null>(null);
-    const pdhRef = useRef<number | null>(previousDayHigh);
-    const pdlRef = useRef<number | null>(previousDayLow);
-    const hasFittedRef = useRef<boolean>(false);
+    const visibleLogicalRangeRef = useRef<LogicalRange | null>(null);
+    const prevDataLengthRef = useRef<number>(0);
+    const prevSymbolTimeframeRef = useRef<string>('');
+    const isSettingRangeRef = useRef<boolean>(false);
+    const [legend, setLegend] = useState<LegendEntry[]>([]);
 
-    // Keep PDH/PDL refs current for autoscale provider
-    useEffect(() => {
-        pdhRef.current = previousDayHigh;
-        pdlRef.current = previousDayLow;
-    }, [previousDayHigh, previousDayLow]);
+    const applyDefaultVisibleRange = (
+        chart: ReturnType<typeof createChart>,
+        totalBars: number
+    ) => {
+        if (totalBars <= 0) return;
+        isSettingRangeRef.current = true;
+        const targetRange: LogicalRange = {
+            from: Math.max(0, totalBars - DEFAULT_VISIBLE_BARS) as Logical,
+            to: (totalBars - 1 + RIGHT_MARGIN_BARS) as Logical,
+        };
+        chart.timeScale().setVisibleLogicalRange(targetRange);
+        visibleLogicalRangeRef.current = targetRange;
+        requestAnimationFrame(() => {
+            isSettingRangeRef.current = false;
+        });
+    };
 
-    // Reset fit flag when symbol or timeframe changes
     useEffect(() => {
-        hasFittedRef.current = false;
-    }, [symbol, timeframe]);
+        const container = chartContainerRef.current;
+        if (!container) return;
 
-    // 1. Chart initialization effect: runs when container, symbol, or timeframe changes
-    useEffect(() => {
-        if (!chartContainerRef.current) {
-            return;
+        const key = `${symbol}:${timeframe}`;
+        if (prevSymbolTimeframeRef.current !== key) {
+            prevSymbolTimeframeRef.current = key;
+            visibleLogicalRangeRef.current = null;
+            prevDataLengthRef.current = 0;
         }
 
-        const width = Math.max(chartContainerRef.current.clientWidth || 300, 100);
-        const height = Math.max(chartContainerRef.current.clientHeight || 600, 100);
+        const sanitizedData = sanitizeAndOrderCandles(data);
 
-        const chart = createChart(chartContainerRef.current, {
+        const chart = createChart(container, {
             layout: {
                 background: { type: ColorType.Solid, color: '#020617' },
                 textColor: '#94a3b8',
@@ -189,13 +85,19 @@ const Chart: React.FC<ChartProps> = ({
                 vertLines: { color: '#1e293b' },
                 horzLines: { color: '#1e293b' },
             },
-            width: width,
-            height: height,
+            width: container.clientWidth || 800,
+            height: container.clientHeight || 500,
             timeScale: {
-                borderColor: '#334155',
                 timeVisible: true,
                 secondsVisible: false,
-                rightOffset: 3,
+                borderColor: '#334155',
+                rightOffset: RIGHT_MARGIN_BARS,
+            },
+            rightPriceScale: {
+                borderColor: '#334155',
+            },
+            crosshair: {
+                mode: 1,
             },
         });
         chartRef.current = chart;
@@ -206,43 +108,21 @@ const Chart: React.FC<ChartProps> = ({
             borderVisible: false,
             wickUpColor: '#22c55e',
             wickDownColor: '#ef4444',
-            autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
-                const res = original();
-                if (!res || !res.priceRange) return res;
-                let min = res.priceRange.minValue;
-                let max = res.priceRange.maxValue;
-                const pdl = pdlRef.current;
-                const pdh = pdhRef.current;
-                if (pdl != null && !isNaN(pdl)) {
-                    min = Math.min(min, pdl);
-                }
-                if (pdh != null && !isNaN(pdh)) {
-                    max = Math.max(max, pdh);
-                }
-                const span = max - min;
-                const margin = span > 0 ? span * 0.02 : 5;
-                return {
-                    ...res,
-                    priceRange: {
-                        minValue: min - margin,
-                        maxValue: max + margin,
-                    },
-                };
-            },
         });
 
-        candlestickSeries.priceScale().applyOptions({
-            scaleMargins: {
-                top: 0.04,
-                bottom: 0.04,
-            },
-        });
-
-        candlestickSeriesRef.current = candlestickSeries;
-
-        const primitive = new PrevDayLevelsPrimitive(pdhRef.current, pdlRef.current);
-        primitiveRef.current = primitive;
-        candlestickSeries.attachPrimitive(primitive);
+        try {
+            candlestickSeries.setData(
+                sanitizedData.map((bar) => ({
+                    time: bar.time,
+                    open: bar.open,
+                    high: bar.high,
+                    low: bar.low,
+                    close: bar.close,
+                }))
+            );
+        } catch (err) {
+            console.error('Failed to set candlestick data:', err);
+        }
 
         if (showVolume) {
             const volumeSeries = chart.addSeries(HistogramSeries, {
@@ -251,134 +131,176 @@ const Chart: React.FC<ChartProps> = ({
                 priceScaleId: '',
             });
             volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-            volumeSeriesRef.current = volumeSeries;
+            try {
+                volumeSeries.setData(
+                    sanitizedData.map((bar) => ({
+                        time: bar.time,
+                        value: bar.vol,
+                        color:
+                            bar.close >= bar.open
+                                ? 'rgba(34, 197, 94, 0.45)'
+                                : 'rgba(239, 68, 68, 0.45)',
+                    }))
+                );
+            } catch (err) {
+                console.error('Failed to set volume series data:', err);
+            }
         }
+
+        const sortedIndicators = [...indicators].sort((a, b) => {
+            const idxA = INDICATOR_ORDER.indexOf(a.label);
+            const idxB = INDICATOR_ORDER.indexOf(b.label);
+            if (idxA === -1 && idxB === -1) return a.label.localeCompare(b.label);
+            if (idxA === -1) return 1;
+            if (idxB === -1) return -1;
+            return idxA - idxB;
+        });
+
+        const legendEntries: LegendEntry[] = [];
+        for (const series of sortedIndicators) {
+            const isVolumeSma = series.type === 'SMA' && series.source === 'VOLUME';
+            if (isVolumeSma) {
+                if (!showVolume) continue;
+            } else {
+                const seriesKey = indicatorKey(series);
+                if (!enabled.has(seriesKey)) continue;
+            }
+
+            const points = sanitizeIndicatorPoints(series.points);
+            if (points.length === 0) continue;
+
+            const latest = points[points.length - 1];
+            const latestColor = isVolumeSma
+                ? '#3b82f6'
+                : latest.direction >= 0
+                  ? SUPERTREND_COLORS.bullish
+                  : SUPERTREND_COLORS.bearish;
+
+            const line: ISeriesApi<'Line'> = chart.addSeries(LineSeries, {
+                color: latestColor,
+                lineWidth: 1,
+                priceLineVisible: false,
+                lastValueVisible: true,
+                ...(isVolumeSma ? { priceScaleId: '' } : {}),
+            });
+            if (isVolumeSma) {
+                line.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+            }
+
+            try {
+                line.setData(
+                    points.map((point) => ({
+                        time: point.time,
+                        value: point.value,
+                        color: isVolumeSma
+                            ? '#3b82f6'
+                            : point.direction >= 0
+                              ? SUPERTREND_COLORS.bullish
+                              : SUPERTREND_COLORS.bearish,
+                    }))
+                );
+            } catch (err) {
+                console.error('Failed to set indicator line data:', err);
+            }
+
+            legendEntries.push({
+                label: `${series.label} - ${latest.value.toFixed(2)}`,
+                color: latestColor,
+            });
+        }
+
+        // Preserve scroll position when older data is prepended
+        if (visibleLogicalRangeRef.current && prevDataLengthRef.current > 0) {
+            const addedCount = sanitizedData.length - prevDataLengthRef.current;
+            if (addedCount > 0) {
+                visibleLogicalRangeRef.current = {
+                    from: (visibleLogicalRangeRef.current.from + addedCount) as Logical,
+                    to: (visibleLogicalRangeRef.current.to + addedCount) as Logical,
+                };
+            }
+        }
+        prevDataLengthRef.current = sanitizedData.length;
+
+        if (visibleLogicalRangeRef.current) {
+            isSettingRangeRef.current = true;
+            chart.timeScale().setVisibleLogicalRange(visibleLogicalRangeRef.current);
+            requestAnimationFrame(() => {
+                isSettingRangeRef.current = false;
+            });
+        } else if (sanitizedData.length > 0) {
+            applyDefaultVisibleRange(chart, sanitizedData.length);
+        }
+
+        setLegend(legendEntries);
 
         const resizeObserver = new ResizeObserver((entries) => {
             if (!entries || entries.length === 0) return;
             const { width: newWidth, height: newHeight } = entries[0].contentRect;
-            if (newWidth > 0 && newHeight > 0 && chartRef.current) {
-                chartRef.current.applyOptions({ width: newWidth, height: newHeight });
+            if (newWidth > 0 && newHeight > 0) {
+                try {
+                    chart.applyOptions({ width: newWidth, height: newHeight });
+                } catch (err) {
+                    console.error('Failed to resize chart:', err);
+                }
+            }
+        });
+        resizeObserver.observe(container);
+
+        chart.timeScale().subscribeVisibleLogicalRangeChange((logicalRange) => {
+            if (!logicalRange || isSettingRangeRef.current) return;
+            visibleLogicalRangeRef.current = logicalRange;
+            if (logicalRange.from <= 2 && onLoadOlderData) {
+                onLoadOlderData();
             }
         });
 
-        if (chartContainerRef.current) {
-            resizeObserver.observe(chartContainerRef.current);
-        }
-
         return () => {
             resizeObserver.disconnect();
-            candlestickSeriesRef.current = null;
-            volumeSeriesRef.current = null;
-            primitiveRef.current = null;
-            pdhLineRef.current = null;
-            pdlLineRef.current = null;
             chartRef.current = null;
-            chart.remove();
+            try {
+                chart.remove();
+            } catch (err) {
+                console.error('Failed to clean up chart:', err);
+            }
         };
-    }, [symbol, timeframe, showVolume]);
-
-    // 2. Data update effect: safely updates series data without tearing down the chart instance
-    useEffect(() => {
-        const candlestickSeries = candlestickSeriesRef.current;
-        const chart = chartRef.current;
-        if (!candlestickSeries || !chart || data.length === 0) {
-            return;
-        }
-
-        const sanitized = sanitizeAndOrderCandles(data);
-        if (sanitized.length === 0) return;
-
-        try {
-            candlestickSeries.setData(sanitized.map((d) => ({
-                time: d.time,
-                open: d.open,
-                high: d.high,
-                low: d.low,
-                close: d.close,
-            })));
-
-            if (volumeSeriesRef.current && showVolume) {
-                volumeSeriesRef.current.setData(sanitized.map((d) => ({
-                    time: d.time,
-                    value: d.vol,
-                    color: d.close >= d.open ? 'rgba(34, 197, 94, 0.5)' : 'rgba(239, 68, 68, 0.5)',
-                })));
-            }
-
-            if (!hasFittedRef.current) {
-                chart.timeScale().fitContent();
-                hasFittedRef.current = true;
-            }
-        } catch (error) {
-            console.error('Failed to update chart series data:', error);
-        }
-    }, [data, showVolume]);
-
-    // 3. PDH / PDL level update effect: updates price lines and primitives dynamically
-    useEffect(() => {
-        const candlestickSeries = candlestickSeriesRef.current;
-        if (!candlestickSeries) return;
-
-        // Update PDH line
-        if (pdhLineRef.current) {
-            candlestickSeries.removePriceLine(pdhLineRef.current);
-            pdhLineRef.current = null;
-        }
-        if (previousDayHigh !== null && previousDayHigh !== undefined && !isNaN(previousDayHigh)) {
-            pdhLineRef.current = candlestickSeries.createPriceLine({
-                price: previousDayHigh,
-                color: '#22c55e',
-                lineWidth: 1,
-                lineStyle: LineStyle.Solid,
-                axisLabelVisible: true,
-                title: '',
-            });
-        }
-
-        // Update PDL line
-        if (pdlLineRef.current) {
-            candlestickSeries.removePriceLine(pdlLineRef.current);
-            pdlLineRef.current = null;
-        }
-        if (previousDayLow !== null && previousDayLow !== undefined && !isNaN(previousDayLow)) {
-            pdlLineRef.current = candlestickSeries.createPriceLine({
-                price: previousDayLow,
-                color: '#ef4444',
-                lineWidth: 1,
-                lineStyle: LineStyle.Solid,
-                axisLabelVisible: true,
-                title: '',
-            });
-        }
-
-        // Update primitive
-        if (primitiveRef.current) {
-            primitiveRef.current.updateLevels(previousDayHigh, previousDayLow);
-        }
-    }, [previousDayHigh, previousDayLow]);
+    }, [data, indicators, enabled, symbol, timeframe, onLoadOlderData, showVolume]);
 
     const handleResetZoom = () => {
         if (!chartRef.current || data.length === 0) return;
-        try {
-            chartRef.current.timeScale().fitContent();
-        } catch (error) {
-            console.warn('Failed to reset chart zoom:', error);
-        }
+        const sanitized = sanitizeAndOrderCandles(data);
+        if (sanitized.length === 0) return;
+        requestAnimationFrame(() => {
+            if (chartRef.current) {
+                applyDefaultVisibleRange(chartRef.current, sanitized.length);
+            }
+        });
     };
 
     return (
-        <div className="relative w-full h-full min-h-0 flex-1 flex flex-col">
-            <button
-                onClick={handleResetZoom}
-                className="absolute top-2 right-4 z-10 flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded shadow-lg backdrop-blur text-xs font-semibold transition-all hover:scale-105 active:scale-95"
-                title="Reset zoom to fit all candles"
-            >
-                <RefreshCw size={12} className="animate-hover" />
-                <span>Reset Zoom</span>
-            </button>
+        <div className="relative w-full h-full">
+            <div ref={chartContainerRef} className="w-full h-full" />
 
-            <div ref={chartContainerRef} className="w-full h-full" style={{ backgroundColor: '#020617' }} />
+            {legend.length > 0 && (
+                <div className="absolute top-3 left-3 z-10 flex flex-col gap-1 pointer-events-none bg-slate-950/70 px-2.5 py-1.5 rounded border border-slate-800/80 backdrop-blur-sm">
+                    {legend.map((entry) => (
+                        <div key={entry.label} className="flex items-center gap-2 text-xs font-mono">
+                            <span
+                                className="inline-block w-2.5 h-0.5 rounded"
+                                style={{ backgroundColor: entry.color }}
+                            />
+                            <span className="text-slate-200">{entry.label}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            <button
+                type="button"
+                onClick={handleResetZoom}
+                className="absolute top-3 right-20 z-10 px-2.5 py-1 text-xs font-semibold text-slate-300 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded shadow transition-colors"
+            >
+                Reset Zoom
+            </button>
         </div>
     );
 };

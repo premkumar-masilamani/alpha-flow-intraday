@@ -15,6 +15,7 @@ public class TickerMapper {
         .name(ticker.getTickerName())
         .token(ticker.getToken())
         .scripSymbol(ticker.getScripSymbol())
+        .type(ticker.getTickerType())
         .isActive(ticker.getIsActive())
         .build();
   }

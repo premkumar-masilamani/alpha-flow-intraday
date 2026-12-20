@@ -1,7 +1,10 @@
 package com.alphaflow.persistence.entities;
 
+import com.alphaflow.persistence.enums.TickerType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -40,6 +43,11 @@ public class Ticker {
 
   @Column(name = "scrip_symbol", length = 50, nullable = false)
   private String scripSymbol;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "ticker_type", length = 20, nullable = false)
+  @Builder.Default
+  private TickerType tickerType = TickerType.STOCK;
 
   @Column(name = "is_active", nullable = false)
   private Boolean isActive;

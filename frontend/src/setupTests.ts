@@ -9,6 +9,12 @@ class MockResizeObserver {
 }
 window.ResizeObserver = MockResizeObserver;
 
+// Mock HTMLCanvasElement.prototype.getContext for lightweight-charts in jsdom
+Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    value: vi.fn(() => null),
+    writable: true,
+});
+
 // Mock localStorage for tests
 const createLocalStorageMock = () => {
     let store: Record<string, string> = {};

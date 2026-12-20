@@ -3,10 +3,7 @@ package com.alphaflow.api.services;
 import com.alphaflow.api.dtos.OhlcvDto;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.common.mappers.OhlcvMapper;
-import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
-import com.alphaflow.engine.downloaders.AngelOneDownloader;
-import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
@@ -34,18 +31,11 @@ public class IntradayPriceService {
 
   private final IntradayPriceRepository intradayPriceRepository;
   private final LiveQuoteRepository liveQuoteRepository;
-  private final AngelOneDownloader angelOneDownloader;
-  private final AngelOneConfig angelOneConfig;
 
   public IntradayPriceService(
-      IntradayPriceRepository intradayPriceRepository,
-      LiveQuoteRepository liveQuoteRepository,
-      AngelOneDownloader angelOneDownloader,
-      AngelOneConfig angelOneConfig) {
+      IntradayPriceRepository intradayPriceRepository, LiveQuoteRepository liveQuoteRepository) {
     this.intradayPriceRepository = intradayPriceRepository;
     this.liveQuoteRepository = liveQuoteRepository;
-    this.angelOneDownloader = angelOneDownloader;
-    this.angelOneConfig = angelOneConfig;
   }
 
   public List<OhlcvDto> getIntradayPrice(
@@ -56,36 +46,6 @@ public class IntradayPriceService {
     List<IntradayPrice> persistedPrices =
         intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
             ticker, timeframe.getValue(), endDateTime, PageRequest.of(page, size));
-
-    if (page == 0) {
-      OffsetDateTime expectedCompletedTime =
-          TradingCalendarService.getExpectedLatestCompletedCandleTime(
-              ZonedDateTime.now(marketZone),
-              angelOneConfig.getSessionStartTime(),
-              angelOneConfig.getSessionEndTime(),
-              15);
-
-      if (!persistedPrices.isEmpty()
-          && !persistedPrices.getFirst().getPriceTime().isBefore(expectedCompletedTime)) {
-        log.debug(
-            "Intraday prices for {} are already up to date.", ticker.getTickerSymbol());
-      } else {
-        log.info(
-            "Intraday prices for {} are missing or outdated. Syncing now...",
-            ticker.getTickerSymbol());
-        try {
-          angelOneDownloader.downloadAndPersistIntradayPrices();
-          persistedPrices =
-              intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-                  ticker, timeframe.getValue(), endDateTime, PageRequest.of(page, size));
-        } catch (Exception exception) {
-          log.error(
-              "Failed to sync intraday prices for {}: {}",
-              ticker.getTickerSymbol(),
-              exception.getMessage());
-        }
-      }
-    }
 
     List<OhlcvDto> candles =
         new ArrayList<>(

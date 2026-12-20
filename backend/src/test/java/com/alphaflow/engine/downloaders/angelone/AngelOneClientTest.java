@@ -218,7 +218,9 @@ class AngelOneClientTest {
           }
         });
     config.setQuoteUrl(
-        "http://localhost:" + server.getAddress().getPort() + "/rest/secure/angelbroking/market/v1/quote/bulk");
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/market/v1/quote/bulk");
 
     Map<String, AngelOneQuote> quotes =
         client.getMarketQuotes(MarketConfig.EXCHANGE_SEGMENT_NFO, List.of("12345", "12346"));
@@ -270,7 +272,9 @@ class AngelOneClientTest {
           }
         });
     config.setQuoteUrl(
-        "http://localhost:" + server.getAddress().getPort() + "/rest/secure/angelbroking/market/v1/quote/error");
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/market/v1/quote/error");
 
     Map<String, AngelOneQuote> quotes =
         client.getMarketQuotes(MarketConfig.EXCHANGE_SEGMENT_NFO, List.of("12345"));
@@ -303,7 +307,9 @@ class AngelOneClientTest {
           }
         });
     config.setCandleUrl(
-        "http://localhost:" + server.getAddress().getPort() + "/rest/secure/angelbroking/historical/v1/getCandleData/fetch15m");
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/historical/v1/getCandleData/fetch15m");
 
     OffsetDateTime start = OffsetDateTime.now(MarketConfig.IST_ZONE).minusDays(10);
     OffsetDateTime end = OffsetDateTime.now(MarketConfig.IST_ZONE);
@@ -335,7 +341,9 @@ class AngelOneClientTest {
           }
         });
     config.setCandleUrl(
-        "http://localhost:" + server.getAddress().getPort() + "/rest/secure/angelbroking/historical/v1/getCandleData/multichunk");
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/historical/v1/getCandleData/multichunk");
 
     OffsetDateTime start = OffsetDateTime.now(MarketConfig.IST_ZONE).minusDays(250);
     OffsetDateTime end = OffsetDateTime.now(MarketConfig.IST_ZONE);
@@ -370,20 +378,29 @@ class AngelOneClientTest {
           }
         });
     config.setCandleUrl(
-        "http://localhost:" + server.getAddress().getPort() + "/rest/secure/angelbroking/historical/v1/getCandleData/dedup");
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/historical/v1/getCandleData/dedup");
 
     OffsetDateTime start = OffsetDateTime.now(MarketConfig.IST_ZONE).minusDays(250);
     OffsetDateTime end = OffsetDateTime.now(MarketConfig.IST_ZONE);
 
     List<AngelOneCandle> candles =
         client.fetch15mCandles(MarketConfig.EXCHANGE_NSE, "99926000", start, end);
-    assertEquals(1, candles.size(), "Expected overlapping identical candles across chunks to be deduplicated");
+    assertEquals(
+        1,
+        candles.size(),
+        "Expected overlapping identical candles across chunks to be deduplicated");
   }
 
   @Test
   void testFetch15mCandlesMissingParams() {
-    assertTrue(client.fetch15mCandles(null, "99926000", OffsetDateTime.now(), OffsetDateTime.now()).isEmpty());
-    assertTrue(client.fetch15mCandles("NSE", null, OffsetDateTime.now(), OffsetDateTime.now()).isEmpty());
+    assertTrue(
+        client
+            .fetch15mCandles(null, "99926000", OffsetDateTime.now(), OffsetDateTime.now())
+            .isEmpty());
+    assertTrue(
+        client.fetch15mCandles("NSE", null, OffsetDateTime.now(), OffsetDateTime.now()).isEmpty());
     assertTrue(client.fetch15mCandles("NSE", "99926000", null, OffsetDateTime.now()).isEmpty());
     assertTrue(client.fetch15mCandles("NSE", "99926000", OffsetDateTime.now(), null).isEmpty());
   }
@@ -408,7 +425,8 @@ class AngelOneClientTest {
         exchange -> {
           int currentAttempt = attemptCounter.incrementAndGet();
           if (currentAttempt == 1) {
-            byte[] bytes = "Access denied because of exceeding access rate".getBytes(StandardCharsets.UTF_8);
+            byte[] bytes =
+                "Access denied because of exceeding access rate".getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(403, bytes.length);
             try (OutputStream os = exchange.getResponseBody()) {
               os.write(bytes);
@@ -450,7 +468,8 @@ class AngelOneClientTest {
         "/rest/secure/angelbroking/historical/v1/getCandleData/rate-limit-max",
         exchange -> {
           attemptCounter.incrementAndGet();
-          byte[] bytes = "Access denied because of exceeding access rate".getBytes(StandardCharsets.UTF_8);
+          byte[] bytes =
+              "Access denied because of exceeding access rate".getBytes(StandardCharsets.UTF_8);
           exchange.sendResponseHeaders(403, bytes.length);
           try (OutputStream os = exchange.getResponseBody()) {
             os.write(bytes);
@@ -503,7 +522,8 @@ class AngelOneClientTest {
         "/rest/secure/angelbroking/historical/v1/getCandleData/json-rate-limit",
         exchange -> {
           int currentAttempt = attemptCounter.incrementAndGet();
-          byte[] bytes = (currentAttempt == 1 ? rateLimitJson : successJson).getBytes(StandardCharsets.UTF_8);
+          byte[] bytes =
+              (currentAttempt == 1 ? rateLimitJson : successJson).getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().set("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, bytes.length);
           try (OutputStream os = exchange.getResponseBody()) {
@@ -559,7 +579,8 @@ class AngelOneClientTest {
         exchange -> {
           int currentAttempt = attemptCounter.incrementAndGet();
           if (currentAttempt == 1) {
-            byte[] bytes = "Access denied because of exceeding access rate".getBytes(StandardCharsets.UTF_8);
+            byte[] bytes =
+                "Access denied because of exceeding access rate".getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(403, bytes.length);
             try (OutputStream os = exchange.getResponseBody()) {
               os.write(bytes);

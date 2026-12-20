@@ -50,10 +50,24 @@ class NiftyOptionSelectorServiceTest {
 
     AngelOneInstrument putContract1 =
         new AngelOneInstrument(
-            "1001", "NIFTY28OCT2625400PE", "NIFTY", targetExpiry, new BigDecimal("25400"), 65, "OPTIDX", "NFO");
+            "1001",
+            "NIFTY28OCT2625400PE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("25400"),
+            65,
+            "OPTIDX",
+            "NFO");
     AngelOneInstrument putContract2 =
         new AngelOneInstrument(
-            "1002", "NIFTY28OCT2625500PE", "NIFTY", targetExpiry, new BigDecimal("25500"), 65, "OPTIDX", "NFO");
+            "1002",
+            "NIFTY28OCT2625500PE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("25500"),
+            65,
+            "OPTIDX",
+            "NFO");
 
     when(scripMasterManager.getNfoOptions("NIFTY", sessionDate))
         .thenReturn(List.of(putContract1, putContract2));
@@ -91,13 +105,26 @@ class NiftyOptionSelectorServiceTest {
     // Call 2: Strike 24400, Spot 25000 -> Intrinsic = 600. LTP = 680 -> TV = 80.
     AngelOneInstrument call1 =
         new AngelOneInstrument(
-            "2001", "NIFTY30OCT2624500CE", "NIFTY", targetExpiry, new BigDecimal("24500"), 65, "OPTIDX", "NFO");
+            "2001",
+            "NIFTY30OCT2624500CE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("24500"),
+            65,
+            "OPTIDX",
+            "NFO");
     AngelOneInstrument call2 =
         new AngelOneInstrument(
-            "2002", "NIFTY30OCT2624400CE", "NIFTY", targetExpiry, new BigDecimal("24400"), 65, "OPTIDX", "NFO");
+            "2002",
+            "NIFTY30OCT2624400CE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("24400"),
+            65,
+            "OPTIDX",
+            "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate))
-        .thenReturn(List.of(call1, call2));
+    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(call1, call2));
 
     when(angelOneClient.getMarketQuotes(eq(MarketConfig.EXCHANGE_SEGMENT_NFO), any()))
         .thenReturn(
@@ -121,13 +148,26 @@ class NiftyOptionSelectorServiceTest {
 
     AngelOneInstrument callA =
         new AngelOneInstrument(
-            "3001", "NIFTY26OCT2624500CE", "NIFTY", targetExpiry, new BigDecimal("24500"), 65, "OPTIDX", "NFO");
+            "3001",
+            "NIFTY26OCT2624500CE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("24500"),
+            65,
+            "OPTIDX",
+            "NFO");
     AngelOneInstrument callB =
         new AngelOneInstrument(
-            "3002", "NIFTY26OCT2624400CE", "NIFTY", targetExpiry, new BigDecimal("24400"), 65, "OPTIDX", "NFO");
+            "3002",
+            "NIFTY26OCT2624400CE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("24400"),
+            65,
+            "OPTIDX",
+            "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate))
-        .thenReturn(List.of(callA, callB));
+    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(callA, callB));
 
     // Both have TV = 50.00
     // Call A: 24500 -> IV = 500, LTP = 550 -> TV = 50
@@ -168,7 +208,8 @@ class NiftyOptionSelectorServiceTest {
 
   @Test
   void testNoMatchingInstrumentsInScripMaster() {
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(Collections.emptyList());
+    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate))
+        .thenReturn(Collections.emptyList());
     Optional<RecommendedOptionDto> result =
         service.selectBestOption(niftyTicker, new BigDecimal("25000"), OptionType.PUT, sessionDate);
     assertTrue(result.isEmpty());
@@ -180,9 +221,11 @@ class NiftyOptionSelectorServiceTest {
     LocalDate tooFarExpiry = sessionDate.plusDays(25); // 25 DTE (> 16)
 
     AngelOneInstrument inst1 =
-        new AngelOneInstrument("1", "NIFTY01PE", "NIFTY", tooSoonExpiry, new BigDecimal("25000"), 65, "OPTIDX", "NFO");
+        new AngelOneInstrument(
+            "1", "NIFTY01PE", "NIFTY", tooSoonExpiry, new BigDecimal("25000"), 65, "OPTIDX", "NFO");
     AngelOneInstrument inst2 =
-        new AngelOneInstrument("2", "NIFTY02PE", "NIFTY", tooFarExpiry, new BigDecimal("25000"), 65, "OPTIDX", "NFO");
+        new AngelOneInstrument(
+            "2", "NIFTY02PE", "NIFTY", tooFarExpiry, new BigDecimal("25000"), 65, "OPTIDX", "NFO");
 
     when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(inst1, inst2));
 
@@ -195,7 +238,15 @@ class NiftyOptionSelectorServiceTest {
   void testEmptyQuotesReturnedFromClient() {
     LocalDate targetExpiry = sessionDate.plusDays(12);
     AngelOneInstrument putInst =
-        new AngelOneInstrument("1", "NIFTY28OCT2625000PE", "NIFTY", targetExpiry, new BigDecimal("25000"), 65, "OPTIDX", "NFO");
+        new AngelOneInstrument(
+            "1",
+            "NIFTY28OCT2625000PE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("25000"),
+            65,
+            "OPTIDX",
+            "NFO");
 
     when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(putInst));
     when(angelOneClient.getMarketQuotes(any(), any())).thenReturn(Collections.emptyMap());
@@ -209,7 +260,15 @@ class NiftyOptionSelectorServiceTest {
   void testNoQuotesWithinPremiumRange() {
     LocalDate targetExpiry = sessionDate.plusDays(12);
     AngelOneInstrument putInst =
-        new AngelOneInstrument("1", "NIFTY28OCT2625000PE", "NIFTY", targetExpiry, new BigDecimal("25000"), 65, "OPTIDX", "NFO");
+        new AngelOneInstrument(
+            "1",
+            "NIFTY28OCT2625000PE",
+            "NIFTY",
+            targetExpiry,
+            new BigDecimal("25000"),
+            65,
+            "OPTIDX",
+            "NFO");
 
     when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(putInst));
     // Premium is 450 (below 500)
@@ -274,8 +333,7 @@ class NiftyOptionSelectorServiceTest {
     when(angelOneClient.getMarketQuotes(any(), any()))
         .thenReturn(
             Map.of(
-                "9001",
-                new AngelOneQuote(new BigDecimal("550.00"), "2026-10-16T10:00:00+05:30")));
+                "9001", new AngelOneQuote(new BigDecimal("550.00"), "2026-10-16T10:00:00+05:30")));
 
     Optional<RecommendedOptionDto> result =
         service.selectBestOption(niftyTicker, spotPrice, OptionType.CALL, sessionDate);
@@ -289,7 +347,8 @@ class NiftyOptionSelectorServiceTest {
   void testNullTickerSymbol() {
     Ticker nullSymbolTicker = Ticker.builder().tickerSymbol(null).build();
     Optional<RecommendedOptionDto> result =
-        service.selectBestOption(nullSymbolTicker, new BigDecimal("25000"), OptionType.CALL, sessionDate);
+        service.selectBestOption(
+            nullSymbolTicker, new BigDecimal("25000"), OptionType.CALL, sessionDate);
     assertTrue(result.isEmpty());
   }
 }
