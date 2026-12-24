@@ -4,9 +4,11 @@ import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.LiveQuoteRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.time.LocalDate;
@@ -25,17 +27,37 @@ public class StrategyExecutionService {
   private final TickerRepository tickerRepository;
   private final IntradayPriceRepository intradayPriceRepository;
   private final StrategyRunRepository strategyRunRepository;
+  private final LiveQuoteRepository liveQuoteRepository;
   private final List<Strategy> strategies;
 
   public StrategyExecutionService(
       TickerRepository tickerRepository,
       IntradayPriceRepository intradayPriceRepository,
       StrategyRunRepository strategyRunRepository,
+      LiveQuoteRepository liveQuoteRepository,
       List<Strategy> strategies) {
     this.tickerRepository = tickerRepository;
     this.intradayPriceRepository = intradayPriceRepository;
     this.strategyRunRepository = strategyRunRepository;
+    this.liveQuoteRepository = liveQuoteRepository;
     this.strategies = strategies;
+  }
+
+  @Transactional
+  public void executeLiveStrategies() {
+    List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
+    if (!activeTickers.isEmpty()) {
+      List<LiveQuote> liveQuotes = liveQuoteRepository.findByTickerIn(activeTickers);
+      for (LiveQuote liveQuote : liveQuotes) {
+        for (Strategy strategy : strategies) {
+          strategy.execute(liveQuote.getTicker(), liveQuote);
+        }
+      }
+      log.info(
+          "Evaluated {} strategies across {} live quotes.", strategies.size(), liveQuotes.size());
+    } else {
+      log.debug("No active tickers found for live strategy evaluation.");
+    }
   }
 
   @Transactional

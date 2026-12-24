@@ -12,6 +12,7 @@ import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayIndicatorRepository;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.TickerRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -30,16 +31,33 @@ public class IntradayIndicatorCalculator {
   private final IndicatorRegistry indicatorRegistry;
   private final IntradayPriceRepository intradayPriceRepository;
   private final IntradayIndicatorRepository intradayIndicatorRepository;
+  private final TickerRepository tickerRepository;
 
   public IntradayIndicatorCalculator(
       IndicatorDefinitions indicatorDefinitions,
       IndicatorRegistry indicatorRegistry,
       IntradayPriceRepository intradayPriceRepository,
-      IntradayIndicatorRepository intradayIndicatorRepository) {
+      IntradayIndicatorRepository intradayIndicatorRepository,
+      TickerRepository tickerRepository) {
     this.indicatorDefinitions = indicatorDefinitions;
     this.indicatorRegistry = indicatorRegistry;
     this.intradayPriceRepository = intradayPriceRepository;
     this.intradayIndicatorRepository = intradayIndicatorRepository;
+    this.tickerRepository = tickerRepository;
+  }
+
+  @Transactional
+  public int calculateForAllActiveTickers() {
+    List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
+    int totalPersisted = 0;
+    for (Ticker ticker : activeTickers) {
+      totalPersisted += calculateForTicker(ticker);
+    }
+    log.info(
+        "Completed intraday indicator calculation for {} active tickers. Persisted points: {}",
+        activeTickers.size(),
+        totalPersisted);
+    return totalPersisted;
   }
 
   @Transactional

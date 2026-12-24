@@ -14,10 +14,12 @@ import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.LiveQuoteRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.math.BigDecimal;
@@ -36,6 +38,7 @@ class StrategyExecutionServiceTest {
   private TickerRepository tickerRepository;
   private IntradayPriceRepository intradayPriceRepository;
   private StrategyRunRepository strategyRunRepository;
+  private LiveQuoteRepository liveQuoteRepository;
   private Strategy strategy;
   private StrategyExecutionService service;
   private Ticker activeTicker;
@@ -47,6 +50,7 @@ class StrategyExecutionServiceTest {
     tickerRepository = mock(TickerRepository.class);
     intradayPriceRepository = mock(IntradayPriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
+    liveQuoteRepository = mock(LiveQuoteRepository.class);
     strategy = mock(Strategy.class);
     when(strategy.getStrategyName()).thenReturn(STRATEGY_NAME);
     when(strategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
@@ -54,7 +58,11 @@ class StrategyExecutionServiceTest {
 
     service =
         new StrategyExecutionService(
-            tickerRepository, intradayPriceRepository, strategyRunRepository, List.of(strategy));
+            tickerRepository,
+            intradayPriceRepository,
+            strategyRunRepository,
+            liveQuoteRepository,
+            List.of(strategy));
 
     activeTicker =
         Ticker.builder()
@@ -189,5 +197,32 @@ class StrategyExecutionServiceTest {
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
     verify(strategy, never()).replaySession(any(), any(), any());
+  }
+
+  @Test
+  void testExecuteLiveStrategiesEvaluatesActiveQuotes() {
+    LiveQuote liveQuote =
+        LiveQuote.builder()
+            .liveQuoteId(10L)
+            .ticker(activeTicker)
+            .lastPrice(new BigDecimal("25000.00"))
+            .quoteTime(OffsetDateTime.now())
+            .build();
+    when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
+    when(liveQuoteRepository.findByTickerIn(List.of(activeTicker))).thenReturn(List.of(liveQuote));
+
+    service.executeLiveStrategies();
+
+    verify(strategy, times(1)).execute(activeTicker, liveQuote);
+  }
+
+  @Test
+  void testExecuteLiveStrategiesSkipsWhenNoActiveTickers() {
+    when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of());
+
+    service.executeLiveStrategies();
+
+    verify(liveQuoteRepository, never()).findByTickerIn(any());
+    verify(strategy, never()).execute(any(), any());
   }
 }

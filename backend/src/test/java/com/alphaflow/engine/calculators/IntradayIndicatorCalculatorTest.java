@@ -21,6 +21,7 @@ import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import com.alphaflow.persistence.repositories.IntradayIndicatorRepository;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.TickerRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -36,7 +37,6 @@ class IntradayIndicatorCalculatorTest {
   @Test
   void testCalculateForTickerPersistsNewAndUpdatedRows() {
     IndicatorDefinitionRepositoryHolder holder = new IndicatorDefinitionRepositoryHolder();
-    IndicatorRegistry registry = new IndicatorRegistry(List.of(new SuperTrendIndicator()));
     IntradayPriceRepository priceRepository = mock(IntradayPriceRepository.class);
     IntradayIndicatorRepository indicatorRepository = mock(IntradayIndicatorRepository.class);
 
@@ -74,9 +74,11 @@ class IntradayIndicatorCalculatorTest {
             eq(ticker), anyList(), eq(Timeframe._15M.getValue()), any(), any()))
         .thenReturn(List.of(staleExisting));
 
+    IndicatorRegistry registry = new IndicatorRegistry(List.of(new SuperTrendIndicator()));
+    TickerRepository tickerRepository = mock(TickerRepository.class);
     IntradayIndicatorCalculator calculator =
         new IntradayIndicatorCalculator(
-            holder.definitions, registry, priceRepository, indicatorRepository);
+            holder.definitions, registry, priceRepository, indicatorRepository, tickerRepository);
 
     int savedCount = calculator.calculateForTicker(ticker);
     assertEquals(4, savedCount);
@@ -89,9 +91,10 @@ class IntradayIndicatorCalculatorTest {
     IndicatorRegistry registry = new IndicatorRegistry(List.of(new SuperTrendIndicator()));
     IntradayPriceRepository priceRepository = mock(IntradayPriceRepository.class);
     IntradayIndicatorRepository indicatorRepository = mock(IntradayIndicatorRepository.class);
+    TickerRepository tickerRepository = mock(TickerRepository.class);
     IntradayIndicatorCalculator calculator =
         new IntradayIndicatorCalculator(
-            definitions, registry, priceRepository, indicatorRepository);
+            definitions, registry, priceRepository, indicatorRepository, tickerRepository);
 
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
     when(definitions.getDefinitions()).thenReturn(List.of());
@@ -110,6 +113,9 @@ class IntradayIndicatorCalculatorTest {
         .thenReturn(List.of());
     assertEquals(0, calculator.calculateForTicker(ticker));
     verify(indicatorRepository, never()).saveAll(anyList());
+
+    when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(ticker));
+    assertEquals(0, calculator.calculateForAllActiveTickers());
   }
 
   private static final class IndicatorDefinitionRepositoryHolder {
