@@ -7,7 +7,7 @@ import com.alphaflow.persistence.entities.Ticker;
 import java.time.LocalDate;
 import java.util.List;
 
-public interface Strategy {
+public interface Strategy<S> {
 
   String getStrategyName();
 
@@ -15,7 +15,7 @@ public interface Strategy {
 
   boolean isReplayEligible();
 
-  Object execute(Ticker ticker, LiveQuote liveQuote);
+  S execute(Ticker ticker, LiveQuote liveQuote);
 
-  Object replaySession(Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles);
+  S replaySession(Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles);
 }

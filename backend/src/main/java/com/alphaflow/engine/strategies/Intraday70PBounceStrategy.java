@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class Intraday70PBounceStrategy implements Strategy {
+public class Intraday70PBounceStrategy implements Strategy<Intraday70PBounceStrategyState> {
 
   public static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
   public static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;

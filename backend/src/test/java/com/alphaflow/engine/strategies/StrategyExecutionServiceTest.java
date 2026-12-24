@@ -34,7 +34,7 @@ class StrategyExecutionServiceTest {
   private TickerRepository tickerRepository;
   private IntradayPriceRepository intradayPriceRepository;
   private StrategyRunRepository strategyRunRepository;
-  private Strategy strategy;
+  private Strategy<?> strategy;
   private StrategyExecutionService service;
   private Ticker activeTicker;
 

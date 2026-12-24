@@ -33,7 +33,7 @@ class IntradaySchedulerTest {
 
   private AngelOneConfig config;
   private AngelOneDownloader downloader;
-  private Strategy strategy;
+  private Strategy<?> strategy;
   private AngelOneScripMasterManager scripMasterManager;
   private StrategyExecutionService strategyExecutionService;
   private IntradayScheduler scheduler;
