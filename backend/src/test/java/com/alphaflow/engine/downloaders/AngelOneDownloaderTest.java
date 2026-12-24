@@ -1,6 +1,7 @@
 package com.alphaflow.engine.downloaders;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -35,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.annotation.Transactional;
 
 class AngelOneDownloaderTest {
 
@@ -506,5 +510,89 @@ class AngelOneDownloaderTest {
     assertTrue(results.isEmpty());
     verify(liveQuoteRepo, never()).findByTickerIn(any());
     verify(liveQuoteRepo, never()).saveAll(any());
+  }
+
+  @Test
+  void testDownloadTickerOffsetsStartWindowBy15Minutes() {
+    Ticker ticker =
+        Ticker.builder().tickerSymbol("NIFTY50").token("99926000").scripSymbol("NIFTY").build();
+    OffsetDateTime latestSavedTime =
+        OffsetDateTime.of(2026, 11, 6, 15, 15, 0, 0, ZoneOffset.of("+05:30"));
+
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
+        .thenReturn(Map.of(ticker, latestSavedTime));
+    when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
+        .thenReturn(List.of());
+
+    downloader.downloadAndPersistIntradayPrices();
+
+    ArgumentCaptor<OffsetDateTime> startWindowCaptor =
+        ArgumentCaptor.forClass(OffsetDateTime.class);
+    verify(client, times(1))
+        .fetch15mCandles(
+            eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), startWindowCaptor.capture(), any());
+    assertEquals(latestSavedTime.plusMinutes(15), startWindowCaptor.getValue());
+  }
+
+  @Test
+  void testDownloadPersistsEachTickerIndependentlyWithoutOuterTransaction() throws Exception {
+    assertFalse(
+        AngelOneDownloader.class.isAnnotationPresent(Transactional.class),
+        "AngelOneDownloader class must not be annotated with @Transactional");
+    assertFalse(
+        AngelOneDownloader.class
+            .getMethod("downloadAndPersistIntradayPrices")
+            .isAnnotationPresent(Transactional.class),
+        "downloadAndPersistIntradayPrices must not have an outer @Transactional annotation");
+
+    Ticker firstTicker =
+        Ticker.builder()
+            .tickerId(1L)
+            .tickerSymbol("NIFTY50")
+            .token("99926000")
+            .scripSymbol("NIFTY")
+            .build();
+    Ticker secondTicker =
+        Ticker.builder()
+            .tickerId(2L)
+            .tickerSymbol("BANKNIFTY")
+            .token("99926009")
+            .scripSymbol("BANKNIFTY")
+            .build();
+
+    OffsetDateTime expectedCompletedTime =
+        TradingCalendarService.getExpectedLatestCompletedCandleTime(
+            ZonedDateTime.now(istZone),
+            config.getSessionStartTime(),
+            config.getSessionEndTime(),
+            15);
+    OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
+    Map<Ticker, OffsetDateTime> latestTimes = new LinkedHashMap<>();
+    latestTimes.put(firstTicker, latestTime);
+    latestTimes.put(secondTicker, latestTime);
+
+    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
+        .thenReturn(latestTimes);
+
+    AngelOneCandle firstCandle =
+        new AngelOneCandle(
+            latestTime.plusMinutes(15),
+            new BigDecimal("25000.00"),
+            new BigDecimal("25050.00"),
+            new BigDecimal("24990.00"),
+            new BigDecimal("25040.00"),
+            BigDecimal.TEN);
+    when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
+        .thenReturn(List.of(firstCandle));
+    when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926009"), any(), any()))
+        .thenThrow(new IllegalStateException("Simulated downstream failure"));
+
+    try {
+      downloader.downloadAndPersistIntradayPrices();
+    } catch (IllegalStateException expected) {
+      // Expected exception on second ticker
+    }
+
+    verify(intradayRepo, times(1)).saveAll(any());
   }
 }
