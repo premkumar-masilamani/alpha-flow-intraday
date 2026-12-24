@@ -31,6 +31,8 @@ import org.junit.jupiter.api.Test;
 
 class StrategyExecutionServiceTest {
 
+  private static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
+
   private TickerRepository tickerRepository;
   private IntradayPriceRepository intradayPriceRepository;
   private StrategyRunRepository strategyRunRepository;
@@ -46,7 +48,7 @@ class StrategyExecutionServiceTest {
     intradayPriceRepository = mock(IntradayPriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
     strategy = mock(Strategy.class);
-    when(strategy.getStrategyName()).thenReturn(Intraday70PBounceStrategy.STRATEGY_NAME);
+    when(strategy.getStrategyName()).thenReturn(STRATEGY_NAME);
     when(strategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
     when(strategy.isReplayEligible()).thenReturn(true);
 
@@ -102,7 +104,7 @@ class StrategyExecutionServiceTest {
   void testRunAllStrategiesOnStartup_NoExistingRun_BackfillsFromOldestDate() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
     when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
+            eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
 
     LocalDate oldestDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(2);
@@ -140,7 +142,7 @@ class StrategyExecutionServiceTest {
     StrategyRun existingRun =
         StrategyRun.builder()
             .strategyRunId(10L)
-            .strategyName(Intraday70PBounceStrategy.STRATEGY_NAME)
+            .strategyName(STRATEGY_NAME)
             .ticker(activeTicker)
             .sessionDate(lastRunDate)
             .updatedAt(OffsetDateTime.now())
@@ -148,7 +150,7 @@ class StrategyExecutionServiceTest {
 
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
     when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
+            eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.of(existingRun));
 
     IntradayPrice candle =
@@ -178,7 +180,7 @@ class StrategyExecutionServiceTest {
   void testRunAllStrategiesOnStartup_NoCandles_HandlesGracefully() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
     when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
+            eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
     when(intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
             eq(activeTicker), eq(Timeframe._15M.getValue())))

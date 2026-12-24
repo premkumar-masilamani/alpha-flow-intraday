@@ -38,10 +38,10 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class Intraday70PBounceStrategy implements Strategy {
 
-  public static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
-  public static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
-  public static final boolean REPLAY_ELIGIBLE = false;
-  public static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
+  private static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
+  private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
+  private static final boolean REPLAY_ELIGIBLE = false;
+  private static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
   private static final DateTimeFormatter OPTION_EXPIRY_FORMATTER =
@@ -84,6 +84,10 @@ public class Intraday70PBounceStrategy implements Strategy {
   @Override
   public boolean isReplayEligible() {
     return REPLAY_ELIGIBLE;
+  }
+
+  public BigDecimal getReboundThresholdPoints() {
+    return REBOUND_THRESHOLD_POINTS;
   }
 
   @Override
