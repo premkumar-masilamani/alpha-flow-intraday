@@ -212,6 +212,8 @@ if (dailyBars.size() >= MIN_BARS) {
   - In stateful intraday strategies (`Intraday70PBounceStrategy`), fetch previous trading day reference data (`fetchPreviousTradingDayData` returning `Optional<PriceBar>`) inside the `stateMap.compute(...)` initialization block and pass the expanded `PriceBar` fields into the `Intraday70PBounceStrategyState` constructor. Never query the database on every minute tick after the session state is initialized.
 - **In-Progress Intraday Candle Synthesis from Snapshot Quotes**:
   - When combining finalized candles from `intraday_prices` with the latest quote snapshot from `live_quotes`, merge whenever `candles.isEmpty()` or the quote timestamp is after the latest candle's timestamp (`liveQuote.getQuoteTime().isAfter(candles.getLast().priceDate())`). Floor the quote timestamp in the ticker's market timezone to the timeframe boundary (`(minute / 15) * 15`). Append a new candle when the bucket exceeds the latest closed candle's timestamp, or update `high`/`low`/`close` in-place when matching the latest bucket.
+- **Batched Live Quote Polling and Bulk Upsert**:
+  - Partition active ticker tokens into 50-token chunks (`MAX_QUOTE_BATCH_SIZE = 50`) for `AngelOneClient.getMarketQuotes`. Load existing rows with `LiveQuoteRepository.findByTickerIn` and persist all updates with one `saveAll` call.
 
 ## Derivatives & Options Analytics
 - **Angel One Scrip Master Strike Price Scaling**:
