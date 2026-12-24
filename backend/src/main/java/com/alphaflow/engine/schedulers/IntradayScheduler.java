@@ -2,6 +2,7 @@ package com.alphaflow.engine.schedulers;
 
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
+import com.alphaflow.engine.configs.PipelineConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
@@ -13,6 +14,7 @@ import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -37,8 +39,8 @@ public class IntradayScheduler {
       AngelOneScripMasterManager angelOneScripMasterManager,
       StrategyExecutionService strategyExecutionService,
       JobOperator jobOperator,
-      Job intradayCandleJob,
-      Job liveQuoteJob) {
+      @Qualifier(PipelineConfig.INTRADAY_CANDLE_PIPELINE_JOB) Job intradayCandleJob,
+      @Qualifier(PipelineConfig.LIVE_QUOTE_PIPELINE_JOB) Job liveQuoteJob) {
     this.angelOneConfig = angelOneConfig;
     this.angelOneScripMasterManager = angelOneScripMasterManager;
     this.strategyExecutionService = strategyExecutionService;
