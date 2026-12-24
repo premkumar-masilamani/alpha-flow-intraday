@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class Intraday70PBounceStrategy implements IntradayStrategy {
+public class Intraday70PBounceStrategy implements Strategy {
 
   public static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
   public static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
@@ -80,6 +80,7 @@ public class Intraday70PBounceStrategy implements IntradayStrategy {
     return TICKER_SCOPE;
   }
 
+  @Override
   public Intraday70PBounceStrategyState execute(Ticker ticker, LiveQuote liveQuote) {
     if (isEligibleTicker(ticker)) {
       LocalDate sessionDate =
@@ -117,6 +118,7 @@ public class Intraday70PBounceStrategy implements IntradayStrategy {
     }
   }
 
+  @Override
   public Intraday70PBounceStrategyState replaySession(
       Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
     if (isEligibleTicker(ticker)) {

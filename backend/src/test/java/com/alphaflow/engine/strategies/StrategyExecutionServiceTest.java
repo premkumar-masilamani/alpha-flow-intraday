@@ -34,7 +34,7 @@ class StrategyExecutionServiceTest {
   private TickerRepository tickerRepository;
   private IntradayPriceRepository intradayPriceRepository;
   private StrategyRunRepository strategyRunRepository;
-  private Intraday70PBounceStrategy intraday70PBounceStrategy;
+  private Strategy strategy;
   private StrategyExecutionService service;
   private Ticker activeTicker;
 
@@ -45,17 +45,13 @@ class StrategyExecutionServiceTest {
     tickerRepository = mock(TickerRepository.class);
     intradayPriceRepository = mock(IntradayPriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
-    intraday70PBounceStrategy = mock(Intraday70PBounceStrategy.class);
-    when(intraday70PBounceStrategy.getStrategyName())
-        .thenReturn(Intraday70PBounceStrategy.STRATEGY_NAME);
-    when(intraday70PBounceStrategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
+    strategy = mock(Strategy.class);
+    when(strategy.getStrategyName()).thenReturn(Intraday70PBounceStrategy.STRATEGY_NAME);
+    when(strategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
 
     service =
         new StrategyExecutionService(
-            tickerRepository,
-            intradayPriceRepository,
-            strategyRunRepository,
-            intraday70PBounceStrategy);
+            tickerRepository, intradayPriceRepository, strategyRunRepository, List.of(strategy));
 
     activeTicker =
         Ticker.builder()
@@ -83,11 +79,11 @@ class StrategyExecutionServiceTest {
             .isActive(true)
             .build();
 
-    service.runStrategyForTicker(stockTicker);
+    service.runStrategyForTicker(strategy, stockTicker);
 
     verify(strategyRunRepository, never())
         .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(any(), any());
-    verify(intraday70PBounceStrategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).replaySession(any(), any(), any());
   }
 
   @Test
@@ -123,8 +119,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(intraday70PBounceStrategy, times(1))
-        .replaySession(eq(activeTicker), eq(oldestDate), any());
+    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(oldestDate), any());
   }
 
   @Test
@@ -164,8 +159,7 @@ class StrategyExecutionServiceTest {
 
     verify(intradayPriceRepository, never())
         .findFirstByTickerAndTimeframeOrderByPriceTimeAsc(any(), any());
-    verify(intraday70PBounceStrategy, times(1))
-        .replaySession(eq(activeTicker), eq(lastRunDate), any());
+    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(lastRunDate), any());
   }
 
   @Test
@@ -180,6 +174,6 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(intraday70PBounceStrategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).replaySession(any(), any(), any());
   }
 }

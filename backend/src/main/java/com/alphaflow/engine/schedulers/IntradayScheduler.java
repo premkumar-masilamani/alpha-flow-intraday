@@ -5,7 +5,7 @@ import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.AngelOneDownloader;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
 import com.alphaflow.engine.services.TradingCalendarService;
-import com.alphaflow.engine.strategies.Intraday70PBounceStrategy;
+import com.alphaflow.engine.strategies.Strategy;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
 import com.alphaflow.engine.utils.SchedulerUtils;
 import com.alphaflow.persistence.entities.LiveQuote;
@@ -25,7 +25,7 @@ public class IntradayScheduler {
 
   private final AngelOneConfig angelOneConfig;
   private final AngelOneDownloader angelOneDownloader;
-  private final Intraday70PBounceStrategy intraday70PBounceStrategy;
+  private final List<Strategy> strategies;
   private final AngelOneScripMasterManager angelOneScripMasterManager;
   private final StrategyExecutionService strategyExecutionService;
   private final AtomicBoolean candleSyncRunning = new AtomicBoolean(false);
@@ -34,12 +34,12 @@ public class IntradayScheduler {
   public IntradayScheduler(
       AngelOneConfig angelOneConfig,
       AngelOneDownloader angelOneDownloader,
-      Intraday70PBounceStrategy intraday70PBounceStrategy,
+      List<Strategy> strategies,
       AngelOneScripMasterManager angelOneScripMasterManager,
       StrategyExecutionService strategyExecutionService) {
     this.angelOneConfig = angelOneConfig;
     this.angelOneDownloader = angelOneDownloader;
-    this.intraday70PBounceStrategy = intraday70PBounceStrategy;
+    this.strategies = strategies;
     this.angelOneScripMasterManager = angelOneScripMasterManager;
     this.strategyExecutionService = strategyExecutionService;
   }
@@ -117,7 +117,9 @@ public class IntradayScheduler {
           log.info("Step 2/2: Evaluating intraday trading strategies...");
           start = System.currentTimeMillis();
           for (LiveQuote liveQuote : liveQuotes) {
-            intraday70PBounceStrategy.execute(liveQuote.getTicker(), liveQuote);
+            for (Strategy strategy : strategies) {
+              strategy.execute(liveQuote.getTicker(), liveQuote);
+            }
           }
           log.info(
               "Step 2/2 completed in {}.",

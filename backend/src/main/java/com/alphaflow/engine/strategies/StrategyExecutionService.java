@@ -25,32 +25,34 @@ public class StrategyExecutionService {
   private final TickerRepository tickerRepository;
   private final IntradayPriceRepository intradayPriceRepository;
   private final StrategyRunRepository strategyRunRepository;
-  private final Intraday70PBounceStrategy intraday70PBounceStrategy;
+  private final List<Strategy> strategies;
 
   public StrategyExecutionService(
       TickerRepository tickerRepository,
       IntradayPriceRepository intradayPriceRepository,
       StrategyRunRepository strategyRunRepository,
-      Intraday70PBounceStrategy intraday70PBounceStrategy) {
+      List<Strategy> strategies) {
     this.tickerRepository = tickerRepository;
     this.intradayPriceRepository = intradayPriceRepository;
     this.strategyRunRepository = strategyRunRepository;
-    this.intraday70PBounceStrategy = intraday70PBounceStrategy;
+    this.strategies = strategies;
   }
 
   @Transactional
   public void runAllStrategiesOnStartup() {
     log.info("Starting startup execution of all trading strategies across active tickers...");
     List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
-    for (Ticker ticker : activeTickers) {
-      runStrategyForTicker(ticker);
+    for (Strategy strategy : strategies) {
+      for (Ticker ticker : activeTickers) {
+        runStrategyForTicker(strategy, ticker);
+      }
     }
     log.info("Startup strategy execution completed across all active tickers.");
   }
 
-  public void runStrategyForTicker(Ticker ticker) {
-    if (intraday70PBounceStrategy.getTickerScope().supports(ticker.getTickerType())) {
-      String strategyName = intraday70PBounceStrategy.getStrategyName();
+  public void runStrategyForTicker(Strategy strategy, Ticker ticker) {
+    if (strategy.getTickerScope().supports(ticker.getTickerType())) {
+      String strategyName = strategy.getStrategyName();
       Optional<StrategyRun> existingRun =
           strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
               strategyName, ticker);
@@ -64,7 +66,7 @@ public class StrategyExecutionService {
             strategyName,
             ticker.getTickerSymbol(),
             lastRunDate);
-        executeHistoricalRange(ticker, lastRunDate, today);
+        executeHistoricalRange(strategy, ticker, lastRunDate, today);
       } else {
         Optional<IntradayPrice> oldestPrice =
             intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
@@ -82,7 +84,7 @@ public class StrategyExecutionService {
               strategyName,
               ticker.getTickerSymbol(),
               oldestDate);
-          executeHistoricalRange(ticker, oldestDate, today);
+          executeHistoricalRange(strategy, ticker, oldestDate, today);
         } else {
           log.warn(
               "No 15M candles found for ticker {}. Skipping initial backfill.",
@@ -92,14 +94,15 @@ public class StrategyExecutionService {
     } else {
       log.debug(
           "Skipping strategy {} for ticker {}: type {} is outside scope {}.",
-          intraday70PBounceStrategy.getStrategyName(),
+          strategy.getStrategyName(),
           ticker.getTickerSymbol(),
           ticker.getTickerType(),
-          intraday70PBounceStrategy.getTickerScope());
+          strategy.getTickerScope());
     }
   }
 
-  private void executeHistoricalRange(Ticker ticker, LocalDate startDate, LocalDate endDate) {
+  private void executeHistoricalRange(
+      Strategy strategy, Ticker ticker, LocalDate startDate, LocalDate endDate) {
     LocalDate currentDate = startDate;
 
     while (!currentDate.isAfter(endDate)) {
@@ -114,7 +117,7 @@ public class StrategyExecutionService {
                 ticker, Timeframe._15M.getValue(), startOfDay, endOfDay);
 
         if (!sessionCandles.isEmpty()) {
-          intraday70PBounceStrategy.replaySession(ticker, currentDate, sessionCandles);
+          strategy.replaySession(ticker, currentDate, sessionCandles);
         } else {
           log.debug(
               "No 15M candles for ticker {} on session date {}",
