@@ -22,14 +22,16 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
 public class AngelOneDownloader {
+
+  private static final int MAX_QUOTE_BATCH_SIZE = 50;
 
   private final AngelOneConfig config;
   private final AngelOneClient client;
@@ -181,62 +183,103 @@ public class AngelOneDownloader {
   public List<LiveQuote> downloadLiveQuotes(OffsetDateTime currentTimestamp) {
     log.info("Starting Angel One live quote download process...");
     List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
-    List<LiveQuote> savedQuotes = new ArrayList<>();
+    if (!activeTickers.isEmpty()) {
+      Map<Ticker, String> tickerTokens = resolveTickerTokens(activeTickers);
+      Map<String, AngelOneQuote> quotesByToken = fetchQuotesInBatches(tickerTokens.values());
+      if (!quotesByToken.isEmpty()) {
+        List<LiveQuote> quotesToSave =
+            mergeLiveQuotes(activeTickers, tickerTokens, quotesByToken, currentTimestamp);
+        List<LiveQuote> savedQuotes = liveQuoteRepository.saveAll(quotesToSave);
+        log.info(
+            "Angel One live quote download completed. Persisted {} quotes.", savedQuotes.size());
+        return savedQuotes;
+      } else {
+        log.warn("Skipping live quote update: no quotes returned for active tickers.");
+        return List.of();
+      }
+    } else {
+      log.info("No active tickers found for live quote download.");
+      return List.of();
+    }
+  }
+
+  private Map<Ticker, String> resolveTickerTokens(List<Ticker> activeTickers) {
+    Map<Ticker, String> tickerTokens = new LinkedHashMap<>();
     for (Ticker ticker : activeTickers) {
-      Optional<LiveQuote> liveQuoteOptional =
-          downloadAndPersistLiveQuoteForTicker(ticker, currentTimestamp);
-      if (liveQuoteOptional.isPresent()) {
-        savedQuotes.add(liveQuoteOptional.get());
+      String symbolToken =
+          StringUtils.isNotBlank(ticker.getToken())
+              ? ticker.getToken()
+              : AngelOneClient.resolveToken(ticker.getTickerSymbol());
+      tickerTokens.put(ticker, symbolToken);
+    }
+    return tickerTokens;
+  }
+
+  private Map<String, AngelOneQuote> fetchQuotesInBatches(Iterable<String> tokens) {
+    List<String> allTokens = new ArrayList<>();
+    for (String token : tokens) {
+      allTokens.add(token);
+    }
+    Map<String, AngelOneQuote> quotesByToken = new LinkedHashMap<>();
+    for (int i = 0; i < allTokens.size(); i += MAX_QUOTE_BATCH_SIZE) {
+      int endIndex = Math.min(i + MAX_QUOTE_BATCH_SIZE, allTokens.size());
+      List<String> tokenBatch = allTokens.subList(i, endIndex);
+      quotesByToken.putAll(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, tokenBatch));
+    }
+    return quotesByToken;
+  }
+
+  private List<LiveQuote> mergeLiveQuotes(
+      List<Ticker> activeTickers,
+      Map<Ticker, String> tickerTokens,
+      Map<String, AngelOneQuote> quotesByToken,
+      OffsetDateTime currentTimestamp) {
+    List<LiveQuote> existingQuotes = liveQuoteRepository.findByTickerIn(activeTickers);
+    Map<Long, LiveQuote> existingByTickerId = new LinkedHashMap<>();
+    for (LiveQuote existingQuote : existingQuotes) {
+      existingByTickerId.put(existingQuote.getTicker().getTickerId(), existingQuote);
+    }
+
+    List<LiveQuote> quotesToSave = new ArrayList<>();
+    for (Map.Entry<Ticker, String> entry : tickerTokens.entrySet()) {
+      Ticker ticker = entry.getKey();
+      String symbolToken = entry.getValue();
+      AngelOneQuote marketQuote = quotesByToken.get(symbolToken);
+      if (marketQuote != null) {
+        OffsetDateTime quoteTime =
+            SchedulerUtils.parseQuoteTimestamp(marketQuote.timestamp(), currentTimestamp);
+        LiveQuote existingQuote = existingByTickerId.get(ticker.getTickerId());
+        quotesToSave.add(buildOrUpdateLiveQuote(existingQuote, ticker, marketQuote, quoteTime));
       } else {
         log.warn("Skipping live quote update: no quote returned for {}", ticker.getTickerSymbol());
       }
     }
-    log.info("Angel One live quote download completed. Persisted {} quotes.", savedQuotes.size());
-    return savedQuotes;
+    return quotesToSave;
   }
 
-  public Optional<LiveQuote> downloadAndPersistLiveQuoteForTicker(
-      Ticker ticker, OffsetDateTime currentTimestamp) {
-    String symbolToken =
-        (ticker.getToken() != null && !ticker.getToken().isBlank())
-            ? ticker.getToken()
-            : AngelOneClient.resolveToken(ticker.getTickerSymbol());
-    Map<String, AngelOneQuote> marketQuotes =
-        client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of(symbolToken));
-    AngelOneQuote marketQuote = marketQuotes.get(symbolToken);
-    if (marketQuote != null) {
-      OffsetDateTime quoteTime =
-          SchedulerUtils.parseQuoteTimestamp(marketQuote.timestamp(), currentTimestamp);
-      Optional<LiveQuote> existingQuoteOptional = liveQuoteRepository.findByTicker(ticker);
-      LiveQuote liveQuote;
-      if (existingQuoteOptional.isPresent()) {
-        liveQuote = existingQuoteOptional.get();
-        liveQuote.setTicker(ticker);
-        liveQuote.setLtp(marketQuote.lastPrice());
-        liveQuote.setOpen(marketQuote.open());
-        liveQuote.setHigh(marketQuote.high());
-        liveQuote.setLow(marketQuote.low());
-        liveQuote.setClose(marketQuote.close());
-        liveQuote.setChangePercent(marketQuote.changePercent());
-        liveQuote.setQuoteTime(quoteTime);
-      } else {
-        liveQuote =
-            LiveQuote.builder()
-                .ticker(ticker)
-                .ltp(marketQuote.lastPrice())
-                .open(marketQuote.open())
-                .high(marketQuote.high())
-                .low(marketQuote.low())
-                .close(marketQuote.close())
-                .changePercent(marketQuote.changePercent())
-                .quoteTime(quoteTime)
-                .build();
-      }
-      LiveQuote savedQuote = liveQuoteRepository.save(liveQuote);
-      savedQuote.setTicker(ticker);
-      return Optional.of(savedQuote);
+  private LiveQuote buildOrUpdateLiveQuote(
+      LiveQuote existingQuote, Ticker ticker, AngelOneQuote marketQuote, OffsetDateTime quoteTime) {
+    if (existingQuote != null) {
+      existingQuote.setTicker(ticker);
+      existingQuote.setLtp(marketQuote.lastPrice());
+      existingQuote.setOpen(marketQuote.open());
+      existingQuote.setHigh(marketQuote.high());
+      existingQuote.setLow(marketQuote.low());
+      existingQuote.setClose(marketQuote.close());
+      existingQuote.setChangePercent(marketQuote.changePercent());
+      existingQuote.setQuoteTime(quoteTime);
+      return existingQuote;
     } else {
-      return Optional.empty();
+      return LiveQuote.builder()
+          .ticker(ticker)
+          .ltp(marketQuote.lastPrice())
+          .open(marketQuote.open())
+          .high(marketQuote.high())
+          .low(marketQuote.low())
+          .close(marketQuote.close())
+          .changePercent(marketQuote.changePercent())
+          .quoteTime(quoteTime)
+          .build();
     }
   }
 }
