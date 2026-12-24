@@ -10,15 +10,11 @@ import java.util.NavigableMap;
 import java.util.TreeMap;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.batch.core.configuration.support.MapJobRegistry;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.FlowBuilder;
 import org.springframework.batch.core.job.builder.FlowJobBuilder;
 import org.springframework.batch.core.job.builder.JobBuilder;
-import org.springframework.batch.core.launch.JobOperator;
-import org.springframework.batch.core.launch.support.TaskExecutorJobOperator;
 import org.springframework.batch.core.repository.JobRepository;
-import org.springframework.batch.core.repository.support.ResourcelessJobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
@@ -56,20 +52,6 @@ public class PipelineConfig {
     this.angelOneDownloader = angelOneDownloader;
     this.intradayIndicatorCalculator = intradayIndicatorCalculator;
     this.strategyExecutionService = strategyExecutionService;
-  }
-
-  @Bean
-  public JobRepository jobRepository() {
-    return new ResourcelessJobRepository();
-  }
-
-  @Bean
-  public JobOperator jobOperator(JobRepository jobRepository) throws Exception {
-    TaskExecutorJobOperator operator = new TaskExecutorJobOperator();
-    operator.setJobRepository(jobRepository);
-    operator.setJobRegistry(new MapJobRegistry());
-    operator.afterPropertiesSet();
-    return operator;
   }
 
   @Bean

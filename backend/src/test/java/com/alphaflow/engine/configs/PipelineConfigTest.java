@@ -22,11 +22,13 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.ExitStatus;
+import org.springframework.batch.core.configuration.support.MapJobRegistry;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.launch.support.TaskExecutorJobOperator;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.repository.support.ResourcelessJobRepository;
 import org.springframework.batch.core.step.Step;
@@ -48,8 +50,12 @@ class PipelineConfigTest {
     pipelineConfig =
         new PipelineConfig(
             angelOneDownloader, intradayIndicatorCalculator, strategyExecutionService);
-    jobRepository = pipelineConfig.jobRepository();
-    jobOperator = pipelineConfig.jobOperator(jobRepository);
+    jobRepository = new ResourcelessJobRepository();
+    TaskExecutorJobOperator operator = new TaskExecutorJobOperator();
+    operator.setJobRepository(jobRepository);
+    operator.setJobRegistry(new MapJobRegistry());
+    operator.afterPropertiesSet();
+    jobOperator = operator;
   }
 
   @Test
