@@ -636,6 +636,7 @@ class Intraday70PBounceStrategyTest {
     assertFalse(state.getBearBreachNotificationSent());
     assertFalse(state.getBearReversalNotificationSent());
     verify(notificationService, never()).sendNotification(anyString());
+    verify(niftyOptionSelectorService, never()).selectBestOption(any(), any(), any(), any());
   }
 
   @Test
@@ -685,5 +686,6 @@ class Intraday70PBounceStrategyTest {
     assertFalse(state.getBullBreachNotificationSent());
     assertFalse(state.getBullReversalNotificationSent());
     verify(notificationService, never()).sendNotification(anyString());
+    verify(niftyOptionSelectorService, never()).selectBestOption(any(), any(), any(), any());
   }
 }

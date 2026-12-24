@@ -125,8 +125,8 @@ public class Intraday70PBounceStrategy implements Strategy {
       Intraday70PBounceStrategyState state = resolveStrategyState(ticker, sessionDate);
       if (state != null && state.getPreviousTradingDate() != null) {
         for (IntradayPrice candle : sessionCandles) {
-          evaluateBearCandle(ticker, candle, state);
-          evaluateBullCandle(ticker, candle, state);
+          evaluateBearCandle(candle, state);
+          evaluateBullCandle(candle, state);
         }
         persistStrategyRun(ticker, sessionDate, state);
         stateMap.put(ticker.getTickerId(), state);
@@ -287,8 +287,7 @@ public class Intraday70PBounceStrategy implements Strategy {
     }
   }
 
-  private void evaluateBearCandle(
-      Ticker ticker, IntradayPrice candle, Intraday70PBounceStrategyState state) {
+  private void evaluateBearCandle(IntradayPrice candle, Intraday70PBounceStrategyState state) {
     BigDecimal previousDayLow = state.getPreviousDayLow();
     if (!Boolean.TRUE.equals(state.getBearBreachDetected())) {
       if (candle.getPriceLow().compareTo(previousDayLow) < 0) {
@@ -307,10 +306,6 @@ public class Intraday70PBounceStrategy implements Strategy {
         state.setBearReversalTime(candle.getPriceTime());
         state.setBearReversalPrice(candle.getPriceHigh());
         state.setBearReversalNotificationSent(false);
-        Optional<RecommendedOptionDto> recommendedOption =
-            fetchOptionRecommendation(
-                ticker, candle.getPriceHigh(), OptionType.PUT, state.getSessionDate());
-        recommendedOption.ifPresent(opt -> state.setBearRecommendedOption(opt.tradingSymbol()));
       }
     }
   }
@@ -356,8 +351,7 @@ public class Intraday70PBounceStrategy implements Strategy {
     }
   }
 
-  private void evaluateBullCandle(
-      Ticker ticker, IntradayPrice candle, Intraday70PBounceStrategyState state) {
+  private void evaluateBullCandle(IntradayPrice candle, Intraday70PBounceStrategyState state) {
     BigDecimal previousDayHigh = state.getPreviousDayHigh();
     if (!Boolean.TRUE.equals(state.getBullBreachDetected())) {
       if (candle.getPriceHigh().compareTo(previousDayHigh) > 0) {
@@ -378,10 +372,6 @@ public class Intraday70PBounceStrategy implements Strategy {
         state.setBullReversalTime(candle.getPriceTime());
         state.setBullReversalPrice(candle.getPriceLow());
         state.setBullReversalNotificationSent(false);
-        Optional<RecommendedOptionDto> recommendedOption =
-            fetchOptionRecommendation(
-                ticker, candle.getPriceLow(), OptionType.CALL, state.getSessionDate());
-        recommendedOption.ifPresent(opt -> state.setBullRecommendedOption(opt.tradingSymbol()));
       }
     }
   }
