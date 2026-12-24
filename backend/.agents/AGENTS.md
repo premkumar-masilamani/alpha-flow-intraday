@@ -214,6 +214,10 @@ if (dailyBars.size() >= MIN_BARS) {
   - When combining finalized candles from `intraday_prices` with the latest quote snapshot from `live_quotes`, merge whenever `candles.isEmpty()` or the quote timestamp is after the latest candle's timestamp (`liveQuote.getQuoteTime().isAfter(candles.getLast().priceDate())`). Floor the quote timestamp in the ticker's market timezone to the timeframe boundary (`(minute / 15) * 15`). Append a new candle when the bucket exceeds the latest closed candle's timestamp, or update `high`/`low`/`close` in-place when matching the latest bucket.
 - **Batched Live Quote Polling and Bulk Upsert**:
   - Partition active ticker tokens into 50-token chunks (`MAX_QUOTE_BATCH_SIZE = 50`) for `AngelOneClient.getMarketQuotes`. Load existing rows with `LiveQuoteRepository.findByTickerIn` and persist all updates with one `saveAll` call.
+- **Chunked Intraday Backfill Contiguity and Transaction Scope**:
+  - Return `null` from `AngelOneClient.getCandleData` on API or network failures, and return an empty list on `status: true` with empty or `null` `data`.
+  - Stop the 200-day chunk loop in `AngelOneClient.fetch15mCandles` on the first `null` chunk to preserve contiguous prefix checkpoints.
+  - Keep `AngelOneDownloader.downloadAndPersistIntradayPrices` free of outer `@Transactional` annotations so each ticker persists independently without holding database connections across HTTP calls.
 
 ## Derivatives & Options Analytics
 - **Angel One Scrip Master Strike Price Scaling**:
