@@ -25,13 +25,13 @@ public class StrategyExecutionService {
   private final TickerRepository tickerRepository;
   private final IntradayPriceRepository intradayPriceRepository;
   private final StrategyRunRepository strategyRunRepository;
-  private final List<Strategy<?>> strategies;
+  private final List<Strategy> strategies;
 
   public StrategyExecutionService(
       TickerRepository tickerRepository,
       IntradayPriceRepository intradayPriceRepository,
       StrategyRunRepository strategyRunRepository,
-      List<Strategy<?>> strategies) {
+      List<Strategy> strategies) {
     this.tickerRepository = tickerRepository;
     this.intradayPriceRepository = intradayPriceRepository;
     this.strategyRunRepository = strategyRunRepository;
@@ -42,7 +42,7 @@ public class StrategyExecutionService {
   public void runAllStrategiesOnStartup() {
     log.info("Starting startup execution of all trading strategies across active tickers...");
     List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
-    for (Strategy<?> strategy : strategies) {
+    for (Strategy strategy : strategies) {
       for (Ticker ticker : activeTickers) {
         runStrategyForTicker(strategy, ticker);
       }
@@ -50,7 +50,7 @@ public class StrategyExecutionService {
     log.info("Startup strategy execution completed across all active tickers.");
   }
 
-  public void runStrategyForTicker(Strategy<?> strategy, Ticker ticker) {
+  public void runStrategyForTicker(Strategy strategy, Ticker ticker) {
     if (strategy.isReplayEligible() && strategy.getTickerScope().supports(ticker.getTickerType())) {
       String strategyName = strategy.getStrategyName();
       Optional<StrategyRun> existingRun =
@@ -103,7 +103,7 @@ public class StrategyExecutionService {
   }
 
   private void executeHistoricalRange(
-      Strategy<?> strategy, Ticker ticker, LocalDate startDate, LocalDate endDate) {
+      Strategy strategy, Ticker ticker, LocalDate startDate, LocalDate endDate) {
     LocalDate currentDate = startDate;
 
     while (!currentDate.isAfter(endDate)) {

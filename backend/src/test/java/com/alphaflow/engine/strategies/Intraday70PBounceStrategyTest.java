@@ -98,10 +98,10 @@ class Intraday70PBounceStrategyTest {
             .quoteTime(baseQuoteTime)
             .build();
 
-    assertEquals(null, strategy.execute(stockTicker, quote));
-    assertEquals(null, strategy.execute(null, quote));
-    assertEquals(null, strategy.replaySession(stockTicker, LocalDate.of(2026, 10, 16), List.of()));
-    assertEquals(null, strategy.replaySession(null, LocalDate.of(2026, 10, 16), List.of()));
+    strategy.execute(stockTicker, quote);
+    strategy.execute(null, quote);
+    strategy.replaySession(stockTicker, LocalDate.of(2026, 10, 16), List.of());
+    strategy.replaySession(null, LocalDate.of(2026, 10, 16), List.of());
     verify(strategyRunRepository, never()).save(any());
   }
 
@@ -605,8 +605,8 @@ class Intraday70PBounceStrategyTest {
             .volume(BigDecimal.ZERO)
             .build();
 
-    assertEquals(null, strategy.replaySession(ticker, sessionDate, List.of(candle)));
-    assertEquals(null, strategy.replaySession(null, sessionDate, List.of(candle)));
+    strategy.replaySession(ticker, sessionDate, List.of(candle));
+    strategy.replaySession(null, sessionDate, List.of(candle));
     verify(strategyRunRepository, never()).save(any());
     verify(notificationService, never()).sendNotification(anyString());
     verify(niftyOptionSelectorService, never()).selectBestOption(any(), any(), any(), any());

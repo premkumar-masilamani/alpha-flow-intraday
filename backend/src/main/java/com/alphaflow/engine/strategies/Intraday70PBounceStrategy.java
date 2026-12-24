@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class Intraday70PBounceStrategy implements Strategy<Intraday70PBounceStrategyState> {
+public class Intraday70PBounceStrategy implements Strategy {
 
   public static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
   public static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
@@ -87,7 +87,7 @@ public class Intraday70PBounceStrategy implements Strategy<Intraday70PBounceStra
   }
 
   @Override
-  public Intraday70PBounceStrategyState execute(Ticker ticker, LiveQuote liveQuote) {
+  public void execute(Ticker ticker, LiveQuote liveQuote) {
     if (isEligibleTicker(ticker)) {
       LocalDate sessionDate =
           liveQuote.getQuoteTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalDate();
@@ -113,26 +113,23 @@ public class Intraday70PBounceStrategy implements Strategy<Intraday70PBounceStra
 
         persistStrategyRun(ticker, sessionDate, state);
       }
-      return state;
     } else {
       log.debug(
           "Skipping {} for ticker {}: unsupported ticker scope (requires {}).",
           STRATEGY_NAME,
           ticker != null ? ticker.getTickerSymbol() : "null",
           TICKER_SCOPE);
-      return null;
     }
   }
 
   @Override
-  public Intraday70PBounceStrategyState replaySession(
+  public void replaySession(
       Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
     log.debug(
         "Skipping {} replay for ticker {} on {}: strategy is not eligible for historical replay.",
         STRATEGY_NAME,
         ticker != null ? ticker.getTickerSymbol() : "null",
         sessionDate);
-    return null;
   }
 
   private boolean isEligibleTicker(Ticker ticker) {

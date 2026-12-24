@@ -25,7 +25,7 @@ public class IntradayScheduler {
 
   private final AngelOneConfig angelOneConfig;
   private final AngelOneDownloader angelOneDownloader;
-  private final List<Strategy<?>> strategies;
+  private final List<Strategy> strategies;
   private final AngelOneScripMasterManager angelOneScripMasterManager;
   private final StrategyExecutionService strategyExecutionService;
   private final AtomicBoolean candleSyncRunning = new AtomicBoolean(false);
@@ -34,7 +34,7 @@ public class IntradayScheduler {
   public IntradayScheduler(
       AngelOneConfig angelOneConfig,
       AngelOneDownloader angelOneDownloader,
-      List<Strategy<?>> strategies,
+      List<Strategy> strategies,
       AngelOneScripMasterManager angelOneScripMasterManager,
       StrategyExecutionService strategyExecutionService) {
     this.angelOneConfig = angelOneConfig;
@@ -117,7 +117,7 @@ public class IntradayScheduler {
           log.info("Step 2/2: Evaluating intraday trading strategies...");
           start = System.currentTimeMillis();
           for (LiveQuote liveQuote : liveQuotes) {
-            for (Strategy<?> strategy : strategies) {
+            for (Strategy strategy : strategies) {
               strategy.execute(liveQuote.getTicker(), liveQuote);
             }
           }
