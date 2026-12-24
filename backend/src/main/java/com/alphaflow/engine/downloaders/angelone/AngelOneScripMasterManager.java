@@ -6,6 +6,7 @@ import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneInstrument;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.persistence.entities.AngelOneScrip;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.AngelOneScripRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import com.fasterxml.jackson.core.JsonParser;
@@ -79,7 +80,8 @@ public class AngelOneScripMasterManager {
   @Transactional
   public void syncScripMaster(LocalDate sessionDate) {
     if (TradingCalendarService.isTradingDay(sessionDate)) {
-      List<Ticker> activeTickers = tickerRepository.findByIsActiveTrueAndScripNameIsNotNull();
+      List<Ticker> activeTickers =
+          tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX);
       Map<String, Ticker> missingScripsByName = findMissingScripNames(activeTickers, sessionDate);
       if (!missingScripsByName.isEmpty()) {
         downloadAndPersistScrips(sessionDate, missingScripsByName);
@@ -114,9 +116,9 @@ public class AngelOneScripMasterManager {
       List<Ticker> activeTickers, LocalDate sessionDate) {
     Map<String, Ticker> missingScripsByName = new HashMap<>();
     for (Ticker ticker : activeTickers) {
-      if (StringUtils.isNotBlank(ticker.getScripName())
+      if (StringUtils.isNotBlank(ticker.getScripSymbol())
           && !angelOneScripRepository.existsByTickerAndSessionDate(ticker, sessionDate)) {
-        missingScripsByName.put(ticker.getScripName().trim().toUpperCase(Locale.ROOT), ticker);
+        missingScripsByName.put(ticker.getScripSymbol().trim().toUpperCase(Locale.ROOT), ticker);
       }
     }
     return missingScripsByName;

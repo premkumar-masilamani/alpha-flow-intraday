@@ -44,9 +44,6 @@ public class Ticker {
   @Column(name = "scrip_symbol", length = 50, nullable = false)
   private String scripSymbol;
 
-  @Column(name = "scrip_name", length = 50)
-  private String scripName;
-
   @Enumerated(EnumType.STRING)
   @Column(name = "ticker_type", length = 20, nullable = false)
   @Builder.Default

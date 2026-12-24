@@ -9,6 +9,7 @@ import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.options.dtos.RecommendedOptionDto;
 import com.alphaflow.engine.strategies.options.enums.OptionType;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -81,7 +82,7 @@ public class NiftyOptionSelectorService {
       } else {
         log.warn(
             "No {} option instruments available in scrip master for option type {}",
-            ticker.getScripName(),
+            ticker.getScripSymbol(),
             optionType);
         return Optional.empty();
       }
@@ -95,7 +96,9 @@ public class NiftyOptionSelectorService {
   }
 
   private boolean isEligibleNiftyEvaluation(Ticker ticker, LocalDate sessionDate) {
-    if (ticker != null && StringUtils.isNotBlank(ticker.getScripName())) {
+    if (ticker != null
+        && ticker.getTickerType() == TickerType.INDEX
+        && StringUtils.isNotBlank(ticker.getScripSymbol())) {
       return TradingCalendarService.isTradingDay(sessionDate);
     } else {
       return false;

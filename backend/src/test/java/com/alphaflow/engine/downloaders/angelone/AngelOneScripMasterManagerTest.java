@@ -96,7 +96,6 @@ class AngelOneScripMasterManagerTest {
             .tickerName("NIFTY 50")
             .token("99926000")
             .scripSymbol("NIFTY")
-            .scripName("NIFTY")
             .tickerType(TickerType.INDEX)
             .isActive(true)
             .build();
@@ -110,7 +109,7 @@ class AngelOneScripMasterManagerTest {
 
     assertTrue(instruments.isEmpty());
     assertEquals(0, requestCount.get());
-    verify(tickerRepository, never()).findByIsActiveTrueAndScripNameIsNotNull();
+    verify(tickerRepository, never()).findByIsActiveTrueAndTickerType(TickerType.INDEX);
     verify(angelOneScripRepository, never()).deleteBySessionDateBefore(any());
     verify(angelOneScripRepository, never()).saveAll(anyList());
   }
@@ -126,7 +125,7 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testNoActiveTickersWithScripNameSkipsHttp() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(Collections.emptyList());
 
     manager.syncScripMaster(tradingDay);
@@ -139,8 +138,13 @@ class AngelOneScripMasterManagerTest {
   void testBlankScripNameIgnoredAndSkipsHttp() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
     Ticker blankScripTicker =
-        Ticker.builder().tickerId(2L).tickerSymbol("TEST").scripName("   ").build();
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+        Ticker.builder()
+            .tickerId(2L)
+            .tickerSymbol("TEST")
+            .scripSymbol("   ")
+            .tickerType(TickerType.INDEX)
+            .build();
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(blankScripTicker));
 
     manager.syncScripMaster(tradingDay);
@@ -152,7 +156,7 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testCacheHitSkipsHttpDownload() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(true);
@@ -190,7 +194,7 @@ class AngelOneScripMasterManagerTest {
   @SuppressWarnings("unchecked")
   void testSyncScripMasterPurgesOldAndSavesMatching() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(false);
@@ -346,7 +350,7 @@ class AngelOneScripMasterManagerTest {
   @SuppressWarnings("unchecked")
   void testBatchPersistenceSplitsLargePayload() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(false);
@@ -381,7 +385,7 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testGetNfoOptionsTriggersSyncOnCacheMiss() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(false);
@@ -400,7 +404,7 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testEmptyAndNonArrayResponses() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(false);
@@ -417,7 +421,7 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testHttpErrorAndMalformedJsonAllowRetry() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(false);
@@ -468,7 +472,7 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testInvalidTickSizeFallsBackToZero() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(false);
@@ -499,7 +503,7 @@ class AngelOneScripMasterManagerTest {
   @Test
   void testMalformedArrayElementThrowsIoException() {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
-    when(tickerRepository.findByIsActiveTrueAndScripNameIsNotNull())
+    when(tickerRepository.findByIsActiveTrueAndTickerType(TickerType.INDEX))
         .thenReturn(List.of(niftyTicker));
     when(angelOneScripRepository.existsByTickerAndSessionDate(niftyTicker, tradingDay))
         .thenReturn(false);
