@@ -1,7 +1,6 @@
 package com.alphaflow.engine.downloaders;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,10 +29,10 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -298,8 +297,8 @@ class AngelOneDownloaderTest {
   }
 
   @Test
-  void testDownloadLiveQuotesSuccessInsertAndSkipMissing() {
-    Ticker activeTicker1 =
+  void testDownloadLiveQuotesBatchesThreeTickers() {
+    Ticker ticker1 =
         Ticker.builder()
             .tickerId(1L)
             .tickerSymbol("NIFTY50")
@@ -307,44 +306,130 @@ class AngelOneDownloaderTest {
             .scripSymbol("NIFTY")
             .isActive(true)
             .build();
-    Ticker activeTicker2 =
+    Ticker ticker2 =
         Ticker.builder()
             .tickerId(2L)
             .tickerSymbol("BANKNIFTY")
-            .token("BANKNIFTY")
+            .token(null)
             .scripSymbol("BANKNIFTY")
             .isActive(true)
             .build();
+    Ticker ticker3 =
+        Ticker.builder()
+            .tickerId(3L)
+            .tickerSymbol("RELIANCE")
+            .token("2885")
+            .scripSymbol("RELIANCE")
+            .isActive(true)
+            .build();
+
+    List<Ticker> activeTickers = List.of(ticker1, ticker2, ticker3);
+    when(tickerRepo.findByIsActiveTrue()).thenReturn(activeTickers);
+
+    Map<String, AngelOneQuote> quotesResponse = new LinkedHashMap<>();
+    quotesResponse.put(
+        "99926000", new AngelOneQuote(new BigDecimal("25125.75"), "2026-10-16T10:00:00+05:30"));
+    quotesResponse.put(
+        "99926009", new AngelOneQuote(new BigDecimal("52000.50"), "2026-10-16T10:00:00+05:30"));
+    quotesResponse.put(
+        "2885", new AngelOneQuote(new BigDecimal("2950.25"), "2026-10-16T10:00:00+05:30"));
+
+    when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("99926000", "99926009", "2885")))
+        .thenReturn(quotesResponse);
 
     OffsetDateTime currentTimestamp = OffsetDateTime.now(MarketConfig.IST_ZONE);
-
-    when(tickerRepo.findByIsActiveTrue()).thenReturn(List.of(activeTicker1, activeTicker2));
-
-    when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("99926000")))
-        .thenReturn(
-            Map.of(
-                "99926000",
-                new AngelOneQuote(new BigDecimal("25125.75"), "2026-10-16T10:00:00+05:30")));
-    when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("BANKNIFTY")))
-        .thenReturn(Map.of());
-
-    when(liveQuoteRepo.findByTicker(activeTicker1)).thenReturn(Optional.empty());
-    when(liveQuoteRepo.save(any(LiveQuote.class)))
-        .thenAnswer(invocation -> invocation.getArgument(0));
+    LiveQuote existingQuote1 =
+        LiveQuote.builder()
+            .liveQuoteId(10L)
+            .ticker(ticker1)
+            .lastPrice(new BigDecimal("25000.00"))
+            .quoteTime(currentTimestamp.minusMinutes(1))
+            .build();
+    when(liveQuoteRepo.findByTickerIn(activeTickers)).thenReturn(List.of(existingQuote1));
+    when(liveQuoteRepo.saveAll(any()))
+        .thenAnswer(invocation -> new ArrayList<>(invocation.getArgument(0)));
 
     List<LiveQuote> results = downloader.downloadLiveQuotes(currentTimestamp);
 
-    assertEquals(1, results.size());
-    LiveQuote saved = results.getFirst();
-    assertEquals(activeTicker1, saved.getTicker());
-    assertEquals(new BigDecimal("25125.75"), saved.getLastPrice());
-    assertEquals(BigDecimal.ZERO, saved.getVolume());
-    verify(liveQuoteRepo, times(1)).save(any(LiveQuote.class));
+    assertEquals(3, results.size());
+    assertEquals(10L, results.getFirst().getLiveQuoteId());
+    assertEquals(new BigDecimal("25125.75"), results.getFirst().getLastPrice());
+    assertSame(ticker1, results.getFirst().getTicker());
+    assertEquals(new BigDecimal("52000.50"), results.get(1).getLastPrice());
+    assertEquals(BigDecimal.ZERO, results.get(1).getVolume());
+    assertEquals(new BigDecimal("2950.25"), results.getLast().getLastPrice());
+
+    verify(client, times(1))
+        .getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("99926000", "99926009", "2885"));
+    verify(liveQuoteRepo, times(1)).findByTickerIn(activeTickers);
+    verify(liveQuoteRepo, times(1)).saveAll(any());
   }
 
   @Test
-  void testDownloadLiveQuoteForTickerUpdatesExisting() {
-    Ticker ticker =
+  void testDownloadLiveQuotesChunksOverFiftyTokens() {
+    List<Ticker> activeTickers = new ArrayList<>();
+    List<String> firstBatchTokens = new ArrayList<>();
+    List<String> secondBatchTokens = new ArrayList<>();
+    Map<String, AngelOneQuote> firstBatchResponse = new LinkedHashMap<>();
+    Map<String, AngelOneQuote> secondBatchResponse = new LinkedHashMap<>();
+
+    for (int index = 1; index <= 60; index++) {
+      String token = "T" + index;
+      Ticker ticker =
+          Ticker.builder()
+              .tickerId((long) index)
+              .tickerSymbol("SYM" + index)
+              .token(token)
+              .scripSymbol("SYM" + index)
+              .isActive(true)
+              .build();
+      activeTickers.add(ticker);
+      AngelOneQuote quote =
+          new AngelOneQuote(new BigDecimal("100.00"), "2026-10-16T10:00:00+05:30");
+      if (index <= 50) {
+        firstBatchTokens.add(token);
+        firstBatchResponse.put(token, quote);
+      } else {
+        secondBatchTokens.add(token);
+        secondBatchResponse.put(token, quote);
+      }
+    }
+
+    when(tickerRepo.findByIsActiveTrue()).thenReturn(activeTickers);
+    when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, firstBatchTokens))
+        .thenReturn(firstBatchResponse);
+    when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, secondBatchTokens))
+        .thenReturn(secondBatchResponse);
+    when(liveQuoteRepo.findByTickerIn(activeTickers)).thenReturn(List.of());
+    when(liveQuoteRepo.saveAll(any()))
+        .thenAnswer(invocation -> new ArrayList<>(invocation.getArgument(0)));
+
+    List<LiveQuote> results =
+        downloader.downloadLiveQuotes(OffsetDateTime.now(MarketConfig.IST_ZONE));
+
+    assertEquals(60, results.size());
+    verify(client, times(1)).getMarketQuotes(MarketConfig.EXCHANGE_NSE, firstBatchTokens);
+    verify(client, times(1)).getMarketQuotes(MarketConfig.EXCHANGE_NSE, secondBatchTokens);
+    verify(liveQuoteRepo, times(1)).findByTickerIn(activeTickers);
+    verify(liveQuoteRepo, times(1)).saveAll(any());
+  }
+
+  @Test
+  void testDownloadLiveQuotesEmptyActiveTickers() {
+    when(tickerRepo.findByIsActiveTrue()).thenReturn(List.of());
+
+    List<LiveQuote> results =
+        downloader.downloadLiveQuotes(OffsetDateTime.now(MarketConfig.IST_ZONE));
+
+    assertTrue(results.isEmpty());
+    verify(client, never()).getMarketQuotes(any(), any());
+    verify(liveQuoteRepo, never()).findByTickerIn(any());
+    verify(liveQuoteRepo, never()).saveAll(any());
+  }
+
+  @Test
+  void testDownloadLiveQuotesPartialResponseAndExistingUpdate() {
+    Ticker ticker1 =
         Ticker.builder()
             .tickerId(1L)
             .tickerSymbol("NIFTY50")
@@ -352,38 +437,56 @@ class AngelOneDownloaderTest {
             .scripSymbol("NIFTY")
             .isActive(true)
             .build();
-
-    OffsetDateTime currentTimestamp = OffsetDateTime.now(MarketConfig.IST_ZONE);
-    LiveQuote existing =
-        LiveQuote.builder()
-            .liveQuoteId(10L)
-            .ticker(ticker)
-            .lastPrice(new BigDecimal("24900.00"))
-            .quoteTime(currentTimestamp.minusMinutes(1))
+    Ticker ticker2 =
+        Ticker.builder()
+            .tickerId(2L)
+            .tickerSymbol("BANKNIFTY")
+            .token("99926009")
+            .scripSymbol("BANKNIFTY")
+            .isActive(true)
+            .build();
+    Ticker ticker3 =
+        Ticker.builder()
+            .tickerId(3L)
+            .tickerSymbol("INFY")
+            .token("1594")
+            .scripSymbol("INFY")
+            .isActive(true)
             .build();
 
-    when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("99926000")))
+    List<Ticker> activeTickers = List.of(ticker1, ticker2, ticker3);
+    OffsetDateTime currentTimestamp = OffsetDateTime.now(MarketConfig.IST_ZONE);
+
+    when(tickerRepo.findByIsActiveTrue()).thenReturn(activeTickers);
+    when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("99926000", "99926009", "1594")))
         .thenReturn(
             Map.of(
                 "99926000",
-                new AngelOneQuote(new BigDecimal("25000.00"), "2026-10-16T10:01:00+05:30")));
-    when(liveQuoteRepo.findByTicker(ticker)).thenReturn(Optional.of(existing));
-    when(liveQuoteRepo.save(any(LiveQuote.class)))
-        .thenAnswer(invocation -> invocation.getArgument(0));
+                new AngelOneQuote(new BigDecimal("25125.75"), "2026-10-16T10:00:00+05:30"),
+                "1594",
+                new AngelOneQuote(new BigDecimal("1850.00"), "2026-10-16T10:00:00+05:30")));
 
-    Optional<LiveQuote> updatedOpt =
-        downloader.downloadAndPersistLiveQuoteForTicker(ticker, currentTimestamp);
+    LiveQuote existingQuote =
+        LiveQuote.builder()
+            .liveQuoteId(10L)
+            .ticker(ticker1)
+            .lastPrice(new BigDecimal("25000.00"))
+            .quoteTime(currentTimestamp.minusMinutes(1))
+            .build();
+    when(liveQuoteRepo.findByTickerIn(activeTickers)).thenReturn(List.of(existingQuote));
+    when(liveQuoteRepo.saveAll(any()))
+        .thenAnswer(invocation -> new ArrayList<>(invocation.getArgument(0)));
 
-    assertTrue(updatedOpt.isPresent());
-    LiveQuote updated = updatedOpt.get();
-    assertEquals(10L, updated.getLiveQuoteId());
-    assertEquals(new BigDecimal("25000.00"), updated.getLastPrice());
-    assertSame(ticker, updated.getTicker());
-    verify(liveQuoteRepo, times(1)).save(existing);
+    List<LiveQuote> results = downloader.downloadLiveQuotes(currentTimestamp);
+
+    assertEquals(2, results.size());
+    assertEquals(ticker1, results.getFirst().getTicker());
+    assertEquals(ticker3, results.getLast().getTicker());
+    verify(liveQuoteRepo, times(1)).saveAll(any());
   }
 
   @Test
-  void testDownloadLiveQuoteForTickerEmptyQuote() {
+  void testDownloadLiveQuotesEmptyMarketResponse() {
     Ticker ticker =
         Ticker.builder()
             .tickerId(1L)
@@ -393,14 +496,15 @@ class AngelOneDownloaderTest {
             .isActive(true)
             .build();
 
+    when(tickerRepo.findByIsActiveTrue()).thenReturn(List.of(ticker));
     when(client.getMarketQuotes(MarketConfig.EXCHANGE_NSE, List.of("99926000")))
         .thenReturn(Map.of());
 
-    Optional<LiveQuote> result =
-        downloader.downloadAndPersistLiveQuoteForTicker(
-            ticker, OffsetDateTime.now(MarketConfig.IST_ZONE));
+    List<LiveQuote> results =
+        downloader.downloadLiveQuotes(OffsetDateTime.now(MarketConfig.IST_ZONE));
 
-    assertFalse(result.isPresent());
-    verify(liveQuoteRepo, never()).save(any());
+    assertTrue(results.isEmpty());
+    verify(liveQuoteRepo, never()).findByTickerIn(any());
+    verify(liveQuoteRepo, never()).saveAll(any());
   }
 }
