@@ -71,6 +71,7 @@ public class AngelOneScripMasterManager {
         (restClientBuilder != null ? restClientBuilder : RestClient.builder()).build();
   }
 
+  @Transactional
   public void syncScripMaster() {
     syncScripMaster(LocalDate.now(MarketConfig.IST_ZONE));
   }
