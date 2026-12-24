@@ -12,9 +12,11 @@ import static org.mockito.Mockito.when;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
@@ -44,6 +46,9 @@ class StrategyExecutionServiceTest {
     intradayPriceRepository = mock(IntradayPriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
     intraday70PBounceStrategy = mock(Intraday70PBounceStrategy.class);
+    when(intraday70PBounceStrategy.getStrategyName())
+        .thenReturn(Intraday70PBounceStrategy.STRATEGY_NAME);
+    when(intraday70PBounceStrategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
 
     service =
         new StrategyExecutionService(
@@ -58,6 +63,7 @@ class StrategyExecutionServiceTest {
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
+            .tickerType(TickerType.INDEX)
             .isActive(true)
             .build();
   }
@@ -65,6 +71,23 @@ class StrategyExecutionServiceTest {
   @AfterEach
   void tearDown() {
     TradingCalendarService.clearHolidays();
+  }
+
+  @Test
+  void testRunStrategyForTicker_SkipsUnsupportedTickerScope() {
+    Ticker stockTicker =
+        Ticker.builder()
+            .tickerId(2L)
+            .tickerSymbol("RELIANCE")
+            .tickerType(TickerType.STOCK)
+            .isActive(true)
+            .build();
+
+    service.runStrategyForTicker(stockTicker);
+
+    verify(strategyRunRepository, never())
+        .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(any(), any());
+    verify(intraday70PBounceStrategy, never()).replaySession(any(), any(), any());
   }
 
   @Test

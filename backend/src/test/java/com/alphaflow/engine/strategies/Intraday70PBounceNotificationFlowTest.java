@@ -17,6 +17,7 @@ import com.alphaflow.engine.strategies.options.enums.OptionType;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -68,6 +69,7 @@ class Intraday70PBounceNotificationFlowTest {
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
+            .tickerType(TickerType.INDEX)
             .build();
     quoteTime = OffsetDateTime.now(MarketConfig.IST_ZONE);
   }

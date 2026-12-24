@@ -25,6 +25,7 @@ import com.alphaflow.engine.strategies.options.enums.OptionType;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -69,12 +70,39 @@ class Intraday70PBounceStrategyTest {
             notificationTemplateEngine,
             objectMapper);
 
-    ticker = Ticker.builder().tickerId(101L).tickerSymbol("NIFTY50").build();
+    ticker =
+        Ticker.builder()
+            .tickerId(101L)
+            .tickerSymbol("NIFTY50")
+            .tickerType(TickerType.INDEX)
+            .build();
     baseQuoteTime =
         LocalDate.of(2026, 10, 16)
             .atTime(10, 30, 0)
             .atZone(MarketConfig.IST_ZONE)
             .toOffsetDateTime();
+  }
+
+  @Test
+  void testSkipsNonIndexAndNullTickers() {
+    Ticker stockTicker =
+        Ticker.builder()
+            .tickerId(202L)
+            .tickerSymbol("RELIANCE")
+            .tickerType(TickerType.STOCK)
+            .build();
+    LiveQuote quote =
+        LiveQuote.builder()
+            .ticker(stockTicker)
+            .lastPrice(new BigDecimal("2500"))
+            .quoteTime(baseQuoteTime)
+            .build();
+
+    assertEquals(null, strategy.execute(stockTicker, quote));
+    assertEquals(null, strategy.execute(null, quote));
+    assertEquals(null, strategy.replaySession(stockTicker, LocalDate.of(2026, 10, 16), List.of()));
+    assertEquals(null, strategy.replaySession(null, LocalDate.of(2026, 10, 16), List.of()));
+    verify(strategyRunRepository, never()).save(any());
   }
 
   @AfterEach

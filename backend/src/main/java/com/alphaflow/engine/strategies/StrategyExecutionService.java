@@ -49,40 +49,53 @@ public class StrategyExecutionService {
   }
 
   public void runStrategyForTicker(Ticker ticker) {
-    String strategyName = Intraday70PBounceStrategy.STRATEGY_NAME;
-    Optional<StrategyRun> existingRun =
-        strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            strategyName, ticker);
+    if (intraday70PBounceStrategy.getTickerScope().supports(ticker.getTickerType())) {
+      String strategyName = intraday70PBounceStrategy.getStrategyName();
+      Optional<StrategyRun> existingRun =
+          strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
+              strategyName, ticker);
 
-    LocalDate today = LocalDate.now(MarketConfig.IST_ZONE);
+      LocalDate today = LocalDate.now(MarketConfig.IST_ZONE);
 
-    if (existingRun.isPresent()) {
-      LocalDate lastRunDate = existingRun.get().getSessionDate();
-      log.info(
-          "Resuming strategy {} for ticker {} from last run date {}",
-          strategyName,
-          ticker.getTickerSymbol(),
-          lastRunDate);
-      executeHistoricalRange(ticker, lastRunDate, today);
-    } else {
-      Optional<IntradayPrice> oldestPrice =
-          intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
-              ticker, Timeframe._15M.getValue());
-
-      if (oldestPrice.isPresent()) {
-        LocalDate oldestDate =
-            oldestPrice.get().getPriceTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalDate();
+      if (existingRun.isPresent()) {
+        LocalDate lastRunDate = existingRun.get().getSessionDate();
         log.info(
-            "New run for strategy {} and ticker {}: starting historical backfill from oldest date {}",
+            "Resuming strategy {} for ticker {} from last run date {}",
             strategyName,
             ticker.getTickerSymbol(),
-            oldestDate);
-        executeHistoricalRange(ticker, oldestDate, today);
+            lastRunDate);
+        executeHistoricalRange(ticker, lastRunDate, today);
       } else {
-        log.warn(
-            "No 15M candles found for ticker {}. Skipping initial backfill.",
-            ticker.getTickerSymbol());
+        Optional<IntradayPrice> oldestPrice =
+            intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
+                ticker, Timeframe._15M.getValue());
+
+        if (oldestPrice.isPresent()) {
+          LocalDate oldestDate =
+              oldestPrice
+                  .get()
+                  .getPriceTime()
+                  .atZoneSameInstant(MarketConfig.IST_ZONE)
+                  .toLocalDate();
+          log.info(
+              "New run for strategy {} and ticker {}: starting historical backfill from oldest date {}",
+              strategyName,
+              ticker.getTickerSymbol(),
+              oldestDate);
+          executeHistoricalRange(ticker, oldestDate, today);
+        } else {
+          log.warn(
+              "No 15M candles found for ticker {}. Skipping initial backfill.",
+              ticker.getTickerSymbol());
+        }
       }
+    } else {
+      log.debug(
+          "Skipping strategy {} for ticker {}: type {} is outside scope {}.",
+          intraday70PBounceStrategy.getStrategyName(),
+          ticker.getTickerSymbol(),
+          ticker.getTickerType(),
+          intraday70PBounceStrategy.getTickerScope());
     }
   }
 

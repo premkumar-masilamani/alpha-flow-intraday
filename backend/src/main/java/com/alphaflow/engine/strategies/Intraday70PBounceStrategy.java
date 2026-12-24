@@ -6,6 +6,7 @@ import com.alphaflow.engine.dtos.PriceBar;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.engine.strategies.model.Intraday70PBounceStrategyState;
 import com.alphaflow.engine.strategies.options.NiftyOptionSelectorService;
 import com.alphaflow.engine.strategies.options.dtos.RecommendedOptionDto;
@@ -35,9 +36,10 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class Intraday70PBounceStrategy {
+public class Intraday70PBounceStrategy implements IntradayStrategy {
 
   public static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
+  public static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
   public static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -68,46 +70,78 @@ public class Intraday70PBounceStrategy {
     this.objectMapper = objectMapper;
   }
 
+  @Override
+  public String getStrategyName() {
+    return STRATEGY_NAME;
+  }
+
+  @Override
+  public StrategyTickerScope getTickerScope() {
+    return TICKER_SCOPE;
+  }
+
   public Intraday70PBounceStrategyState execute(Ticker ticker, LiveQuote liveQuote) {
-    LocalDate sessionDate =
-        liveQuote.getQuoteTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalDate();
+    if (isEligibleTicker(ticker)) {
+      LocalDate sessionDate =
+          liveQuote.getQuoteTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalDate();
 
-    Intraday70PBounceStrategyState state =
-        stateMap.compute(
-            ticker.getTickerId(),
-            (tickerId, existingState) -> {
-              if (existingState != null && sessionDate.equals(existingState.getSessionDate())) {
-                return existingState;
-              } else {
-                return resolveStrategyState(ticker, sessionDate);
-              }
-            });
+      Intraday70PBounceStrategyState state =
+          stateMap.compute(
+              ticker.getTickerId(),
+              (tickerId, existingState) -> {
+                if (existingState != null && sessionDate.equals(existingState.getSessionDate())) {
+                  return existingState;
+                } else {
+                  return resolveStrategyState(ticker, sessionDate);
+                }
+              });
 
-    if (state != null && state.getPreviousTradingDate() != null) {
-      BigDecimal previousDayHigh = state.getPreviousDayHigh();
-      BigDecimal previousDayLow = state.getPreviousDayLow();
-      BigDecimal currentPrice = liveQuote.getLastPrice();
+      if (state != null && state.getPreviousTradingDate() != null) {
+        BigDecimal previousDayHigh = state.getPreviousDayHigh();
+        BigDecimal previousDayLow = state.getPreviousDayLow();
+        BigDecimal currentPrice = liveQuote.getLastPrice();
 
-      evaluateBearCaseLive(ticker, liveQuote, state, currentPrice, previousDayLow);
-      evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
+        evaluateBearCaseLive(ticker, liveQuote, state, currentPrice, previousDayLow);
+        evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
 
-      persistStrategyRun(ticker, sessionDate, state);
+        persistStrategyRun(ticker, sessionDate, state);
+      }
+      return state;
+    } else {
+      log.debug(
+          "Skipping {} for ticker {}: unsupported ticker scope (requires {}).",
+          STRATEGY_NAME,
+          ticker != null ? ticker.getTickerSymbol() : "null",
+          TICKER_SCOPE);
+      return null;
     }
-    return state;
   }
 
   public Intraday70PBounceStrategyState replaySession(
       Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
-    Intraday70PBounceStrategyState state = resolveStrategyState(ticker, sessionDate);
-    if (state != null && state.getPreviousTradingDate() != null) {
-      for (IntradayPrice candle : sessionCandles) {
-        evaluateBearCandle(ticker, candle, state);
-        evaluateBullCandle(ticker, candle, state);
+    if (isEligibleTicker(ticker)) {
+      Intraday70PBounceStrategyState state = resolveStrategyState(ticker, sessionDate);
+      if (state != null && state.getPreviousTradingDate() != null) {
+        for (IntradayPrice candle : sessionCandles) {
+          evaluateBearCandle(ticker, candle, state);
+          evaluateBullCandle(ticker, candle, state);
+        }
+        persistStrategyRun(ticker, sessionDate, state);
+        stateMap.put(ticker.getTickerId(), state);
       }
-      persistStrategyRun(ticker, sessionDate, state);
-      stateMap.put(ticker.getTickerId(), state);
+      return state;
+    } else {
+      log.debug(
+          "Skipping {} replay for ticker {}: unsupported ticker scope (requires {}).",
+          STRATEGY_NAME,
+          ticker != null ? ticker.getTickerSymbol() : "null",
+          TICKER_SCOPE);
+      return null;
     }
-    return state;
+  }
+
+  private boolean isEligibleTicker(Ticker ticker) {
+    return ticker != null && getTickerScope().supports(ticker.getTickerType());
   }
 
   private Intraday70PBounceStrategyState resolveStrategyState(
