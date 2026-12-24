@@ -131,7 +131,7 @@ class AngelOneClientTest {
             Timeframe._15M,
             "2026-09-23 09:15",
             "2026-09-23 15:30");
-    assertTrue(candles.isEmpty());
+    assertNull(candles);
   }
 
   @Test
@@ -164,7 +164,7 @@ class AngelOneClientTest {
             "2026-09-23 09:15",
             "2026-09-23 15:30");
 
-    assertTrue(candles.isEmpty());
+    assertNull(candles);
     verify(authManager, atLeastOnce()).invalidateSession();
   }
 
@@ -490,8 +490,7 @@ class AngelOneClientTest {
             "2026-09-23 15:30");
 
     assertEquals(4, attemptCounter.get(), "Expected initial attempt + 3 retries (4 total)");
-    assertNotNull(candles);
-    assertTrue(candles.isEmpty());
+    assertNull(candles);
   }
 
   @Test
@@ -607,5 +606,213 @@ class AngelOneClientTest {
     assertNotNull(quotes);
     assertEquals(1, quotes.size());
     assertEquals(new BigDecimal("25000.5"), quotes.get("99926000").lastPrice());
+  }
+
+  @Test
+  void testGetCandleDataStatusTrueWithNullDataReturnsEmptyList() {
+    String jsonResponse =
+        """
+        {
+          "status": true,
+          "message": "SUCCESS",
+          "errorcode": "",
+          "data": null
+        }
+        """;
+
+    server.createContext(
+        "/rest/secure/angelbroking/historical/v1/getCandleData/null-data",
+        exchange -> {
+          byte[] bytes = jsonResponse.getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, bytes.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+          }
+        });
+    config.setCandleUrl(
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/historical/v1/getCandleData/null-data");
+
+    List<AngelOneCandle> candles =
+        client.getCandleData(
+            MarketConfig.EXCHANGE_NSE,
+            "99926000",
+            Timeframe._15M,
+            "2026-09-23 09:15",
+            "2026-09-23 15:30");
+
+    assertNotNull(candles);
+    assertTrue(candles.isEmpty());
+  }
+
+  @Test
+  void testFetch15mCandlesMultiChunkWithHolidayEmptyWindow() {
+    AtomicInteger callCount = new AtomicInteger(0);
+
+    server.createContext(
+        "/rest/secure/angelbroking/historical/v1/getCandleData/holiday-multichunk",
+        exchange -> {
+          int call = callCount.incrementAndGet();
+          String jsonResponse;
+          if (call == 1) {
+            jsonResponse =
+                """
+                {
+                  "status": true,
+                  "message": "SUCCESS",
+                  "errorcode": "",
+                  "data": [
+                    ["2025-11-01T09:15:00+05:30", 24000.0, 24050.0, 23980.0, 24040.0, 10000]
+                  ]
+                }
+                """;
+          } else if (call == 2) {
+            jsonResponse =
+                """
+                {
+                  "status": true,
+                  "message": "SUCCESS",
+                  "errorcode": "",
+                  "data": []
+                }
+                """;
+          } else {
+            jsonResponse =
+                """
+                {
+                  "status": true,
+                  "message": "SUCCESS",
+                  "errorcode": "",
+                  "data": [
+                    ["2026-12-20T09:15:00+05:30", 25000.0, 25050.0, 24980.0, 25040.0, 12000]
+                  ]
+                }
+                """;
+          }
+          byte[] bytes = jsonResponse.getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, bytes.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+          }
+        });
+    config.setCandleUrl(
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/historical/v1/getCandleData/holiday-multichunk");
+
+    OffsetDateTime end = OffsetDateTime.now(MarketConfig.IST_ZONE);
+    OffsetDateTime start = end.minusDays(450);
+
+    List<AngelOneCandle> candles =
+        client.fetch15mCandles(MarketConfig.EXCHANGE_NSE, "99926000", start, end);
+
+    assertEquals(3, callCount.get());
+    assertEquals(2, candles.size());
+  }
+
+  @Test
+  void testFetch15mCandlesStopsOnIntermediateChunkStatusFalse() {
+    AtomicInteger callCount = new AtomicInteger(0);
+
+    server.createContext(
+        "/rest/secure/angelbroking/historical/v1/getCandleData/halt-status-false",
+        exchange -> {
+          int call = callCount.incrementAndGet();
+          String jsonResponse;
+          if (call == 1) {
+            jsonResponse =
+                """
+                {
+                  "status": true,
+                  "message": "SUCCESS",
+                  "errorcode": "",
+                  "data": [
+                    ["2025-11-01T09:15:00+05:30", 24000.0, 24050.0, 23980.0, 24040.0, 10000]
+                  ]
+                }
+                """;
+          } else {
+            jsonResponse =
+                """
+                {
+                  "status": false,
+                  "message": "Internal error",
+                  "errorcode": "AB1004",
+                  "data": null
+                }
+                """;
+          }
+          byte[] bytes = jsonResponse.getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, bytes.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+          }
+        });
+    config.setCandleUrl(
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/historical/v1/getCandleData/halt-status-false");
+
+    OffsetDateTime end = OffsetDateTime.now(MarketConfig.IST_ZONE);
+    OffsetDateTime start = end.minusDays(450);
+
+    List<AngelOneCandle> candles =
+        client.fetch15mCandles(MarketConfig.EXCHANGE_NSE, "99926000", start, end);
+
+    assertEquals(2, callCount.get(), "Loop must terminate on Chunk 2 without requesting Chunk 3");
+    assertEquals(1, candles.size());
+  }
+
+  @Test
+  void testFetch15mCandlesStopsOnIntermediateChunkHttpError() {
+    AtomicInteger callCount = new AtomicInteger(0);
+
+    server.createContext(
+        "/rest/secure/angelbroking/historical/v1/getCandleData/halt-http-error",
+        exchange -> {
+          int call = callCount.incrementAndGet();
+          if (call == 1) {
+            String jsonResponse =
+                """
+                {
+                  "status": true,
+                  "message": "SUCCESS",
+                  "errorcode": "",
+                  "data": [
+                    ["2025-11-01T09:15:00+05:30", 24000.0, 24050.0, 23980.0, 24040.0, 10000]
+                  ]
+                }
+                """;
+            byte[] bytes = jsonResponse.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+              os.write(bytes);
+            }
+          } else {
+            byte[] bytes = "Internal Server Error".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(500, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+              os.write(bytes);
+            }
+          }
+        });
+    config.setCandleUrl(
+        "http://localhost:"
+            + server.getAddress().getPort()
+            + "/rest/secure/angelbroking/historical/v1/getCandleData/halt-http-error");
+
+    OffsetDateTime end = OffsetDateTime.now(MarketConfig.IST_ZONE);
+    OffsetDateTime start = end.minusDays(450);
+
+    List<AngelOneCandle> candles =
+        client.fetch15mCandles(MarketConfig.EXCHANGE_NSE, "99926000", start, end);
+
+    assertEquals(2, callCount.get(), "Loop must terminate on Chunk 2 HTTP 500 without Chunk 3");
+    assertEquals(1, candles.size());
   }
 }

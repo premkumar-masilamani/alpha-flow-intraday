@@ -112,6 +112,13 @@ public class AngelOneClient {
           for (AngelOneCandle candle : chunk) {
             candleMap.putIfAbsent(candle.timestamp(), candle);
           }
+        } else {
+          log.warn(
+              "Aborting 15m candle sync for token {} due to failed chunk {} to {}",
+              symbolToken,
+              fromDateStr,
+              toDateStr);
+          break;
         }
 
         currentWindowStart = currentWindowEnd.plusMinutes(1);
@@ -141,7 +148,7 @@ public class AngelOneClient {
     String jwt = authManager.getValidJwtToken();
     if (jwt == null || jwt.isBlank()) {
       log.warn("Cannot fetch candles: no valid Angel One JWT token.");
-      return Collections.emptyList();
+      return null;
     }
 
     int maxAttempts = rateLimiter.getMaxRateLimitRetries() + 1;
@@ -179,6 +186,7 @@ public class AngelOneClient {
               }
               return candles;
             }
+            return Collections.emptyList();
           } else {
             String message = root.path("message").asText();
             String errorCode = root.path("errorcode").asText();
@@ -195,20 +203,20 @@ public class AngelOneClient {
         } else {
           log.warn("Empty response body from getCandleData");
         }
-        return Collections.emptyList();
+        return null;
       } catch (HttpStatusCodeException exception) {
         if (isRateLimitException(exception) && attempt < maxAttempts) {
           rateLimiter.applyBackoff(attempt, "getCandleData");
         } else {
           log.warn("Failed to fetch candle data from Angel One: {}", exception.getMessage());
-          return Collections.emptyList();
+          return null;
         }
       } catch (RestClientException | JsonProcessingException exception) {
         log.warn("Failed to fetch candle data from Angel One: {}", exception.getMessage());
-        return Collections.emptyList();
+        return null;
       }
     }
-    return Collections.emptyList();
+    return null;
   }
 
   public Map<String, AngelOneQuote> getMarketQuotes(String exchange, List<String> symbolTokens) {

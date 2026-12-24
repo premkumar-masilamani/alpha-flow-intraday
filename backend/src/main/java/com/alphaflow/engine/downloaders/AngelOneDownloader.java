@@ -108,7 +108,7 @@ public class AngelOneDownloader {
       Ticker ticker, OffsetDateTime latestSavedTime, OffsetDateTime expectedCompletedTime) {
     OffsetDateTime chunkStart;
     if (latestSavedTime != null) {
-      chunkStart = latestSavedTime;
+      chunkStart = latestSavedTime.plusMinutes(15);
     } else {
       chunkStart =
           config
