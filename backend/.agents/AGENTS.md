@@ -220,4 +220,7 @@ if (dailyBars.size() >= MIN_BARS) {
   - Select NIFTY option contracts using live quotes fetched via the batch `AngelOneClient.getMarketQuotes(exchange, symbolTokens)` API and compute intrinsic value and time value directly from spot price, strike price, and LTP without calling the external Option Greeks API.
 - **SpotBugs REC_CATCH_EXCEPTION with Spring RestClient and Jackson**:
   - Catching `Exception` when a try block only invokes `RestClient` (throwing unchecked `RestClientException`) and Jackson `ObjectMapper.readTree` (throwing `JsonProcessingException`) triggers SpotBugs `REC_CATCH_EXCEPTION`. In accordance with AGENTS.md rules to fix warnings without suppressing, catch `(RestClientException | JsonProcessingException e)` explicitly.
+- **Streaming Scrip Master Persistence and JaCoCo Try-With-Resources**:
+  - Stream `OpenAPIScripMaster.json` through `RestClient.exchange` and Jackson `JsonParser` without caching instruments in memory, and purge stale `angel_one_scrips` rows only after stream parsing succeeds.
+  - Use `try { ... } finally { parser.close(); }` instead of `try (JsonParser parser = ...)` when targeting 100% JaCoCo branch coverage, because Java 27 emits an unreachable null-check branch at the `try-with-resources` closing brace.
 
