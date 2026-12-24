@@ -59,4 +59,15 @@ public interface IntradayPriceRepository extends JpaRepository<IntradayPrice, Lo
 
   Optional<IntradayPrice> findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
       Ticker ticker, String timeframe);
+
+  @Query(
+      """
+        SELECT ip.priceTime, ip.priceOpen, ip.priceHigh, ip.priceLow, ip.priceClose, ip.volume
+        FROM IntradayPrice ip
+        WHERE ip.ticker = :ticker
+          AND ip.timeframe = :timeframe
+        ORDER BY ip.priceTime ASC
+      """)
+  List<Object[]> findOhlcvSeries(
+      @Param("ticker") Ticker ticker, @Param("timeframe") String timeframe);
 }

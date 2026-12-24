@@ -31,6 +31,20 @@ public interface IntradayIndicatorRepository extends JpaRepository<IntradayIndic
       @Param("startTime") OffsetDateTime startTime,
       @Param("endTime") OffsetDateTime endTime);
 
+  @Query(
+      """
+      SELECT ii.indicatorDefinition.indicatorDefinitionId, MAX(ii.priceTime)
+      FROM IntradayIndicator ii
+      WHERE ii.ticker = :ticker
+        AND ii.indicatorDefinition.indicatorDefinitionId IN :indicatorIds
+        AND ii.timeframe = :timeframe
+      GROUP BY ii.indicatorDefinition.indicatorDefinitionId
+      """)
+  List<Object[]> findLatestPriceTimesByDefinition(
+      @Param("ticker") Ticker ticker,
+      @Param("indicatorIds") List<Long> indicatorIds,
+      @Param("timeframe") String timeframe);
+
   @Modifying
   @Query(
       """
