@@ -186,6 +186,7 @@ public class AngelOneClient {
               }
               return candles;
             }
+            log.warn("Angel One getCandleData returned non-array data node.");
             return Collections.emptyList();
           } else {
             String message = root.path("message").asText();
@@ -197,6 +198,7 @@ public class AngelOneClient {
             log.warn(
                 "Angel One getCandleData returned status false: {} (code: {})", message, errorCode);
             if ("AG8001".equalsIgnoreCase(errorCode) || message.toLowerCase().contains("token")) {
+              log.warn("Invalidating Angel One session due to token error ({}).", errorCode);
               authManager.invalidateSession();
             }
           }
@@ -295,10 +297,17 @@ public class AngelOneClient {
                 continue;
               }
               if ("AG8001".equalsIgnoreCase(errorCode)) {
+                log.warn("Invalidating Angel One session due to AG8001 in getMarketQuotes.");
                 authManager.invalidateSession();
+              } else {
+                log.warn(
+                    "Angel One getMarketQuotes returned status false: {} (code: {})",
+                    message,
+                    errorCode);
               }
             }
           }
+          log.warn("Angel One getMarketQuotes returned empty or unparseable fetched list.");
           return Collections.emptyMap();
         } catch (HttpStatusCodeException exception) {
           if (isRateLimitException(exception) && attempt < maxAttempts) {
@@ -314,6 +323,7 @@ public class AngelOneClient {
       }
       return Collections.emptyMap();
     } else {
+      log.debug("Skipping getMarketQuotes: symbolTokens is null or empty.");
       return Collections.emptyMap();
     }
   }
@@ -353,6 +363,7 @@ public class AngelOneClient {
         LocalDateTime ldt = LocalDateTime.parse(raw, noOffset);
         return ldt.atZone(IST_ZONE).toOffsetDateTime();
       } catch (Exception ex) {
+        log.warn("Failed to parse Angel One timestamp '{}'; falling back to now.", raw);
         return OffsetDateTime.now(IST_ZONE);
       }
     }

@@ -49,6 +49,9 @@ public class IntradayIndicatorCalculator {
   @Transactional
   public int calculateForAllActiveTickers() {
     List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
+    log.info(
+        "Starting intraday indicator calculation across {} active tickers...",
+        activeTickers.size());
     int totalPersisted = 0;
     for (Ticker ticker : activeTickers) {
       totalPersisted += calculateForTicker(ticker);
@@ -64,6 +67,9 @@ public class IntradayIndicatorCalculator {
   public int calculateForTicker(Ticker ticker) {
     List<IndicatorDefinition> definitions = indicatorDefinitions.getDefinitions();
     if (definitions.isEmpty()) {
+      log.warn(
+          "No indicator definitions cached; skipping indicator calculation for ticker {}.",
+          ticker.getTickerSymbol());
       return 0;
     }
 
@@ -71,6 +77,10 @@ public class IntradayIndicatorCalculator {
     List<IntradayPrice> prices =
         intradayPriceRepository.findByTickerAndTimeframeOrderByPriceTimeAsc(ticker, timeframeValue);
     if (prices.isEmpty()) {
+      log.debug(
+          "No {} candles found for ticker {}; skipping indicator calculation.",
+          timeframeValue,
+          ticker.getTickerSymbol());
       return 0;
     }
 
@@ -125,6 +135,8 @@ public class IntradayIndicatorCalculator {
           "Persisted {} intraday indicator points for ticker {}",
           toSave.size(),
           ticker.getTickerSymbol());
+    } else {
+      log.debug("All intraday indicators are up to date for ticker {}.", ticker.getTickerSymbol());
     }
     return toSave.size();
   }

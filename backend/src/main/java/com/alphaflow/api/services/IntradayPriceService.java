@@ -69,6 +69,11 @@ public class IntradayPriceService {
             quoteZoned.withMinute(flooredMinute).withSecond(0).withNano(0).toOffsetDateTime();
         BigDecimal quotePrice = liveQuote.getLastPrice();
         if (candles.isEmpty() || bucketTime.isAfter(candles.getLast().priceDate())) {
+          log.debug(
+              "Synthesizing in-progress 15M candle for {} at {} (price={})",
+              ticker.getTickerSymbol(),
+              bucketTime,
+              quotePrice);
           candles.add(
               OhlcvDto.builder()
                   .priceDate(bucketTime)
@@ -80,6 +85,11 @@ public class IntradayPriceService {
                   .build());
         } else {
           OhlcvDto latestCandle = candles.getLast();
+          log.debug(
+              "Updating latest 15M candle for {} at {} with live price {}",
+              ticker.getTickerSymbol(),
+              latestCandle.priceDate(),
+              quotePrice);
           candles.set(
               candles.size() - 1,
               OhlcvDto.builder()

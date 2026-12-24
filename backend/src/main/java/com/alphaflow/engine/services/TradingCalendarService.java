@@ -15,9 +15,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class TradingCalendarService {
 
   private static final Object HOLIDAY_LOCK = new Object();
@@ -56,7 +58,10 @@ public class TradingCalendarService {
           HOLIDAYS.add(holiday.getHolidayDate());
           HOLIDAY_NAMES.put(holiday.getHolidayDate(), holiday.getName());
         }
+        log.info(
+            "Loaded {} market holidays into TradingCalendarService cache.", holidayList.size());
       } else {
+        log.debug("MarketHolidayRepository is null; clearing cached holidays.");
         clearHolidays();
       }
     }
@@ -73,6 +78,7 @@ public class TradingCalendarService {
   public static void setTradingDayOverride(Boolean override) {
     synchronized (HOLIDAY_LOCK) {
       tradingDayOverride = override;
+      log.debug("TradingCalendarService tradingDayOverride set to {}", override);
     }
   }
 
@@ -82,6 +88,7 @@ public class TradingCalendarService {
       if (holidays != null) {
         HOLIDAYS.addAll(holidays.keySet());
         HOLIDAY_NAMES.putAll(holidays);
+        log.debug("Set {} custom holidays in TradingCalendarService.", holidays.size());
       }
     }
   }

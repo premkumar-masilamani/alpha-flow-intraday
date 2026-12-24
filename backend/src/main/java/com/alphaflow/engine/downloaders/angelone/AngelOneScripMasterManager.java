@@ -100,6 +100,10 @@ public class AngelOneScripMasterManager {
   public List<AngelOneInstrument> getNfoOptions(Ticker ticker, LocalDate sessionDate) {
     if (ticker != null && TradingCalendarService.isTradingDay(sessionDate)) {
       if (!angelOneScripRepository.existsByTickerAndSessionDate(ticker, sessionDate)) {
+        log.info(
+            "NFO options missing in DB for ticker {} on {}; triggering on-demand scrip master sync.",
+            ticker.getTickerSymbol(),
+            sessionDate);
         syncScripMaster(sessionDate);
       }
       List<AngelOneScrip> scrips =
