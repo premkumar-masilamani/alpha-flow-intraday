@@ -12,9 +12,11 @@ import static org.mockito.Mockito.when;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
@@ -29,10 +31,12 @@ import org.junit.jupiter.api.Test;
 
 class StrategyExecutionServiceTest {
 
+  private static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
+
   private TickerRepository tickerRepository;
   private IntradayPriceRepository intradayPriceRepository;
   private StrategyRunRepository strategyRunRepository;
-  private Intraday70PBounceStrategy intraday70PBounceStrategy;
+  private Strategy strategy;
   private StrategyExecutionService service;
   private Ticker activeTicker;
 
@@ -43,14 +47,14 @@ class StrategyExecutionServiceTest {
     tickerRepository = mock(TickerRepository.class);
     intradayPriceRepository = mock(IntradayPriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
-    intraday70PBounceStrategy = mock(Intraday70PBounceStrategy.class);
+    strategy = mock(Strategy.class);
+    when(strategy.getStrategyName()).thenReturn(STRATEGY_NAME);
+    when(strategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
+    when(strategy.isReplayEligible()).thenReturn(true);
 
     service =
         new StrategyExecutionService(
-            tickerRepository,
-            intradayPriceRepository,
-            strategyRunRepository,
-            intraday70PBounceStrategy);
+            tickerRepository, intradayPriceRepository, strategyRunRepository, List.of(strategy));
 
     activeTicker =
         Ticker.builder()
@@ -58,6 +62,7 @@ class StrategyExecutionServiceTest {
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
+            .tickerType(TickerType.INDEX)
             .isActive(true)
             .build();
   }
@@ -68,10 +73,38 @@ class StrategyExecutionServiceTest {
   }
 
   @Test
+  void testRunStrategyForTicker_SkipsNonReplayEligibleStrategy() {
+    when(strategy.isReplayEligible()).thenReturn(false);
+
+    service.runStrategyForTicker(strategy, activeTicker);
+
+    verify(strategyRunRepository, never())
+        .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(any(), any());
+    verify(strategy, never()).replaySession(any(), any(), any());
+  }
+
+  @Test
+  void testRunStrategyForTicker_SkipsUnsupportedTickerScope() {
+    Ticker stockTicker =
+        Ticker.builder()
+            .tickerId(2L)
+            .tickerSymbol("RELIANCE")
+            .tickerType(TickerType.STOCK)
+            .isActive(true)
+            .build();
+
+    service.runStrategyForTicker(strategy, stockTicker);
+
+    verify(strategyRunRepository, never())
+        .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(any(), any());
+    verify(strategy, never()).replaySession(any(), any(), any());
+  }
+
+  @Test
   void testRunAllStrategiesOnStartup_NoExistingRun_BackfillsFromOldestDate() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
     when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
+            eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
 
     LocalDate oldestDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(2);
@@ -100,8 +133,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(intraday70PBounceStrategy, times(1))
-        .replaySession(eq(activeTicker), eq(oldestDate), any());
+    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(oldestDate), any());
   }
 
   @Test
@@ -110,7 +142,7 @@ class StrategyExecutionServiceTest {
     StrategyRun existingRun =
         StrategyRun.builder()
             .strategyRunId(10L)
-            .strategyName(Intraday70PBounceStrategy.STRATEGY_NAME)
+            .strategyName(STRATEGY_NAME)
             .ticker(activeTicker)
             .sessionDate(lastRunDate)
             .updatedAt(OffsetDateTime.now())
@@ -118,7 +150,7 @@ class StrategyExecutionServiceTest {
 
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
     when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
+            eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.of(existingRun));
 
     IntradayPrice candle =
@@ -141,15 +173,14 @@ class StrategyExecutionServiceTest {
 
     verify(intradayPriceRepository, never())
         .findFirstByTickerAndTimeframeOrderByPriceTimeAsc(any(), any());
-    verify(intraday70PBounceStrategy, times(1))
-        .replaySession(eq(activeTicker), eq(lastRunDate), any());
+    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(lastRunDate), any());
   }
 
   @Test
   void testRunAllStrategiesOnStartup_NoCandles_HandlesGracefully() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
     when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(Intraday70PBounceStrategy.STRATEGY_NAME), eq(activeTicker)))
+            eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
     when(intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
             eq(activeTicker), eq(Timeframe._15M.getValue())))
@@ -157,6 +188,6 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(intraday70PBounceStrategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).replaySession(any(), any(), any());
   }
 }

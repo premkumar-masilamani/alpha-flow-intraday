@@ -9,6 +9,7 @@ import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.options.dtos.RecommendedOptionDto;
 import com.alphaflow.engine.strategies.options.enums.OptionType;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -51,7 +53,7 @@ public class NiftyOptionSelectorService {
       Ticker ticker, BigDecimal spotPrice, OptionType optionType, LocalDate sessionDate) {
     if (isEligibleNiftyEvaluation(ticker, sessionDate)) {
       List<AngelOneInstrument> allNfoOptions =
-          scripMasterManager.getNfoOptions("NIFTY", sessionDate);
+          scripMasterManager.getNfoOptions(ticker, sessionDate);
       List<AngelOneInstrument> typeMatchingInstruments =
           filterByOptionType(allNfoOptions, optionType);
 
@@ -79,7 +81,9 @@ public class NiftyOptionSelectorService {
         }
       } else {
         log.warn(
-            "No NIFTY option instruments available in scrip master for option type {}", optionType);
+            "No {} option instruments available in scrip master for option type {}",
+            ticker.getScripSymbol(),
+            optionType);
         return Optional.empty();
       }
     } else {
@@ -92,17 +96,10 @@ public class NiftyOptionSelectorService {
   }
 
   private boolean isEligibleNiftyEvaluation(Ticker ticker, LocalDate sessionDate) {
-    if (ticker != null && isNiftySymbol(ticker.getTickerSymbol())) {
+    if (ticker != null
+        && ticker.getTickerType() == TickerType.INDEX
+        && StringUtils.isNotBlank(ticker.getScripSymbol())) {
       return TradingCalendarService.isTradingDay(sessionDate);
-    } else {
-      return false;
-    }
-  }
-
-  private boolean isNiftySymbol(String symbol) {
-    if (symbol != null) {
-      String cleanSymbol = symbol.trim().replace(" ", "").toUpperCase(Locale.ROOT);
-      return "NIFTY50".equals(cleanSymbol);
     } else {
       return false;
     }

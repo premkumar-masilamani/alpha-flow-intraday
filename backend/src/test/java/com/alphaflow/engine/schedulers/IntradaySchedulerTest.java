@@ -13,7 +13,7 @@ import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.downloaders.AngelOneDownloader;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
 import com.alphaflow.engine.services.TradingCalendarService;
-import com.alphaflow.engine.strategies.Intraday70PBounceStrategy;
+import com.alphaflow.engine.strategies.Strategy;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
@@ -33,7 +33,7 @@ class IntradaySchedulerTest {
 
   private AngelOneConfig config;
   private AngelOneDownloader downloader;
-  private Intraday70PBounceStrategy strategy;
+  private Strategy strategy;
   private AngelOneScripMasterManager scripMasterManager;
   private StrategyExecutionService strategyExecutionService;
   private IntradayScheduler scheduler;
@@ -49,12 +49,12 @@ class IntradaySchedulerTest {
     config.setSessionEndTime(LocalTime.MAX);
 
     downloader = mock(AngelOneDownloader.class);
-    strategy = mock(Intraday70PBounceStrategy.class);
+    strategy = mock(Strategy.class);
     scripMasterManager = mock(AngelOneScripMasterManager.class);
     strategyExecutionService = mock(StrategyExecutionService.class);
     scheduler =
         new IntradayScheduler(
-            config, downloader, strategy, scripMasterManager, strategyExecutionService);
+            config, downloader, List.of(strategy), scripMasterManager, strategyExecutionService);
 
     niftyTicker =
         Ticker.builder()
@@ -90,16 +90,16 @@ class IntradaySchedulerTest {
   }
 
   @Test
-  void testRunScheduledScripMasterPreWarm() {
-    scheduler.runScheduledScripMasterCache();
-    verify(scripMasterManager, times(1)).cacheScripMaster();
+  void testRunScheduledScripMasterSync() {
+    scheduler.runScheduledScripMasterSync();
+    verify(scripMasterManager, times(1)).syncScripMaster();
   }
 
   @Test
   void testRunScheduledLiveQuoteUpdateAndRunOnStartup() {
     scheduler.runScheduledLiveQuoteUpdate();
     scheduler.runOnStartup();
-    verify(scripMasterManager, times(1)).cacheScripMaster();
+    verify(scripMasterManager, times(1)).syncScripMaster();
     verify(downloader, times(1)).downloadAndPersistIntradayPrices();
     verify(strategyExecutionService, times(1)).runAllStrategiesOnStartup();
   }

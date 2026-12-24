@@ -6,6 +6,7 @@ import com.alphaflow.engine.dtos.PriceBar;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.engine.strategies.model.Intraday70PBounceStrategyState;
 import com.alphaflow.engine.strategies.options.NiftyOptionSelectorService;
 import com.alphaflow.engine.strategies.options.dtos.RecommendedOptionDto;
@@ -35,10 +36,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class Intraday70PBounceStrategy {
+public class Intraday70PBounceStrategy implements Strategy {
 
-  public static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
-  public static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
+  private static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
+  private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
+  private static final boolean REPLAY_ELIGIBLE = false;
+  private static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
   private static final DateTimeFormatter OPTION_EXPIRY_FORMATTER =
@@ -68,46 +71,73 @@ public class Intraday70PBounceStrategy {
     this.objectMapper = objectMapper;
   }
 
-  public Intraday70PBounceStrategyState execute(Ticker ticker, LiveQuote liveQuote) {
-    LocalDate sessionDate =
-        liveQuote.getQuoteTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalDate();
-
-    Intraday70PBounceStrategyState state =
-        stateMap.compute(
-            ticker.getTickerId(),
-            (tickerId, existingState) -> {
-              if (existingState != null && sessionDate.equals(existingState.getSessionDate())) {
-                return existingState;
-              } else {
-                return resolveStrategyState(ticker, sessionDate);
-              }
-            });
-
-    if (state != null && state.getPreviousTradingDate() != null) {
-      BigDecimal previousDayHigh = state.getPreviousDayHigh();
-      BigDecimal previousDayLow = state.getPreviousDayLow();
-      BigDecimal currentPrice = liveQuote.getLastPrice();
-
-      evaluateBearCaseLive(ticker, liveQuote, state, currentPrice, previousDayLow);
-      evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
-
-      persistStrategyRun(ticker, sessionDate, state);
-    }
-    return state;
+  @Override
+  public String getStrategyName() {
+    return STRATEGY_NAME;
   }
 
-  public Intraday70PBounceStrategyState replaySession(
-      Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
-    Intraday70PBounceStrategyState state = resolveStrategyState(ticker, sessionDate);
-    if (state != null && state.getPreviousTradingDate() != null) {
-      for (IntradayPrice candle : sessionCandles) {
-        evaluateBearCandle(ticker, candle, state);
-        evaluateBullCandle(ticker, candle, state);
+  @Override
+  public StrategyTickerScope getTickerScope() {
+    return TICKER_SCOPE;
+  }
+
+  @Override
+  public boolean isReplayEligible() {
+    return REPLAY_ELIGIBLE;
+  }
+
+  public BigDecimal getReboundThresholdPoints() {
+    return REBOUND_THRESHOLD_POINTS;
+  }
+
+  @Override
+  public void execute(Ticker ticker, LiveQuote liveQuote) {
+    if (isEligibleTicker(ticker)) {
+      LocalDate sessionDate =
+          liveQuote.getQuoteTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalDate();
+
+      Intraday70PBounceStrategyState state =
+          stateMap.compute(
+              ticker.getTickerId(),
+              (tickerId, existingState) -> {
+                if (existingState != null && sessionDate.equals(existingState.getSessionDate())) {
+                  return existingState;
+                } else {
+                  return resolveStrategyState(ticker, sessionDate);
+                }
+              });
+
+      if (state != null && state.getPreviousTradingDate() != null) {
+        BigDecimal previousDayHigh = state.getPreviousDayHigh();
+        BigDecimal previousDayLow = state.getPreviousDayLow();
+        BigDecimal currentPrice = liveQuote.getLastPrice();
+
+        evaluateBearCaseLive(ticker, liveQuote, state, currentPrice, previousDayLow);
+        evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
+
+        persistStrategyRun(ticker, sessionDate, state);
       }
-      persistStrategyRun(ticker, sessionDate, state);
-      stateMap.put(ticker.getTickerId(), state);
+    } else {
+      log.debug(
+          "Skipping {} for ticker {}: unsupported ticker scope (requires {}).",
+          STRATEGY_NAME,
+          ticker != null ? ticker.getTickerSymbol() : "null",
+          TICKER_SCOPE);
     }
-    return state;
+  }
+
+  @Override
+  public void replaySession(
+      Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
+    log.debug(
+        "Skipping {} replay for ticker {} on {}: strategy is not eligible for historical replay.",
+        STRATEGY_NAME,
+        ticker != null ? ticker.getTickerSymbol() : "null",
+        sessionDate);
+  }
+
+  private boolean isEligibleTicker(Ticker ticker) {
+    return ticker != null && getTickerScope().supports(ticker.getTickerType());
   }
 
   private Intraday70PBounceStrategyState resolveStrategyState(
@@ -251,34 +281,6 @@ public class Intraday70PBounceStrategy {
     }
   }
 
-  private void evaluateBearCandle(
-      Ticker ticker, IntradayPrice candle, Intraday70PBounceStrategyState state) {
-    BigDecimal previousDayLow = state.getPreviousDayLow();
-    if (!Boolean.TRUE.equals(state.getBearBreachDetected())) {
-      if (candle.getPriceLow().compareTo(previousDayLow) < 0) {
-        state.setBearBreachDetected(true);
-        state.setBearBreachTime(candle.getPriceTime());
-        state.setBearLowestPrice(candle.getPriceLow());
-        state.setBearBreachNotificationSent(false);
-      }
-    } else if (!Boolean.TRUE.equals(state.getBearReversalDetected())) {
-      if (candle.getPriceLow().compareTo(state.getBearLowestPrice()) < 0) {
-        state.setBearLowestPrice(candle.getPriceLow());
-      }
-      if (candle.getPriceHigh().compareTo(state.getBearLowestPrice().add(REBOUND_THRESHOLD_POINTS))
-          >= 0) {
-        state.setBearReversalDetected(true);
-        state.setBearReversalTime(candle.getPriceTime());
-        state.setBearReversalPrice(candle.getPriceHigh());
-        state.setBearReversalNotificationSent(false);
-        Optional<RecommendedOptionDto> recommendedOption =
-            fetchOptionRecommendation(
-                ticker, candle.getPriceHigh(), OptionType.PUT, state.getSessionDate());
-        recommendedOption.ifPresent(opt -> state.setBearRecommendedOption(opt.tradingSymbol()));
-      }
-    }
-  }
-
   private void evaluateBullCaseLive(
       Ticker ticker,
       LiveQuote liveQuote,
@@ -316,36 +318,6 @@ public class Intraday70PBounceStrategy {
                     previousDayHigh,
                     recommendedOption));
         state.setBullReversalNotificationSent(sent);
-      }
-    }
-  }
-
-  private void evaluateBullCandle(
-      Ticker ticker, IntradayPrice candle, Intraday70PBounceStrategyState state) {
-    BigDecimal previousDayHigh = state.getPreviousDayHigh();
-    if (!Boolean.TRUE.equals(state.getBullBreachDetected())) {
-      if (candle.getPriceHigh().compareTo(previousDayHigh) > 0) {
-        state.setBullBreachDetected(true);
-        state.setBullBreachTime(candle.getPriceTime());
-        state.setBullHighestPrice(candle.getPriceHigh());
-        state.setBullBreachNotificationSent(false);
-      }
-    } else if (!Boolean.TRUE.equals(state.getBullReversalDetected())) {
-      if (candle.getPriceHigh().compareTo(state.getBullHighestPrice()) > 0) {
-        state.setBullHighestPrice(candle.getPriceHigh());
-      }
-      if (candle
-              .getPriceLow()
-              .compareTo(state.getBullHighestPrice().subtract(REBOUND_THRESHOLD_POINTS))
-          <= 0) {
-        state.setBullReversalDetected(true);
-        state.setBullReversalTime(candle.getPriceTime());
-        state.setBullReversalPrice(candle.getPriceLow());
-        state.setBullReversalNotificationSent(false);
-        Optional<RecommendedOptionDto> recommendedOption =
-            fetchOptionRecommendation(
-                ticker, candle.getPriceLow(), OptionType.CALL, state.getSessionDate());
-        recommendedOption.ifPresent(opt -> state.setBullRecommendedOption(opt.tradingSymbol()));
       }
     }
   }
