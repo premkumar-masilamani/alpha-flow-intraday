@@ -13,6 +13,8 @@ public interface Strategy {
 
   StrategyTickerScope getTickerScope();
 
+  boolean isReplayEligible();
+
   Object execute(Ticker ticker, LiveQuote liveQuote);
 
   Object replaySession(Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles);

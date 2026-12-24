@@ -51,7 +51,7 @@ public class StrategyExecutionService {
   }
 
   public void runStrategyForTicker(Strategy strategy, Ticker ticker) {
-    if (strategy.getTickerScope().supports(ticker.getTickerType())) {
+    if (strategy.isReplayEligible() && strategy.getTickerScope().supports(ticker.getTickerType())) {
       String strategyName = strategy.getStrategyName();
       Optional<StrategyRun> existingRun =
           strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
@@ -93,11 +93,12 @@ public class StrategyExecutionService {
       }
     } else {
       log.debug(
-          "Skipping strategy {} for ticker {}: type {} is outside scope {}.",
+          "Skipping replay for strategy {} and ticker {} (replayEligible={}, scope={}, type={}).",
           strategy.getStrategyName(),
           ticker.getTickerSymbol(),
-          ticker.getTickerType(),
-          strategy.getTickerScope());
+          strategy.isReplayEligible(),
+          strategy.getTickerScope(),
+          ticker.getTickerType());
     }
   }
 

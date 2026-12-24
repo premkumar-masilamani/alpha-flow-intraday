@@ -590,101 +590,24 @@ class Intraday70PBounceStrategyTest {
   }
 
   @Test
-  void testReplaySession_DetectsBearBreachAndReversal_PreservesStateWithoutSendingTelegram() {
+  void testReplaySession_ReturnsNullAndSkipsPersistenceBecauseNotReplayEligible() {
+    assertFalse(strategy.isReplayEligible());
     LocalDate sessionDate = LocalDate.of(2026, 10, 16);
-    LocalDate previousDate = LocalDate.of(2026, 10, 15);
-    IntradayPrice previousDayPrice =
-        createPreviousDayIntradayPrice(
-            previousDate, new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
-            any(), any(), any(), any()))
-        .thenReturn(List.of(previousDayPrice));
-
-    // Candle 1: Breaches PDL (24000) with low 23900
-    IntradayPrice candle1 =
+    IntradayPrice candle =
         IntradayPrice.builder()
             .ticker(ticker)
             .timeframe("15M")
             .priceTime(sessionDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
-            .priceOpen(new BigDecimal("24050.00"))
-            .priceHigh(new BigDecimal("24060.00"))
-            .priceLow(new BigDecimal("23900.00"))
-            .priceClose(new BigDecimal("23910.00"))
-            .volume(new BigDecimal("1000"))
-            .build();
-
-    // Candle 2: Rebounds by 75 points (low was 23900, high is 23975 >= 23900 + 70)
-    IntradayPrice candle2 =
-        IntradayPrice.builder()
-            .ticker(ticker)
-            .timeframe("15M")
-            .priceTime(sessionDate.atTime(9, 30).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
-            .priceOpen(new BigDecimal("23910.00"))
-            .priceHigh(new BigDecimal("23975.00"))
-            .priceLow(new BigDecimal("23905.00"))
-            .priceClose(new BigDecimal("23970.00"))
-            .volume(new BigDecimal("1000"))
-            .build();
-
-    var state = strategy.replaySession(ticker, sessionDate, List.of(candle1, candle2));
-
-    org.junit.jupiter.api.Assertions.assertNotNull(state);
-    assertTrue(state.getBearBreachDetected());
-    assertEquals(new BigDecimal("23900.00"), state.getBearLowestPrice());
-    assertTrue(state.getBearReversalDetected());
-    assertEquals(new BigDecimal("23975.00"), state.getBearReversalPrice());
-    assertFalse(state.getBearBreachNotificationSent());
-    assertFalse(state.getBearReversalNotificationSent());
-    verify(notificationService, never()).sendNotification(anyString());
-    verify(niftyOptionSelectorService, never()).selectBestOption(any(), any(), any(), any());
-  }
-
-  @Test
-  void testReplaySession_DetectsBullBreachAndReversal_PreservesStateWithoutSendingTelegram() {
-    LocalDate sessionDate = LocalDate.of(2026, 10, 16);
-    LocalDate previousDate = LocalDate.of(2026, 10, 15);
-    IntradayPrice previousDayPrice =
-        createPreviousDayIntradayPrice(
-            previousDate, new BigDecimal("24500.00"), new BigDecimal("24000.00"));
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
-            any(), any(), any(), any()))
-        .thenReturn(List.of(previousDayPrice));
-
-    // Candle 1: Breaches PDH (24500) with high 24600
-    IntradayPrice candle1 =
-        IntradayPrice.builder()
-            .ticker(ticker)
-            .timeframe("15M")
-            .priceTime(sessionDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
-            .priceOpen(new BigDecimal("24450.00"))
+            .priceOpen(new BigDecimal("24100.00"))
             .priceHigh(new BigDecimal("24600.00"))
-            .priceLow(new BigDecimal("24440.00"))
-            .priceClose(new BigDecimal("24580.00"))
-            .volume(new BigDecimal("1000"))
+            .priceLow(new BigDecimal("23900.00"))
+            .priceClose(new BigDecimal("24000.00"))
+            .volume(BigDecimal.ZERO)
             .build();
 
-    // Candle 2: Pulls back by 75 points (high was 24600, low is 24525 <= 24600 - 70)
-    IntradayPrice candle2 =
-        IntradayPrice.builder()
-            .ticker(ticker)
-            .timeframe("15M")
-            .priceTime(sessionDate.atTime(9, 30).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
-            .priceOpen(new BigDecimal("24580.00"))
-            .priceHigh(new BigDecimal("24590.00"))
-            .priceLow(new BigDecimal("24525.00"))
-            .priceClose(new BigDecimal("24530.00"))
-            .volume(new BigDecimal("1000"))
-            .build();
-
-    var state = strategy.replaySession(ticker, sessionDate, List.of(candle1, candle2));
-
-    org.junit.jupiter.api.Assertions.assertNotNull(state);
-    assertTrue(state.getBullBreachDetected());
-    assertEquals(new BigDecimal("24600.00"), state.getBullHighestPrice());
-    assertTrue(state.getBullReversalDetected());
-    assertEquals(new BigDecimal("24525.00"), state.getBullReversalPrice());
-    assertFalse(state.getBullBreachNotificationSent());
-    assertFalse(state.getBullReversalNotificationSent());
+    assertEquals(null, strategy.replaySession(ticker, sessionDate, List.of(candle)));
+    assertEquals(null, strategy.replaySession(null, sessionDate, List.of(candle)));
+    verify(strategyRunRepository, never()).save(any());
     verify(notificationService, never()).sendNotification(anyString());
     verify(niftyOptionSelectorService, never()).selectBestOption(any(), any(), any(), any());
   }

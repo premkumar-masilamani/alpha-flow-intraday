@@ -48,6 +48,7 @@ class StrategyExecutionServiceTest {
     strategy = mock(Strategy.class);
     when(strategy.getStrategyName()).thenReturn(Intraday70PBounceStrategy.STRATEGY_NAME);
     when(strategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
+    when(strategy.isReplayEligible()).thenReturn(true);
 
     service =
         new StrategyExecutionService(
@@ -67,6 +68,17 @@ class StrategyExecutionServiceTest {
   @AfterEach
   void tearDown() {
     TradingCalendarService.clearHolidays();
+  }
+
+  @Test
+  void testRunStrategyForTicker_SkipsNonReplayEligibleStrategy() {
+    when(strategy.isReplayEligible()).thenReturn(false);
+
+    service.runStrategyForTicker(strategy, activeTicker);
+
+    verify(strategyRunRepository, never())
+        .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(any(), any());
+    verify(strategy, never()).replaySession(any(), any(), any());
   }
 
   @Test
