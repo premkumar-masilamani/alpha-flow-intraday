@@ -45,9 +45,9 @@ public class IntradayScheduler {
   }
 
   @Scheduled(cron = "0 0 9 * * MON-FRI", zone = MarketConfig.TIMEZONE_KOLKATA)
-  public void runScheduledScripMasterCache() {
-    log.info("Starting Mon-Fri 9 AM scheduler - AngelOne Scrip Master Cache");
-    angelOneScripMasterManager.cacheScripMaster();
+  public void runScheduledScripMasterSync() {
+    log.info("Starting Mon-Fri 9 AM scheduler - AngelOne Scrip Master Sync");
+    angelOneScripMasterManager.syncScripMaster();
   }
 
   @Scheduled(cron = "30 0,15,30,45 9-15 * * MON-FRI", zone = MarketConfig.TIMEZONE_KOLKATA)
@@ -66,7 +66,7 @@ public class IntradayScheduler {
   @EventListener(ApplicationReadyEvent.class)
   public void runOnStartup() {
     log.info("Starting initial Angel One intraday sync upon startup...");
-    angelOneScripMasterManager.cacheScripMaster();
+    angelOneScripMasterManager.syncScripMaster();
     syncIntradayCandles();
     strategyExecutionService.runAllStrategiesOnStartup();
     runLiveQuoteUpdate();

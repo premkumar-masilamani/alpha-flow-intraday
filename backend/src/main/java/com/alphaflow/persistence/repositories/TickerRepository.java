@@ -12,4 +12,6 @@ public interface TickerRepository extends JpaRepository<Ticker, Long> {
   Optional<Ticker> findByTickerSymbolIgnoreCase(String symbol);
 
   List<Ticker> findByIsActiveTrue();
+
+  List<Ticker> findByIsActiveTrueAndScripNameIsNotNull();
 }

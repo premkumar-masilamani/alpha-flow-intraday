@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -51,7 +52,7 @@ public class NiftyOptionSelectorService {
       Ticker ticker, BigDecimal spotPrice, OptionType optionType, LocalDate sessionDate) {
     if (isEligibleNiftyEvaluation(ticker, sessionDate)) {
       List<AngelOneInstrument> allNfoOptions =
-          scripMasterManager.getNfoOptions("NIFTY", sessionDate);
+          scripMasterManager.getNfoOptions(ticker, sessionDate);
       List<AngelOneInstrument> typeMatchingInstruments =
           filterByOptionType(allNfoOptions, optionType);
 
@@ -79,7 +80,9 @@ public class NiftyOptionSelectorService {
         }
       } else {
         log.warn(
-            "No NIFTY option instruments available in scrip master for option type {}", optionType);
+            "No {} option instruments available in scrip master for option type {}",
+            ticker.getScripName(),
+            optionType);
         return Optional.empty();
       }
     } else {
@@ -92,17 +95,8 @@ public class NiftyOptionSelectorService {
   }
 
   private boolean isEligibleNiftyEvaluation(Ticker ticker, LocalDate sessionDate) {
-    if (ticker != null && isNiftySymbol(ticker.getTickerSymbol())) {
+    if (ticker != null && StringUtils.isNotBlank(ticker.getScripName())) {
       return TradingCalendarService.isTradingDay(sessionDate);
-    } else {
-      return false;
-    }
-  }
-
-  private boolean isNiftySymbol(String symbol) {
-    if (symbol != null) {
-      String cleanSymbol = symbol.trim().replace(" ", "").toUpperCase(Locale.ROOT);
-      return "NIFTY50".equals(cleanSymbol);
     } else {
       return false;
     }

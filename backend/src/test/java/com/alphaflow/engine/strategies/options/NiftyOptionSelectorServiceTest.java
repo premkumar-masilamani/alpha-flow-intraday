@@ -39,7 +39,7 @@ class NiftyOptionSelectorServiceTest {
     angelOneClient = mock(AngelOneClient.class);
     service = new NiftyOptionSelectorService(scripMasterManager, angelOneClient);
 
-    niftyTicker = Ticker.builder().tickerSymbol("NIFTY50").build();
+    niftyTicker = Ticker.builder().tickerSymbol("NIFTY50").scripName("NIFTY").build();
     sessionDate = LocalDate.of(2026, 10, 16); // Friday (Trading Day)
   }
 
@@ -69,7 +69,7 @@ class NiftyOptionSelectorServiceTest {
             "OPTIDX",
             "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate))
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate))
         .thenReturn(List.of(putContract1, putContract2));
 
     // Contract 1: Strike 25400, Spot 24850 -> Intrinsic Value = 550. LTP = 620 -> TV = 70.
@@ -124,7 +124,8 @@ class NiftyOptionSelectorServiceTest {
             "OPTIDX",
             "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(call1, call2));
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate))
+        .thenReturn(List.of(call1, call2));
 
     when(angelOneClient.getMarketQuotes(eq(MarketConfig.EXCHANGE_SEGMENT_NFO), any()))
         .thenReturn(
@@ -167,7 +168,8 @@ class NiftyOptionSelectorServiceTest {
             "OPTIDX",
             "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(callA, callB));
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate))
+        .thenReturn(List.of(callA, callB));
 
     // Both have TV = 50.00
     // Call A: 24500 -> IV = 500, LTP = 550 -> TV = 50
@@ -208,7 +210,7 @@ class NiftyOptionSelectorServiceTest {
 
   @Test
   void testNoMatchingInstrumentsInScripMaster() {
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate))
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate))
         .thenReturn(Collections.emptyList());
     Optional<RecommendedOptionDto> result =
         service.selectBestOption(niftyTicker, new BigDecimal("25000"), OptionType.PUT, sessionDate);
@@ -227,7 +229,8 @@ class NiftyOptionSelectorServiceTest {
         new AngelOneInstrument(
             "2", "NIFTY02PE", "NIFTY", tooFarExpiry, new BigDecimal("25000"), 65, "OPTIDX", "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(inst1, inst2));
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate))
+        .thenReturn(List.of(inst1, inst2));
 
     Optional<RecommendedOptionDto> result =
         service.selectBestOption(niftyTicker, new BigDecimal("25000"), OptionType.PUT, sessionDate);
@@ -248,7 +251,7 @@ class NiftyOptionSelectorServiceTest {
             "OPTIDX",
             "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(putInst));
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate)).thenReturn(List.of(putInst));
     when(angelOneClient.getMarketQuotes(any(), any())).thenReturn(Collections.emptyMap());
 
     Optional<RecommendedOptionDto> result =
@@ -270,7 +273,7 @@ class NiftyOptionSelectorServiceTest {
             "OPTIDX",
             "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(putInst));
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate)).thenReturn(List.of(putInst));
     // Premium is 450 (below 500)
     when(angelOneClient.getMarketQuotes(any(), any()))
         .thenReturn(
@@ -300,7 +303,7 @@ class NiftyOptionSelectorServiceTest {
               "NFO"));
     }
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(instruments);
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate)).thenReturn(instruments);
     when(angelOneClient.getMarketQuotes(any(), any()))
         .thenReturn(
             Map.of("159", new AngelOneQuote(new BigDecimal("600"), "2026-10-16T10:00:00+05:30")));
@@ -329,7 +332,7 @@ class NiftyOptionSelectorServiceTest {
             "OPTIDX",
             "NFO");
 
-    when(scripMasterManager.getNfoOptions("NIFTY", sessionDate)).thenReturn(List.of(otmCall));
+    when(scripMasterManager.getNfoOptions(niftyTicker, sessionDate)).thenReturn(List.of(otmCall));
     when(angelOneClient.getMarketQuotes(any(), any()))
         .thenReturn(
             Map.of(

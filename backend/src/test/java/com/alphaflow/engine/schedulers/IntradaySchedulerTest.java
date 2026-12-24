@@ -90,16 +90,16 @@ class IntradaySchedulerTest {
   }
 
   @Test
-  void testRunScheduledScripMasterPreWarm() {
-    scheduler.runScheduledScripMasterCache();
-    verify(scripMasterManager, times(1)).cacheScripMaster();
+  void testRunScheduledScripMasterSync() {
+    scheduler.runScheduledScripMasterSync();
+    verify(scripMasterManager, times(1)).syncScripMaster();
   }
 
   @Test
   void testRunScheduledLiveQuoteUpdateAndRunOnStartup() {
     scheduler.runScheduledLiveQuoteUpdate();
     scheduler.runOnStartup();
-    verify(scripMasterManager, times(1)).cacheScripMaster();
+    verify(scripMasterManager, times(1)).syncScripMaster();
     verify(downloader, times(1)).downloadAndPersistIntradayPrices();
     verify(strategyExecutionService, times(1)).runAllStrategiesOnStartup();
   }
