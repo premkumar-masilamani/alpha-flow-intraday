@@ -10,7 +10,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATABASE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BACKUP_DIR="${DATABASE_DIR}/backups"
-MAX_BACKUPS=7
+MAX_BACKUPS=3
 
 mkdir -p "${BACKUP_DIR}"
 
