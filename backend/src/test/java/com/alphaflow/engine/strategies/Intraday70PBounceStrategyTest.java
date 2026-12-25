@@ -234,7 +234,7 @@ class Intraday70PBounceStrategyTest {
     verify(notificationService, times(1)).sendNotification(captor.capture());
     String secondMessage = captor.getValue();
     assertTrue(secondMessage.contains("BULLISH REVERSAL"));
-    assertTrue(secondMessage.contains("*Spot Price:* 23995"));
+    assertTrue(secondMessage.contains("*Entry Price:* 23995"));
     assertTrue(secondMessage.contains("23920"));
     assertTrue(secondMessage.contains("75 points from 23920"));
     assertFalse(secondMessage.contains("🚨"));
@@ -327,7 +327,7 @@ class Intraday70PBounceStrategyTest {
     verify(notificationService, times(1)).sendNotification(captor.capture());
     String secondMessage = captor.getValue();
     assertTrue(secondMessage.contains("BEARISH REVERSAL"));
-    assertTrue(secondMessage.contains("*Spot Price:* 24505"));
+    assertTrue(secondMessage.contains("*Entry Price:* 24505"));
     assertTrue(secondMessage.contains("24580"));
     assertTrue(secondMessage.contains("75 points from 24580"));
     assertFalse(secondMessage.contains("🚨"));

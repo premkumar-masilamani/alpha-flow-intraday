@@ -301,12 +301,19 @@ public class Intraday70PBounceStrategy implements Strategy {
         state.setBearReversalPrice(currentPrice);
         boolean sent =
             dispatchNotification(
-                buildBearReversalMessage(
+                buildEntryMessage(
                     ticker,
                     liveQuote,
-                    state.getBearLowestPrice(),
+                    "BULLISH REVERSAL",
+                    "70-Point Reversal from Low",
+                    "Previous Day Low",
                     previousDayLow,
-                    recommendedOption));
+                    "Today Low",
+                    state.getBearLowestPrice(),
+                    "Rebound",
+                    currentPrice.subtract(state.getBearLowestPrice()),
+                    recommendedOption,
+                    OptionType.PUT));
         state.setBearReversalNotificationSent(sent);
       }
     }
@@ -352,12 +359,19 @@ public class Intraday70PBounceStrategy implements Strategy {
         state.setBullReversalPrice(currentPrice);
         boolean sent =
             dispatchNotification(
-                buildBullReversalMessage(
+                buildEntryMessage(
                     ticker,
                     liveQuote,
-                    state.getBullHighestPrice(),
+                    "BEARISH REVERSAL",
+                    "70-Point Pullback from High",
+                    "Previous Day High",
                     previousDayHigh,
-                    recommendedOption));
+                    "Today High",
+                    state.getBullHighestPrice(),
+                    "Pullback",
+                    state.getBullHighestPrice().subtract(currentPrice),
+                    recommendedOption,
+                    OptionType.CALL));
         state.setBullReversalNotificationSent(sent);
       }
     }
@@ -440,59 +454,41 @@ public class Intraday70PBounceStrategy implements Strategy {
         "notifications/intraday_70p_bounce/exit.md", variables);
   }
 
-  public String buildBearReversalMessage(
+  private String buildEntryMessage(
       Ticker ticker,
       LiveQuote liveQuote,
-      BigDecimal lowestPrice,
-      BigDecimal previousDayLow,
-      Optional<RecommendedOptionDto> recommendedOption) {
-    BigDecimal reboundPoints = liveQuote.getLastPrice().subtract(lowestPrice);
+      String direction,
+      String headline,
+      String referenceLabel,
+      BigDecimal referencePrice,
+      String extremeLabel,
+      BigDecimal extremePrice,
+      String moveLabel,
+      BigDecimal movePoints,
+      Optional<RecommendedOptionDto> recommendedOption,
+      OptionType optionType) {
     Map<String, String> variables =
         Map.ofEntries(
+            Map.entry("direction", TelegramNotificationService.escape(direction)),
+            Map.entry("headline", TelegramNotificationService.escape(headline)),
             Map.entry("ticker", TelegramNotificationService.escape(ticker.getTickerSymbol())),
             Map.entry(
-                "spotPrice",
+                "entryPrice",
                 TelegramNotificationService.escape(formatPrice(liveQuote.getLastPrice()))),
-            Map.entry("dayLow", TelegramNotificationService.escape(formatPrice(lowestPrice))),
-            Map.entry(
-                "reboundPoints", TelegramNotificationService.escape(formatPrice(reboundPoints))),
-            Map.entry(
-                "previousDayLow", TelegramNotificationService.escape(formatPrice(previousDayLow))),
             Map.entry(
                 "timestamp",
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))),
+            Map.entry("referenceLabel", TelegramNotificationService.escape(referenceLabel)),
             Map.entry(
-                "optionDetails", buildOptionDetailsMessage(recommendedOption, OptionType.PUT)));
+                "referencePrice", TelegramNotificationService.escape(formatPrice(referencePrice))),
+            Map.entry("extremeLabel", TelegramNotificationService.escape(extremeLabel)),
+            Map.entry(
+                "extremePrice", TelegramNotificationService.escape(formatPrice(extremePrice))),
+            Map.entry("moveLabel", TelegramNotificationService.escape(moveLabel)),
+            Map.entry("movePoints", TelegramNotificationService.escape(formatPrice(movePoints))),
+            Map.entry("optionDetails", buildOptionDetailsMessage(recommendedOption, optionType)));
     return notificationTemplateEngine.render(
-        "notifications/intraday_70p_bounce/bear_reversal.md", variables);
-  }
-
-  public String buildBullReversalMessage(
-      Ticker ticker,
-      LiveQuote liveQuote,
-      BigDecimal highestPrice,
-      BigDecimal previousDayHigh,
-      Optional<RecommendedOptionDto> recommendedOption) {
-    BigDecimal pullbackPoints = highestPrice.subtract(liveQuote.getLastPrice());
-    Map<String, String> variables =
-        Map.ofEntries(
-            Map.entry("ticker", TelegramNotificationService.escape(ticker.getTickerSymbol())),
-            Map.entry(
-                "spotPrice",
-                TelegramNotificationService.escape(formatPrice(liveQuote.getLastPrice()))),
-            Map.entry("dayHigh", TelegramNotificationService.escape(formatPrice(highestPrice))),
-            Map.entry(
-                "pullbackPoints", TelegramNotificationService.escape(formatPrice(pullbackPoints))),
-            Map.entry(
-                "previousDayHigh",
-                TelegramNotificationService.escape(formatPrice(previousDayHigh))),
-            Map.entry(
-                "timestamp",
-                TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))),
-            Map.entry(
-                "optionDetails", buildOptionDetailsMessage(recommendedOption, OptionType.CALL)));
-    return notificationTemplateEngine.render(
-        "notifications/intraday_70p_bounce/bull_reversal.md", variables);
+        "notifications/intraday_70p_bounce/entry.md", variables);
   }
 
   private String buildOptionDetailsMessage(
