@@ -8,7 +8,14 @@ import {
 } from '../services/api';
 import { getMarketStatus } from '../utils/marketStatus';
 
-const Header: React.FC = () => {
+export type AppTab = 'chart' | 'strategies';
+
+interface HeaderProps {
+    activeTab?: AppTab;
+    onSelectTab?: (tab: AppTab) => void;
+}
+
+const Header: React.FC<HeaderProps> = ({ activeTab = 'chart', onSelectTab }) => {
     const [currentTime, setCurrentTime] = useState(new Date());
     const [holidays, setHolidays] = useState<MarketHoliday[]>([]);
     const [specialSessions, setSpecialSessions] = useState<SpecialTradingSession[]>([]);
@@ -78,9 +85,42 @@ const Header: React.FC = () => {
 
     return (
         <header className="bg-slate-900 text-white px-4 py-3 shadow-md flex items-center justify-between border-b border-slate-800 gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-                <TrendingUp className="text-blue-400" />
-                <h1 className="text-xl font-bold tracking-tight" id="app-title">Alpha Flow Intraday</h1>
+            <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                    <TrendingUp className="text-blue-400" />
+                    <h1 className="text-xl font-bold tracking-tight" id="app-title">Alpha Flow Intraday</h1>
+                </div>
+
+                {onSelectTab && (
+                    <nav className="flex items-center gap-1 bg-slate-950/70 p-1 rounded-lg border border-slate-800" role="tablist" aria-label="Dashboard views">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'chart'}
+                            onClick={() => onSelectTab('chart')}
+                            className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                                activeTab === 'chart'
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                            }`}
+                        >
+                            Chart
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'strategies'}
+                            onClick={() => onSelectTab('strategies')}
+                            className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                                activeTab === 'strategies'
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                            }`}
+                        >
+                            Strategies
+                        </button>
+                    </nav>
+                )}
             </div>
 
             <div className="flex items-center gap-3">

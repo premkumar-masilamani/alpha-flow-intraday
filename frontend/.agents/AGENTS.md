@@ -5,11 +5,10 @@
 - Dev server runs on port `5176` (proxying `/api` to `http://localhost:8081`).
 
 ## Architecture & Layout
-- Single-screen Intraday trading dashboard (no tabs, no swing/daily modals).
-- Displays 15-minute candlestick chart for the selected trading session.
-- Date traversal controls (`<` and `>`) allowing navigation between trading sessions.
-- Top price summary banner: Open, High, Low, Close, Change %, Volume, Market Status badge.
-- Ticker selection via Sidebar.
+- Two-tab Intraday dashboard (`Chart` and `Strategies`) in `Header`, sharing the left ticker `Sidebar`.
+- `Chart` tab displays the 15-minute candlestick chart, `PriceSummaryBanner`, and `IndicatorControls` for the selected ticker.
+- `Strategies` tab displays an inner strategy list (skipping strategies with zero runs) and paginated `strategy_runs` with a formatted JSONB `state` table.
+- Async view components use request-ID `useRef` guards to ignore stale responses when the user switches tickers or strategies rapidly.
 
 ## Quality Standards
 - `npm run lint` and `npm run build` must pass with zero errors.

@@ -14,6 +14,8 @@ vi.mock('./services/api', async (importOriginal) => {
     getIndicatorSeries: vi.fn(),
     getCachedMarketHolidays: vi.fn(),
     getCachedSpecialSessions: vi.fn(),
+    getStrategies: vi.fn(),
+    getStrategyRuns: vi.fn(),
   };
 });
 
@@ -196,5 +198,50 @@ describe('App 15M Technical Chart View', () => {
     await waitFor(() => {
       expect(api.getCandleData).toHaveBeenCalledWith('NIFTY50', '15M', 1, 250);
     });
+  });
+
+  it('switches to Strategies tab while retaining ticker sidebar', async () => {
+    vi.mocked(api.getStrategies).mockResolvedValueOnce([
+      {
+        name: 'REVERSAL_4_1_1',
+        tickerScope: 'BOTH',
+        replayEligible: true,
+        runCount: 1,
+        latestSessionDate: '2026-12-24',
+      },
+    ]);
+    vi.mocked(api.getStrategyRuns).mockResolvedValueOnce({
+      content: [
+        {
+          id: 1,
+          strategyName: 'REVERSAL_4_1_1',
+          tickerSymbol: 'NIFTY50',
+          sessionDate: '2026-12-24',
+          notification: true,
+          state: { matchedDirection: 'LONG' },
+          updatedAt: '2026-12-24T15:20:00+05:30',
+        },
+      ],
+      page: 0,
+      size: 25,
+      totalElements: 1,
+      totalPages: 1,
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-chart')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Strategies' }));
+
+    await waitFor(() => {
+      expect(api.getStrategies).toHaveBeenCalledWith('NIFTY50');
+      expect(screen.getByRole('heading', { name: 'REVERSAL_4_1_1' })).toBeInTheDocument();
+      expect(screen.getByText('matchedDirection')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('NIFTY 50')).toBeInTheDocument();
   });
 });
