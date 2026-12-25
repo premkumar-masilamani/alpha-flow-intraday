@@ -114,7 +114,7 @@ class IndicatorServiceTest {
             .ticker(ticker)
             .timeframe("15M")
             .priceTime(t2)
-            .values(Map.of("value", BigDecimal.valueOf(24000), "direction", BigDecimal.ONE))
+            .values(Map.of("v", BigDecimal.valueOf(24000), "d", BigDecimal.ONE))
             .build();
     when(indicatorRepo.findSeriesBetween(eq(ticker), anyList(), eq("15M"), eq(t1), eq(t2)))
         .thenReturn(List.of())

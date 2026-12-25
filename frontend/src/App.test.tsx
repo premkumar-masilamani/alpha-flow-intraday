@@ -102,7 +102,7 @@ describe('App 15M Technical Chart View', () => {
     points: [
       {
         date: '2026-10-16T09:15:00+05:30',
-        values: { value: 22700, direction: 1 },
+        values: { v: 22700, d: 1 },
       },
     ],
   }));

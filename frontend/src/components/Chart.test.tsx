@@ -63,9 +63,9 @@ describe('Chart Component & Candle/Indicator Sanitization', () => {
   describe('sanitizeIndicatorPoints', () => {
     it('filters invalid points, sorts ascending, and deduplicates timestamps', () => {
       const points = sanitizeIndicatorPoints([
-        { date: 'invalid', values: { value: 100, direction: 1 } },
-        { date: '2026-11-20T09:30:00+05:30', values: { value: 25919.7, direction: 1 } },
-        { date: '2026-11-20T09:15:00+05:30', values: { value: 25877.3, direction: -1 } },
+        { date: 'invalid', values: { v: 100, d: 1 } },
+        { date: '2026-11-20T09:30:00+05:30', values: { v: 25919.7, d: 1 } },
+        { date: '2026-11-20T09:15:00+05:30', values: { v: 25877.3, d: -1 } },
       ]);
       expect(points.length).toBe(2);
       expect(points[0].value).toBe(25877.3);
@@ -88,8 +88,8 @@ describe('Chart Component & Candle/Indicator Sanitization', () => {
           params: 'multiplier=3,period=7',
           label: 'SuperTrend (7, 3)',
           points: [
-            { date: '2026-11-20T09:15:00+05:30', values: { value: 21900, direction: 1 } },
-            { date: '2026-11-20T09:30:00+05:30', values: { value: 21950.5, direction: 1 } },
+            { date: '2026-11-20T09:15:00+05:30', values: { v: 21900, d: 1 } },
+            { date: '2026-11-20T09:30:00+05:30', values: { v: 21950.5, d: 1 } },
           ],
         },
         {
@@ -98,7 +98,7 @@ describe('Chart Component & Candle/Indicator Sanitization', () => {
           params: 'period=20',
           label: 'Vol (20)',
           points: [
-            { date: '2026-11-20T09:15:00+05:30', values: { value: 550 } },
+            { date: '2026-11-20T09:15:00+05:30', values: { v: 550 } },
           ],
         },
       ];
