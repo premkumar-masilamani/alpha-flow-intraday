@@ -14,7 +14,12 @@ all: run
 
 run:
 	@command -v mprocs >/dev/null 2>&1 || { echo "mprocs is not installed. Run: brew install mprocs"; exit 1; }
-	@mprocs --config mprocs.json
+	@if command -v caffeinate >/dev/null 2>&1; then \
+		caffeinate -is mprocs --config mprocs.json; \
+	else \
+		echo "caffeinate not found; running mprocs without sleep prevention."; \
+		mprocs --config mprocs.json; \
+	fi
 
 run_database:
 	@echo "Starting the database on port $(POSTGRES_PORT)..."
