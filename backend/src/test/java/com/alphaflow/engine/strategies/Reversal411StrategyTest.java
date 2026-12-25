@@ -153,6 +153,9 @@ class Reversal411StrategyTest {
     assertTrue(runCaptor.getValue().getNotification());
     assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
     assertEquals("6R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
+    assertEquals(
+        List.of("G", "R", "R", "R", "R", "R", "R"),
+        runCaptor.getValue().getState().get("priorDayColors"));
   }
 
   @Test
@@ -230,6 +233,24 @@ class Reversal411StrategyTest {
 
     verifyNoInteractions(notificationService);
     verify(strategyRunRepository, never()).save(any());
+
+    // When existing run has notification=false, it falls back to buildInitialSessionState
+    LocalDate nextDay = today.plusDays(1);
+    StrategyRun unnotifiedRun =
+        StrategyRun.builder()
+            .strategyName("REVERSAL_4_1_1")
+            .ticker(stockTicker)
+            .sessionDate(nextDay)
+            .notification(false)
+            .state(Map.of())
+            .build();
+    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+            "REVERSAL_4_1_1", stockTicker, nextDay))
+        .thenReturn(Optional.of(unnotifiedRun));
+    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
+            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+        .thenReturn(Collections.emptyList());
+    strategy.execute(stockTicker, buildQuote(stockTicker, nextDay, LocalTime.of(15, 20), "98.00"));
   }
 
   @Test

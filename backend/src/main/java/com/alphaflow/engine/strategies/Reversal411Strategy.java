@@ -208,7 +208,7 @@ public class Reversal411Strategy implements Strategy {
     Optional<StrategyRun> existingRun =
         strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
             STRATEGY_NAME, ticker, sessionDate);
-    if (existingRun.isPresent()) {
+    if (existingRun.isPresent() && Boolean.TRUE.equals(existingRun.get().getNotification())) {
       return objectMapper.convertValue(
           existingRun.get().getState(), Reversal411StrategyState.class);
     } else {
@@ -411,8 +411,23 @@ public class Reversal411Strategy implements Strategy {
   }
 
   private void persistStrategyRun(Ticker ticker, Reversal411StrategyState state) {
+    List<String> streakColors =
+        DIRECTION_NONE.equals(state.getMatchedDirection())
+            ? List.of()
+            : List.copyOf(state.getPriorDayColors().subList(0, state.getStreakCount() + 1));
+    Reversal411StrategyState persistedState =
+        Reversal411StrategyState.builder()
+            .sessionDate(state.getSessionDate())
+            .dayOpen(state.getDayOpen())
+            .priorDayColors(streakColors)
+            .streakCount(state.getStreakCount())
+            .matchedDirection(state.getMatchedDirection())
+            .matchedPattern(state.getMatchedPattern())
+            .notificationSent(state.isNotificationSent())
+            .alertTimestamp(state.getAlertTimestamp())
+            .build();
     Map<String, Object> serializedState =
-        objectMapper.convertValue(state, new TypeReference<Map<String, Object>>() {});
+        objectMapper.convertValue(persistedState, new TypeReference<Map<String, Object>>() {});
     StrategyRun strategyRun =
         strategyRunRepository
             .findByStrategyNameAndTickerAndSessionDate(
