@@ -170,20 +170,11 @@ class Intraday70PBounceStrategyTest {
     LiveQuote quote = createLiveQuote(new BigDecimal("23980.00"), baseQuoteTime);
     strategy.execute(ticker, quote);
 
-    ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(1)).sendNotification(captor.capture());
-    String sentMessage = captor.getValue();
-    assertTrue(sentMessage.contains("BEARISH ALERT"));
-    assertTrue(sentMessage.contains("NIFTY50"));
-    assertTrue(sentMessage.contains("23980"));
-    assertTrue(sentMessage.contains("24000"));
-    assertFalse(sentMessage.contains("🚨"));
-    assertFalse(sentMessage.contains("🟢"));
-    assertFalse(sentMessage.contains("🔴"));
+    verify(notificationService, never()).sendNotification(anyString());
   }
 
   @Test
-  void testBearishLowerLow_UpdatesLowestPriceWithoutNotification2() {
+  void testBearishLowerLow_UpdatesLowestPriceWithoutNotification() {
     IntradayPrice previousDayPrice =
         createPreviousDayIntradayPrice(
             LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
@@ -191,15 +182,15 @@ class Intraday70PBounceStrategyTest {
             any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
-    // First tick breaches PDL (24000) at 23980 -> Notification 1
+    // First tick breaches PDL (24000) at 23980 -> no breach notification
     LiveQuote quote1 = createLiveQuote(new BigDecimal("23980.00"), baseQuoteTime);
     strategy.execute(ticker, quote1);
-    verify(notificationService, times(1)).sendNotification(anyString());
+    verify(notificationService, never()).sendNotification(anyString());
 
-    // Second tick makes a lower low at 23920 -> updates lowest price, NO notification 2
+    // Second tick makes a lower low at 23920 -> updates lowest price, no notification
     LiveQuote quote2 = createLiveQuote(new BigDecimal("23920.00"), baseQuoteTime.plusMinutes(1));
     strategy.execute(ticker, quote2);
-    verify(notificationService, times(1)).sendNotification(anyString());
+    verify(notificationService, never()).sendNotification(anyString());
   }
 
   @Test
@@ -215,11 +206,11 @@ class Intraday70PBounceStrategyTest {
     LiveQuote quote1 = createLiveQuote(new BigDecimal("23920.00"), baseQuoteTime);
     strategy.execute(ticker, quote1);
 
-    // Bounce of only 30 points (23950 < 23920 + 70) -> NO notification 2
+    // Bounce of only 30 points (23950 < 23920 + 70) -> NO notification
     LiveQuote quote2 = createLiveQuote(new BigDecimal("23950.00"), baseQuoteTime.plusMinutes(1));
     strategy.execute(ticker, quote2);
 
-    verify(notificationService, times(1)).sendNotification(anyString());
+    verify(notificationService, never()).sendNotification(anyString());
   }
 
   @Test
@@ -231,17 +222,17 @@ class Intraday70PBounceStrategyTest {
             any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
-    // First tick: Breach PDL at 23920
+    // First tick: Breach PDL at 23920 (no alert)
     LiveQuote quote1 = createLiveQuote(new BigDecimal("23920.00"), baseQuoteTime);
     strategy.execute(ticker, quote1);
 
-    // Second tick: Bounce 75 points to 23995 (>= 23920 + 70) -> Notification 2
+    // Second tick: Bounce 75 points to 23995 (>= 23920 + 70) -> Entry notification
     LiveQuote quote2 = createLiveQuote(new BigDecimal("23995.00"), baseQuoteTime.plusMinutes(1));
     strategy.execute(ticker, quote2);
 
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(2)).sendNotification(captor.capture());
-    String secondMessage = captor.getAllValues().get(1);
+    verify(notificationService, times(1)).sendNotification(captor.capture());
+    String secondMessage = captor.getValue();
     assertTrue(secondMessage.contains("BULLISH REVERSAL"));
     assertTrue(secondMessage.contains("*Spot Price:* 23995"));
     assertTrue(secondMessage.contains("23920"));
@@ -250,10 +241,10 @@ class Intraday70PBounceStrategyTest {
     assertFalse(secondMessage.contains("🟢"));
     assertFalse(secondMessage.contains("🔴"));
 
-    // Third tick: Further fluctuations -> NO third notification
+    // Third tick: Further fluctuations -> NO second notification
     LiveQuote quote3 = createLiveQuote(new BigDecimal("24050.00"), baseQuoteTime.plusMinutes(2));
     strategy.execute(ticker, quote3);
-    verify(notificationService, times(2)).sendNotification(anyString());
+    verify(notificationService, times(1)).sendNotification(anyString());
 
     // DB call should be executed ONLY ONCE for the session date
     verify(intradayPriceRepository, times(1))
@@ -272,16 +263,7 @@ class Intraday70PBounceStrategyTest {
     LiveQuote quote = createLiveQuote(new BigDecimal("24510.00"), baseQuoteTime);
     strategy.execute(ticker, quote);
 
-    ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(1)).sendNotification(captor.capture());
-    String sentMessage = captor.getValue();
-    assertTrue(sentMessage.contains("BULLISH ALERT"));
-    assertTrue(sentMessage.contains("NIFTY50"));
-    assertTrue(sentMessage.contains("24510"));
-    assertTrue(sentMessage.contains("24500"));
-    assertFalse(sentMessage.contains("🚨"));
-    assertFalse(sentMessage.contains("🟢"));
-    assertFalse(sentMessage.contains("🔴"));
+    verify(notificationService, never()).sendNotification(anyString());
   }
 
   @Test
@@ -293,15 +275,15 @@ class Intraday70PBounceStrategyTest {
             any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
-    // First tick breaches PDH (24500) at 24520 -> Notification 1
+    // First tick breaches PDH (24500) at 24520 -> no alert
     LiveQuote quote1 = createLiveQuote(new BigDecimal("24520.00"), baseQuoteTime);
     strategy.execute(ticker, quote1);
-    verify(notificationService, times(1)).sendNotification(anyString());
+    verify(notificationService, never()).sendNotification(anyString());
 
-    // Second tick makes higher high at 24580 -> updates highest price, NO notification 2
+    // Second tick makes higher high at 24580 -> updates highest price, no alert
     LiveQuote quote2 = createLiveQuote(new BigDecimal("24580.00"), baseQuoteTime.plusMinutes(1));
     strategy.execute(ticker, quote2);
-    verify(notificationService, times(1)).sendNotification(anyString());
+    verify(notificationService, never()).sendNotification(anyString());
   }
 
   @Test
@@ -317,11 +299,11 @@ class Intraday70PBounceStrategyTest {
     LiveQuote quote1 = createLiveQuote(new BigDecimal("24580.00"), baseQuoteTime);
     strategy.execute(ticker, quote1);
 
-    // Pullback of only 30 points (24550 > 24580 - 70) -> NO notification 2
+    // Pullback of only 30 points (24550 > 24580 - 70) -> NO notification
     LiveQuote quote2 = createLiveQuote(new BigDecimal("24550.00"), baseQuoteTime.plusMinutes(1));
     strategy.execute(ticker, quote2);
 
-    verify(notificationService, times(1)).sendNotification(anyString());
+    verify(notificationService, never()).sendNotification(anyString());
   }
 
   @Test
@@ -333,17 +315,17 @@ class Intraday70PBounceStrategyTest {
             any(), any(), any(), any()))
         .thenReturn(List.of(previousDayPrice));
 
-    // First tick breaches PDH at 24580 -> Notification 1
+    // First tick breaches PDH at 24580 (no alert)
     LiveQuote quote1 = createLiveQuote(new BigDecimal("24580.00"), baseQuoteTime);
     strategy.execute(ticker, quote1);
 
-    // Second tick: Pullback of 75 points to 24505 (<= 24580 - 70) -> Notification 2
+    // Second tick: Pullback of 75 points to 24505 (<= 24580 - 70) -> Entry notification
     LiveQuote quote2 = createLiveQuote(new BigDecimal("24505.00"), baseQuoteTime.plusMinutes(1));
     strategy.execute(ticker, quote2);
 
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(2)).sendNotification(captor.capture());
-    String secondMessage = captor.getAllValues().get(1);
+    verify(notificationService, times(1)).sendNotification(captor.capture());
+    String secondMessage = captor.getValue();
     assertTrue(secondMessage.contains("BEARISH REVERSAL"));
     assertTrue(secondMessage.contains("*Spot Price:* 24505"));
     assertTrue(secondMessage.contains("24580"));
@@ -352,10 +334,10 @@ class Intraday70PBounceStrategyTest {
     assertFalse(secondMessage.contains("🟢"));
     assertFalse(secondMessage.contains("🔴"));
 
-    // Third tick: Further fluctuations -> NO third notification
+    // Third tick: Further fluctuations -> NO second notification
     LiveQuote quote3 = createLiveQuote(new BigDecimal("24450.00"), baseQuoteTime.plusMinutes(2));
     strategy.execute(ticker, quote3);
-    verify(notificationService, times(2)).sendNotification(anyString());
+    verify(notificationService, times(1)).sendNotification(anyString());
   }
 
   @Test
@@ -371,9 +353,11 @@ class Intraday70PBounceStrategyTest {
         .when(notificationService)
         .sendNotification(anyString());
 
-    LiveQuote quote = createLiveQuote(new BigDecimal("23950.00"), baseQuoteTime);
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23900.00"), baseQuoteTime));
+    LiveQuote reversalQuote =
+        createLiveQuote(new BigDecimal("23970.00"), baseQuoteTime.plusMinutes(1));
 
-    assertDoesNotThrow(() -> strategy.execute(ticker, quote));
+    assertDoesNotThrow(() -> strategy.execute(ticker, reversalQuote));
     verify(notificationService, times(1)).sendNotification(anyString());
   }
 
@@ -391,17 +375,19 @@ class Intraday70PBounceStrategyTest {
         .thenReturn(List.of(day1PreviousPrice))
         .thenReturn(List.of(day2PreviousPrice));
 
-    // Day 1: PDL breach at 23980
-    LiveQuote day1Quote = createLiveQuote(new BigDecimal("23980.00"), baseQuoteTime);
-    strategy.execute(ticker, day1Quote);
+    // Day 1: PDL breach + reversal
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23900.00"), baseQuoteTime));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("23970.00"), baseQuoteTime.plusMinutes(1)));
     verify(notificationService, times(1)).sendNotification(anyString());
 
-    // Day 2 (date rollover): Quote on new day breaches new PDL at 23750 (< 23800)
+    // Day 2 (date rollover): Quote on new day breaches new PDL and reverses
     OffsetDateTime nextDayTime = baseQuoteTime.plusDays(1);
-    LiveQuote day2Quote = createLiveQuote(new BigDecimal("23750.00"), nextDayTime);
-    strategy.execute(ticker, day2Quote);
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23750.00"), nextDayTime));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("23820.00"), nextDayTime.plusMinutes(1)));
 
-    // Notification 1 fires again for the new day because state was reset
+    // Entry notification fires again for the new day because state was reset
     verify(notificationService, times(2)).sendNotification(anyString());
   }
 
@@ -422,8 +408,9 @@ class Intraday70PBounceStrategyTest {
             eq(ticker), eq("15M"), any(), any()))
         .thenReturn(List.of(fridayPrice));
 
-    LiveQuote quote = createLiveQuote(new BigDecimal("23950.00"), mondayTime);
-    strategy.execute(ticker, quote);
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23900.00"), mondayTime));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("23970.00"), mondayTime.plusMinutes(1)));
 
     ArgumentCaptor<OffsetDateTime> dateCaptor = ArgumentCaptor.forClass(OffsetDateTime.class);
     verify(intradayPriceRepository)
@@ -452,8 +439,9 @@ class Intraday70PBounceStrategyTest {
             eq(ticker), eq("15M"), any(), any()))
         .thenReturn(List.of(thursdayPrice));
 
-    LiveQuote quote = createLiveQuote(new BigDecimal("23950.00"), mondayTime);
-    strategy.execute(ticker, quote);
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23900.00"), mondayTime));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("23970.00"), mondayTime.plusMinutes(1)));
 
     ArgumentCaptor<OffsetDateTime> dateCaptor = ArgumentCaptor.forClass(OffsetDateTime.class);
     verify(intradayPriceRepository)
@@ -499,8 +487,8 @@ class Intraday70PBounceStrategyTest {
     strategy.execute(ticker, quote2);
 
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(2)).sendNotification(captor.capture());
-    String reversalMessage = captor.getAllValues().get(1);
+    verify(notificationService, times(1)).sendNotification(captor.capture());
+    String reversalMessage = captor.getValue();
 
     assertTrue(reversalMessage.contains("BULLISH REVERSAL"));
     assertTrue(reversalMessage.contains("RECOMMENDED OPTION"));
@@ -549,8 +537,8 @@ class Intraday70PBounceStrategyTest {
     strategy.execute(ticker, quote2);
 
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(2)).sendNotification(captor.capture());
-    String reversalMessage = captor.getAllValues().get(1);
+    verify(notificationService, times(1)).sendNotification(captor.capture());
+    String reversalMessage = captor.getValue();
 
     assertTrue(reversalMessage.contains("BEARISH REVERSAL"));
     assertTrue(reversalMessage.contains("RECOMMENDED OPTION"));
@@ -582,8 +570,8 @@ class Intraday70PBounceStrategyTest {
     strategy.execute(ticker, quote2);
 
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(2)).sendNotification(captor.capture());
-    String reversalMessage = captor.getAllValues().get(1);
+    verify(notificationService, times(1)).sendNotification(captor.capture());
+    String reversalMessage = captor.getValue();
 
     assertTrue(reversalMessage.contains("BULLISH REVERSAL"));
     assertTrue(reversalMessage.contains("No option contract found meeting the ₹500–₹900 premium"));
@@ -610,5 +598,75 @@ class Intraday70PBounceStrategyTest {
     verify(strategyRunRepository, never()).save(any());
     verify(notificationService, never()).sendNotification(anyString());
     verify(niftyOptionSelectorService, never()).selectBestOption(any(), any(), any(), any());
+  }
+
+  @Test
+  void testEndOfDayExits_SendsExitAlertsInLast15MinsAndDeduplicates() {
+    when(notificationService.sendNotification(anyString())).thenReturn(true);
+    IntradayPrice previousDayPrice =
+        createPreviousDayIntradayPrice(
+            LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
+        .thenReturn(List.of(previousDayPrice));
+
+    // Trigger both Bearish and Bullish Reversal entries earlier in the day
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23900.00"), baseQuoteTime));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("23970.00"), baseQuoteTime.plusMinutes(1)));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("24600.00"), baseQuoteTime.plusMinutes(2)));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("24530.00"), baseQuoteTime.plusMinutes(3)));
+
+    // 15:31 IST (outside window) -> no EOD exit alerts yet
+    OffsetDateTime afterWindow =
+        baseQuoteTime.toLocalDate().atTime(15, 31).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("24400.00"), afterWindow));
+    verify(notificationService, times(2)).sendNotification(anyString());
+
+    // 15:18 IST (inside window) -> sends both EOD exit alerts
+    OffsetDateTime exitTime =
+        baseQuoteTime.toLocalDate().atTime(15, 18).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("24400.00"), exitTime));
+
+    ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+    verify(notificationService, times(4)).sendNotification(captor.capture());
+    assertTrue(captor.getAllValues().get(2).contains("EOD EXIT"));
+    assertTrue(captor.getAllValues().get(2).contains("Exit Price:"));
+    assertTrue(captor.getAllValues().get(3).contains("EOD EXIT"));
+
+    // 15:19 IST -> deduplicated, no extra alerts
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("24410.00"), exitTime.plusMinutes(1)));
+    verify(notificationService, times(4)).sendNotification(anyString());
+  }
+
+  @Test
+  void testEndOfDayExit_WhenTelegramFails_AllowsRetryOnNextTick() {
+    IntradayPrice previousDayPrice =
+        createPreviousDayIntradayPrice(
+            LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
+        .thenReturn(List.of(previousDayPrice));
+
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23900.00"), baseQuoteTime));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("23970.00"), baseQuoteTime.plusMinutes(1)));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("24600.00"), baseQuoteTime.plusMinutes(2)));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("24530.00"), baseQuoteTime.plusMinutes(3)));
+
+    when(notificationService.sendNotification(anyString())).thenReturn(false);
+    OffsetDateTime exitTime =
+        baseQuoteTime.toLocalDate().atTime(15, 20).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("24100.00"), exitTime));
+
+    when(notificationService.sendNotification(anyString())).thenReturn(true);
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("24120.00"), exitTime.plusMinutes(1)));
+
+    // 2 entries + 2 failed exits + 2 retried exits = 6 calls
+    verify(notificationService, times(6)).sendNotification(anyString());
   }
 }

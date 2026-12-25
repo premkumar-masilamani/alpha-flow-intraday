@@ -31,6 +31,9 @@ public class Intraday70PBounceStrategyState {
   private BigDecimal bearReversalPrice;
   @Builder.Default private Boolean bearReversalNotificationSent = false;
   private String bearRecommendedOption;
+  @Builder.Default private Boolean bearExitNotificationSent = false;
+  private OffsetDateTime bearExitTime;
+  private BigDecimal bearExitPrice;
 
   @Builder.Default private Boolean bullBreachDetected = false;
   private OffsetDateTime bullBreachTime;
@@ -42,6 +45,9 @@ public class Intraday70PBounceStrategyState {
   private BigDecimal bullReversalPrice;
   @Builder.Default private Boolean bullReversalNotificationSent = false;
   private String bullRecommendedOption;
+  @Builder.Default private Boolean bullExitNotificationSent = false;
+  private OffsetDateTime bullExitTime;
+  private BigDecimal bullExitPrice;
 
   public Intraday70PBounceStrategyState(LocalDate sessionDate) {
     this.sessionDate = sessionDate;
@@ -49,10 +55,12 @@ public class Intraday70PBounceStrategyState {
     this.bearBreachNotificationSent = false;
     this.bearReversalDetected = false;
     this.bearReversalNotificationSent = false;
+    this.bearExitNotificationSent = false;
     this.bullBreachDetected = false;
     this.bullBreachNotificationSent = false;
     this.bullReversalDetected = false;
     this.bullReversalNotificationSent = false;
+    this.bullExitNotificationSent = false;
   }
 
   public Intraday70PBounceStrategyState(
@@ -112,6 +120,9 @@ public class Intraday70PBounceStrategyState {
     this.bearReversalTime = null;
     this.bearReversalPrice = null;
     this.bearRecommendedOption = null;
+    this.bearExitNotificationSent = false;
+    this.bearExitTime = null;
+    this.bearExitPrice = null;
     this.bullBreachDetected = false;
     this.bullBreachNotificationSent = false;
     this.bullBreachTime = null;
@@ -121,5 +132,8 @@ public class Intraday70PBounceStrategyState {
     this.bullReversalTime = null;
     this.bullReversalPrice = null;
     this.bullRecommendedOption = null;
+    this.bullExitNotificationSent = false;
+    this.bullExitTime = null;
+    this.bullExitPrice = null;
   }
 }

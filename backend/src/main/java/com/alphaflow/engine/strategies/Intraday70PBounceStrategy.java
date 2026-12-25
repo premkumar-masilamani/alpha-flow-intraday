@@ -42,6 +42,8 @@ public class Intraday70PBounceStrategy implements Strategy {
   private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
   private static final boolean REPLAY_ELIGIBLE = false;
   private static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
+  private static final LocalTime EXIT_WINDOW_START = LocalTime.of(15, 15);
+  private static final LocalTime EXIT_WINDOW_END = LocalTime.of(15, 30);
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
   private static final DateTimeFormatter OPTION_EXPIRY_FORMATTER =
@@ -114,6 +116,7 @@ public class Intraday70PBounceStrategy implements Strategy {
 
         evaluateBearCaseLive(ticker, liveQuote, state, currentPrice, previousDayLow);
         evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
+        evaluateEndOfDayExits(ticker, liveQuote, state, currentPrice);
 
         persistStrategyRun(ticker, sessionDate, state);
       } else {
@@ -184,10 +187,10 @@ public class Intraday70PBounceStrategy implements Strategy {
       Ticker ticker, LocalDate sessionDate, Intraday70PBounceStrategyState state) {
     Map<String, Object> serializedState = serializeState(state);
     boolean notification =
-        Boolean.TRUE.equals(state.getBearBreachNotificationSent())
-            || Boolean.TRUE.equals(state.getBearReversalNotificationSent())
-            || Boolean.TRUE.equals(state.getBullBreachNotificationSent())
-            || Boolean.TRUE.equals(state.getBullReversalNotificationSent());
+        Boolean.TRUE.equals(state.getBearReversalNotificationSent())
+            || Boolean.TRUE.equals(state.getBullReversalNotificationSent())
+            || Boolean.TRUE.equals(state.getBearExitNotificationSent())
+            || Boolean.TRUE.equals(state.getBullExitNotificationSent());
 
     StrategyRun strategyRun =
         strategyRunRepository
@@ -276,9 +279,6 @@ public class Intraday70PBounceStrategy implements Strategy {
         state.setBearBreachDetected(true);
         state.setBearBreachTime(liveQuote.getQuoteTime());
         state.setBearLowestPrice(currentPrice);
-        boolean sent =
-            dispatchNotification(buildBearBreachMessage(ticker, liveQuote, previousDayLow));
-        state.setBearBreachNotificationSent(sent);
       }
     } else if (!Boolean.TRUE.equals(state.getBearReversalDetected())) {
       if (currentPrice.compareTo(state.getBearLowestPrice()) < 0) {
@@ -329,9 +329,6 @@ public class Intraday70PBounceStrategy implements Strategy {
         state.setBullBreachDetected(true);
         state.setBullBreachTime(liveQuote.getQuoteTime());
         state.setBullHighestPrice(currentPrice);
-        boolean sent =
-            dispatchNotification(buildBullBreachMessage(ticker, liveQuote, previousDayHigh));
-        state.setBullBreachNotificationSent(sent);
       }
     } else if (!Boolean.TRUE.equals(state.getBullReversalDetected())) {
       if (currentPrice.compareTo(state.getBullHighestPrice()) > 0) {
@@ -390,21 +387,57 @@ public class Intraday70PBounceStrategy implements Strategy {
     }
   }
 
-  public String buildBearBreachMessage(
-      Ticker ticker, LiveQuote liveQuote, BigDecimal previousDayLow) {
+  private void evaluateEndOfDayExits(
+      Ticker ticker,
+      LiveQuote liveQuote,
+      Intraday70PBounceStrategyState state,
+      BigDecimal currentPrice) {
+    LocalTime quoteLocalTime =
+        liveQuote.getQuoteTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalTime();
+    if (!quoteLocalTime.isBefore(EXIT_WINDOW_START) && !quoteLocalTime.isAfter(EXIT_WINDOW_END)) {
+      if (Boolean.TRUE.equals(state.getBearReversalDetected())
+          && !Boolean.TRUE.equals(state.getBearExitNotificationSent())) {
+        boolean sent =
+            dispatchNotification(
+                buildExitMessage(
+                    ticker, "BEARISH REVERSAL", state.getBearReversalPrice(), liveQuote));
+        state.setBearExitNotificationSent(sent);
+        if (sent) {
+          state.setBearExitTime(liveQuote.getQuoteTime());
+          state.setBearExitPrice(currentPrice);
+        }
+      }
+      if (Boolean.TRUE.equals(state.getBullReversalDetected())
+          && !Boolean.TRUE.equals(state.getBullExitNotificationSent())) {
+        boolean sent =
+            dispatchNotification(
+                buildExitMessage(
+                    ticker, "BULLISH REVERSAL", state.getBullReversalPrice(), liveQuote));
+        state.setBullExitNotificationSent(sent);
+        if (sent) {
+          state.setBullExitTime(liveQuote.getQuoteTime());
+          state.setBullExitPrice(currentPrice);
+        }
+      }
+    }
+  }
+
+  public String buildExitMessage(
+      Ticker ticker, String directionLabel, BigDecimal entryPrice, LiveQuote liveQuote) {
+    BigDecimal exitPrice = liveQuote.getLastPrice();
+    BigDecimal pointsMove = exitPrice.subtract(entryPrice);
     Map<String, String> variables =
         Map.ofEntries(
+            Map.entry("direction", TelegramNotificationService.escape(directionLabel)),
             Map.entry("ticker", TelegramNotificationService.escape(ticker.getTickerSymbol())),
-            Map.entry(
-                "spotPrice",
-                TelegramNotificationService.escape(formatPrice(liveQuote.getLastPrice()))),
-            Map.entry(
-                "previousDayLow", TelegramNotificationService.escape(formatPrice(previousDayLow))),
+            Map.entry("entryPrice", TelegramNotificationService.escape(formatPrice(entryPrice))),
+            Map.entry("exitPrice", TelegramNotificationService.escape(formatPrice(exitPrice))),
+            Map.entry("pointsMove", TelegramNotificationService.escape(formatPrice(pointsMove))),
             Map.entry(
                 "timestamp",
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))));
     return notificationTemplateEngine.render(
-        "notifications/intraday_70p_bounce/bear_breach.md", variables);
+        "notifications/intraday_70p_bounce/exit.md", variables);
   }
 
   public String buildBearReversalMessage(
@@ -432,24 +465,6 @@ public class Intraday70PBounceStrategy implements Strategy {
                 "optionDetails", buildOptionDetailsMessage(recommendedOption, OptionType.PUT)));
     return notificationTemplateEngine.render(
         "notifications/intraday_70p_bounce/bear_reversal.md", variables);
-  }
-
-  public String buildBullBreachMessage(
-      Ticker ticker, LiveQuote liveQuote, BigDecimal previousDayHigh) {
-    Map<String, String> variables =
-        Map.ofEntries(
-            Map.entry("ticker", TelegramNotificationService.escape(ticker.getTickerSymbol())),
-            Map.entry(
-                "spotPrice",
-                TelegramNotificationService.escape(formatPrice(liveQuote.getLastPrice()))),
-            Map.entry(
-                "previousDayHigh",
-                TelegramNotificationService.escape(formatPrice(previousDayHigh))),
-            Map.entry(
-                "timestamp",
-                TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))));
-    return notificationTemplateEngine.render(
-        "notifications/intraday_70p_bounce/bull_breach.md", variables);
   }
 
   public String buildBullReversalMessage(
