@@ -1,14 +1,22 @@
-import type { MarketHoliday } from '../services/api';
+import type { MarketHoliday, SpecialTradingSession } from '../services/api';
 
 export type MarketCountry = 'IN';
-export type MarketStatusType = 'OPEN' | 'HOLIDAY' | 'WEEKEND' | 'PRE_MARKET' | 'AFTER_HOURS';
+export type MarketStatusType =
+    | 'OPEN'
+    | 'SPECIAL_SESSION'
+    | 'HOLIDAY'
+    | 'WEEKEND'
+    | 'PRE_MARKET'
+    | 'AFTER_HOURS';
 
 export interface MarketStatus {
     country: MarketCountry;
     exchange: 'NSE';
     isOpen: boolean;
+    isSpecialSession: boolean;
     statusType: MarketStatusType;
     holidayName: string | null;
+    sessionName: string | null;
     displayMessage: string;
 }
 
@@ -32,6 +40,13 @@ const MARKET_CONFIGS: Record<MarketCountry, MarketConfig> = {
         endMinute: 30,
         tzAbbreviation: 'IST',
     },
+};
+
+const parseTimeToMinutes = (timeStr: string): { hour: number; minute: number; minutes: number } => {
+    const [hourStr = '0', minuteStr = '0'] = timeStr.split(':');
+    const hour = parseInt(hourStr, 10);
+    const minute = parseInt(minuteStr, 10);
+    return { hour, minute, minutes: hour * 60 + minute };
 };
 
 export const getMarketParts = (date: Date, timeZone: string) => {
@@ -63,7 +78,8 @@ export const getMarketParts = (date: Date, timeZone: string) => {
 export const getMarketStatus = (
     now: Date,
     country: MarketCountry,
-    holidays: MarketHoliday[]
+    holidays: MarketHoliday[],
+    specialSessions: SpecialTradingSession[] = []
 ): MarketStatus => {
     const config = MARKET_CONFIGS[country];
     const { hour, minute, weekday, dateKey } = getMarketParts(now, config.timeZone);
@@ -71,22 +87,62 @@ export const getMarketStatus = (
     const padTime = (h: number, m: number) =>
         `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 
+    const currentMinutes = hour * 60 + minute;
+
+    // 1. Special trading session check (takes precedence over weekends and holidays)
+    const specialSession = specialSessions.find(
+        (s) => s.country === country && s.sessionDate === dateKey
+    );
+    if (specialSession) {
+        const start = parseTimeToMinutes(specialSession.sessionStartTime);
+        const end = parseTimeToMinutes(specialSession.sessionEndTime);
+        const specialHoursStr = `${padTime(start.hour, start.minute)} - ${padTime(end.hour, end.minute)} ${config.tzAbbreviation}`;
+
+        if (currentMinutes >= start.minutes && currentMinutes < end.minutes) {
+            return {
+                country,
+                exchange: config.exchange,
+                isOpen: true,
+                isSpecialSession: true,
+                statusType: 'SPECIAL_SESSION',
+                holidayName: null,
+                sessionName: specialSession.sessionName,
+                displayMessage: `Special Session • ${specialSession.sessionName} (${specialHoursStr})`,
+            };
+        }
+
+        const statusType: MarketStatusType =
+            currentMinutes < start.minutes ? 'PRE_MARKET' : 'AFTER_HOURS';
+        return {
+            country,
+            exchange: config.exchange,
+            isOpen: false,
+            isSpecialSession: true,
+            statusType,
+            holidayName: null,
+            sessionName: specialSession.sessionName,
+            displayMessage: `Closed • ${specialSession.sessionName} (${specialHoursStr})`,
+        };
+    }
+
     const sessionHoursStr = `${padTime(config.startHour, config.startMinute)} - ${padTime(config.endHour, config.endMinute)} ${config.tzAbbreviation}`;
     const openTimeStr = `${padTime(config.startHour, config.startMinute)} ${config.tzAbbreviation}`;
 
-    // 1. Weekend check
+    // 2. Weekend check
     if (weekday === 'Sat' || weekday === 'Sun') {
         return {
             country,
             exchange: config.exchange,
             isOpen: false,
+            isSpecialSession: false,
             statusType: 'WEEKEND',
             holidayName: null,
+            sessionName: null,
             displayMessage: 'Closed • Weekend',
         };
     }
 
-    // 2. Holiday check
+    // 3. Holiday check
     const holidayMatch = holidays.find(
         (h) => h.country === country && h.holidayDate === dateKey
     );
@@ -95,14 +151,15 @@ export const getMarketStatus = (
             country,
             exchange: config.exchange,
             isOpen: false,
+            isSpecialSession: false,
             statusType: 'HOLIDAY',
             holidayName: holidayMatch.name,
+            sessionName: null,
             displayMessage: `Closed • ${holidayMatch.name}`,
         };
     }
 
-    // 3. Regular trading day session hours check
-    const currentMinutes = hour * 60 + minute;
+    // 4. Regular trading day session hours check
     const startMinutes = config.startHour * 60 + config.startMinute;
     const endMinutes = config.endHour * 60 + config.endMinute;
 
@@ -111,8 +168,10 @@ export const getMarketStatus = (
             country,
             exchange: config.exchange,
             isOpen: true,
+            isSpecialSession: false,
             statusType: 'OPEN',
             holidayName: null,
+            sessionName: null,
             displayMessage: `Open (${sessionHoursStr})`,
         };
     }
@@ -122,8 +181,10 @@ export const getMarketStatus = (
             country,
             exchange: config.exchange,
             isOpen: false,
+            isSpecialSession: false,
             statusType: 'PRE_MARKET',
             holidayName: null,
+            sessionName: null,
             displayMessage: `Closed (Opens ${openTimeStr})`,
         };
     }
@@ -132,8 +193,10 @@ export const getMarketStatus = (
         country,
         exchange: config.exchange,
         isOpen: false,
+        isSpecialSession: false,
         statusType: 'AFTER_HOURS',
         holidayName: null,
+        sessionName: null,
         displayMessage: `Closed (Opens ${openTimeStr})`,
     };
 };
@@ -178,8 +241,16 @@ export interface NonTradingDayReason {
 export const getDayNonTradingReason = (
     dateKey: string,
     country: MarketCountry,
-    holidays: MarketHoliday[]
+    holidays: MarketHoliday[],
+    specialSessions: SpecialTradingSession[] = []
 ): NonTradingDayReason | null => {
+    const hasSpecialSession = specialSessions.some(
+        (s) => s.country === country && s.sessionDate === dateKey
+    );
+    if (hasSpecialSession) {
+        return null;
+    }
+
     const holidayMatch = holidays.find(
         (h) => h.country === country && h.holidayDate === dateKey
     );

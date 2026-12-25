@@ -13,8 +13,10 @@ import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
+import com.alphaflow.persistence.entities.SpecialTradingSession;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -70,6 +72,32 @@ class IntradaySchedulerTest {
 
     verify(jobOperator, times(1)).start(eq(intradayCandleJob), any(JobParameters.class));
     verify(jobOperator, never()).start(eq(liveQuoteJob), any(JobParameters.class));
+  }
+
+  @Test
+  void testRunScheduledCandleSyncSkippedWhenMarketClosed() throws Exception {
+    TradingCalendarService.setTradingDayOverride(false);
+    scheduler.runScheduledCandleSync();
+
+    verify(jobOperator, never()).start(any(Job.class), any(JobParameters.class));
+  }
+
+  @Test
+  void testLiveQuoteUpdateExecutesDuringSpecialSession() throws Exception {
+    TradingCalendarService.setTradingDayOverride(null);
+    TradingCalendarService.setSpecialSessions(
+        List.of(
+            SpecialTradingSession.builder()
+                .country("IN")
+                .sessionDate(LocalDate.now())
+                .sessionName("Diwali Muhurat Trading")
+                .sessionStartTime(LocalTime.MIN)
+                .sessionEndTime(LocalTime.MAX)
+                .build()));
+
+    scheduler.runLiveQuoteUpdate();
+
+    verify(jobOperator, times(1)).start(eq(liveQuoteJob), any(JobParameters.class));
   }
 
   @Test

@@ -10,6 +10,7 @@ import {
   CHART_WINDOW,
   type DailyCandleData,
   getCachedMarketHolidays,
+  getCachedSpecialSessions,
   getCandleData,
   getIndicatorConfigs,
   getIndicatorSeries,
@@ -18,6 +19,7 @@ import {
   indicatorKey,
   type IndicatorSeries,
   type MarketHoliday,
+  type SpecialTradingSession,
   type Ticker,
 } from "./services/api";
 import { getMarketParts, getMarketStatus, type MarketCountry } from "./utils/marketStatus";
@@ -129,6 +131,7 @@ function App() {
   const [hasMore, setHasMore] = useState(true);
   const [intradayError, setIntradayError] = useState<string | null>(null);
   const [marketHolidays, setMarketHolidays] = useState<MarketHoliday[]>([]);
+  const [specialSessions, setSpecialSessions] = useState<SpecialTradingSession[]>([]);
 
   const selectedTickerObj = useMemo(
     () => tickers.find((t) => t.symbol === selectedTicker),
@@ -140,13 +143,15 @@ function App() {
 
   const tickerCountryRef = useRef<MarketCountry>(selectedTickerCountry);
   const marketHolidaysRef = useRef<MarketHoliday[]>(marketHolidays);
+  const specialSessionsRef = useRef<SpecialTradingSession[]>(specialSessions);
   const selectedTickerRef = useRef<string | null>(selectedTicker);
   const loadingOlderRef = useRef(false);
 
   useEffect(() => {
     tickerCountryRef.current = selectedTickerCountry;
     marketHolidaysRef.current = marketHolidays;
-  }, [selectedTickerCountry, marketHolidays]);
+    specialSessionsRef.current = specialSessions;
+  }, [selectedTickerCountry, marketHolidays, specialSessions]);
 
   useEffect(() => {
     selectedTickerRef.current = selectedTicker;
@@ -160,6 +165,13 @@ function App() {
       })
       .catch((error) => {
         console.warn("Failed to load market holidays:", error);
+      });
+    getCachedSpecialSessions()
+      .then((data) => {
+        if (isMounted) setSpecialSessions(data);
+      })
+      .catch((error) => {
+        console.warn("Failed to load special trading sessions:", error);
       });
     return () => {
       isMounted = false;
@@ -268,7 +280,12 @@ function App() {
     fetchIntraday(true);
 
     const intervalTimer = setInterval(() => {
-      const status = getMarketStatus(new Date(), tickerCountryRef.current, marketHolidaysRef.current);
+      const status = getMarketStatus(
+        new Date(),
+        tickerCountryRef.current,
+        marketHolidaysRef.current,
+        specialSessionsRef.current
+      );
       if (status.isOpen) {
         fetchIntraday(false);
       }

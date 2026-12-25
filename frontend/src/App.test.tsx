@@ -13,6 +13,7 @@ vi.mock('./services/api', async (importOriginal) => {
     getIndicatorConfigs: vi.fn(),
     getIndicatorSeries: vi.fn(),
     getCachedMarketHolidays: vi.fn(),
+    getCachedSpecialSessions: vi.fn(),
   };
 });
 
@@ -116,6 +117,7 @@ describe('App 15M Technical Chart View', () => {
       { id: 1, symbol: 'NIFTY50', name: 'NIFTY 50' },
     ]);
     vi.mocked(api.getCachedMarketHolidays).mockResolvedValue([]);
+    vi.mocked(api.getCachedSpecialSessions).mockResolvedValue([]);
     vi.mocked(api.getIndicatorConfigs).mockResolvedValue(sampleConfigs);
     vi.mocked(api.getCandleData).mockResolvedValue(sampleCandles);
     vi.mocked(api.getIndicatorSeries).mockResolvedValue(sampleSeries);

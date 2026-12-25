@@ -220,7 +220,23 @@ export interface MarketHoliday {
 }
 
 export const STORAGE_KEY_MARKET_HOLIDAYS = 'alphaflow_market_holidays';
+export const STORAGE_KEY_SPECIAL_SESSIONS = 'alphaflow_special_sessions';
 export const MARKET_HOLIDAYS_TTL_MS = 24 * 60 * 60 * 1000;
+
+export interface SpecialTradingSession {
+  id: number;
+  country: 'IN';
+  sessionDate: string;
+  sessionName: string;
+  sessionStartTime: string;
+  sessionEndTime: string;
+}
+
+export interface CachedSpecialSessions {
+  timestamp: number;
+  expiresAt: number;
+  sessions: SpecialTradingSession[];
+}
 
 export interface CachedMarketHolidays {
   timestamp: number;
@@ -281,4 +297,59 @@ export const getCachedMarketHolidays = async (): Promise<MarketHoliday[]> => {
   }
 
   return inFlightHolidaysPromise;
+};
+
+export const getSpecialTradingSessions = async (): Promise<SpecialTradingSession[]> => {
+  const url = `${API_BASE_URL}/markets/special-sessions`;
+  const response = await axios.get(url);
+  return response.data;
+};
+
+let inFlightSpecialSessionsPromise: Promise<SpecialTradingSession[]> | null = null;
+
+export const getCachedSpecialSessions = async (): Promise<SpecialTradingSession[]> => {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_SPECIAL_SESSIONS);
+      if (raw) {
+        const parsed: CachedSpecialSessions = JSON.parse(raw);
+        if (
+          parsed &&
+          typeof parsed.expiresAt === 'number' &&
+          Date.now() < parsed.expiresAt &&
+          Array.isArray(parsed.sessions) &&
+          parsed.sessions.length > 0
+        ) {
+          return parsed.sessions;
+        }
+      }
+    } catch (error) {
+      console.warn('Failed to read special sessions from localStorage:', error);
+    }
+  }
+
+  if (!inFlightSpecialSessionsPromise) {
+    inFlightSpecialSessionsPromise = getSpecialTradingSessions()
+      .then((sessions) => {
+        if (typeof window !== 'undefined' && Array.isArray(sessions) && sessions.length > 0) {
+          try {
+            const now = Date.now();
+            const payload: CachedSpecialSessions = {
+              timestamp: now,
+              expiresAt: now + MARKET_HOLIDAYS_TTL_MS,
+              sessions,
+            };
+            localStorage.setItem(STORAGE_KEY_SPECIAL_SESSIONS, JSON.stringify(payload));
+          } catch (error) {
+            console.warn('Failed to cache special sessions in localStorage:', error);
+          }
+        }
+        return sessions;
+      })
+      .finally(() => {
+        inFlightSpecialSessionsPromise = null;
+      });
+  }
+
+  return inFlightSpecialSessionsPromise;
 };
