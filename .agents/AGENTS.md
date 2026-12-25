@@ -55,4 +55,5 @@ database/          # Postgres 16 / Docker / migrate
   - Frontend: `5176` (Vite, strictPort, proxying `/api` -> `http://localhost:8081`)
   - PostgreSQL Database: `5433` (Database name: `alphaflow_intraday`)
 - **Single-Screen Intraday UI**: The root screen directly displays the 15-minute trading dashboard with session traversal (`<` and `>`), 15M candlestick chart, PriceSummaryBanner, and market status badge. Tab switchers and swing/positional modals are removed.
+- **Sleep Prevention (`make run`)**: On macOS, `make` and `make run` wrap `mprocs` with `caffeinate -is` to prevent system sleep while allowing display sleep.
 
