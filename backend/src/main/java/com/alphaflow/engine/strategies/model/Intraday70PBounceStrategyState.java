@@ -1,5 +1,6 @@
 package com.alphaflow.engine.strategies.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -14,6 +15,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Intraday70PBounceStrategyState {
 
   private LocalDate sessionDate;
@@ -24,7 +26,6 @@ public class Intraday70PBounceStrategyState {
   @Builder.Default private Boolean bearBreachDetected = false;
   private OffsetDateTime bearBreachTime;
   private BigDecimal bearLowestPrice;
-  @Builder.Default private Boolean bearBreachNotificationSent = false;
 
   @Builder.Default private Boolean bearReversalDetected = false;
   private OffsetDateTime bearReversalTime;
@@ -38,7 +39,6 @@ public class Intraday70PBounceStrategyState {
   @Builder.Default private Boolean bullBreachDetected = false;
   private OffsetDateTime bullBreachTime;
   private BigDecimal bullHighestPrice;
-  @Builder.Default private Boolean bullBreachNotificationSent = false;
 
   @Builder.Default private Boolean bullReversalDetected = false;
   private OffsetDateTime bullReversalTime;
@@ -52,12 +52,10 @@ public class Intraday70PBounceStrategyState {
   public Intraday70PBounceStrategyState(LocalDate sessionDate) {
     this.sessionDate = sessionDate;
     this.bearBreachDetected = false;
-    this.bearBreachNotificationSent = false;
     this.bearReversalDetected = false;
     this.bearReversalNotificationSent = false;
     this.bearExitNotificationSent = false;
     this.bullBreachDetected = false;
-    this.bullBreachNotificationSent = false;
     this.bullReversalDetected = false;
     this.bullReversalNotificationSent = false;
     this.bullExitNotificationSent = false;
@@ -74,28 +72,12 @@ public class Intraday70PBounceStrategyState {
     this.previousDayLow = previousDayLow;
   }
 
-  public boolean isBearBreachNotified() {
-    return Boolean.TRUE.equals(bearBreachDetected);
-  }
-
-  public void setBearBreachNotified(boolean notified) {
-    this.bearBreachDetected = notified;
-  }
-
   public boolean isBearReversalNotified() {
     return Boolean.TRUE.equals(bearReversalDetected);
   }
 
   public void setBearReversalNotified(boolean notified) {
     this.bearReversalDetected = notified;
-  }
-
-  public boolean isBullBreachNotified() {
-    return Boolean.TRUE.equals(bullBreachDetected);
-  }
-
-  public void setBullBreachNotified(boolean notified) {
-    this.bullBreachDetected = notified;
   }
 
   public boolean isBullReversalNotified() {
@@ -112,7 +94,6 @@ public class Intraday70PBounceStrategyState {
     this.previousDayHigh = null;
     this.previousDayLow = null;
     this.bearBreachDetected = false;
-    this.bearBreachNotificationSent = false;
     this.bearBreachTime = null;
     this.bearLowestPrice = null;
     this.bearReversalDetected = false;
@@ -124,7 +105,6 @@ public class Intraday70PBounceStrategyState {
     this.bearExitTime = null;
     this.bearExitPrice = null;
     this.bullBreachDetected = false;
-    this.bullBreachNotificationSent = false;
     this.bullBreachTime = null;
     this.bullHighestPrice = null;
     this.bullReversalDetected = false;

@@ -24,10 +24,10 @@ class Intraday70PBounceStrategyStateTest {
     state.setPreviousTradingDate(previousTradingDate);
     state.setPreviousDayHigh(high);
     state.setPreviousDayLow(low);
-    state.setBearBreachNotified(true);
+    state.setBearBreachDetected(true);
     state.setBearLowestPrice(price);
     state.setBearReversalNotified(true);
-    state.setBullBreachNotified(true);
+    state.setBullBreachDetected(true);
     state.setBullHighestPrice(price);
     state.setBullReversalNotified(true);
 
@@ -35,10 +35,10 @@ class Intraday70PBounceStrategyStateTest {
     assertEquals(previousTradingDate, state.getPreviousTradingDate());
     assertEquals(high, state.getPreviousDayHigh());
     assertEquals(low, state.getPreviousDayLow());
-    assertTrue(state.isBearBreachNotified());
+    assertTrue(state.getBearBreachDetected());
     assertEquals(price, state.getBearLowestPrice());
     assertTrue(state.isBearReversalNotified());
-    assertTrue(state.isBullBreachNotified());
+    assertTrue(state.getBullBreachDetected());
     assertEquals(price, state.getBullHighestPrice());
     assertTrue(state.isBullReversalNotified());
   }
@@ -52,10 +52,10 @@ class Intraday70PBounceStrategyStateTest {
     assertNull(state.getPreviousTradingDate());
     assertNull(state.getPreviousDayHigh());
     assertNull(state.getPreviousDayLow());
-    assertFalse(state.isBearBreachNotified());
+    assertFalse(state.getBearBreachDetected());
     assertNull(state.getBearLowestPrice());
     assertFalse(state.isBearReversalNotified());
-    assertFalse(state.isBullBreachNotified());
+    assertFalse(state.getBullBreachDetected());
     assertNull(state.getBullHighestPrice());
     assertFalse(state.isBullReversalNotified());
   }
@@ -74,10 +74,10 @@ class Intraday70PBounceStrategyStateTest {
     assertEquals(previousTradingDate, state.getPreviousTradingDate());
     assertEquals(high, state.getPreviousDayHigh());
     assertEquals(low, state.getPreviousDayLow());
-    assertFalse(state.isBearBreachNotified());
+    assertFalse(state.getBearBreachDetected());
     assertNull(state.getBearLowestPrice());
     assertFalse(state.isBearReversalNotified());
-    assertFalse(state.isBullBreachNotified());
+    assertFalse(state.getBullBreachDetected());
     assertNull(state.getBullHighestPrice());
     assertFalse(state.isBullReversalNotified());
   }
@@ -109,10 +109,10 @@ class Intraday70PBounceStrategyStateTest {
     assertEquals(previousTradingDate, state.getPreviousTradingDate());
     assertEquals(high, state.getPreviousDayHigh());
     assertEquals(low, state.getPreviousDayLow());
-    assertTrue(state.isBearBreachNotified());
+    assertTrue(state.getBearBreachDetected());
     assertEquals(lowestPrice, state.getBearLowestPrice());
     assertFalse(state.isBearReversalNotified());
-    assertFalse(state.isBullBreachNotified());
+    assertFalse(state.getBullBreachDetected());
     assertEquals(highestPrice, state.getBullHighestPrice());
     assertTrue(state.isBullReversalNotified());
   }
@@ -142,10 +142,10 @@ class Intraday70PBounceStrategyStateTest {
     assertNull(state.getPreviousTradingDate());
     assertNull(state.getPreviousDayHigh());
     assertNull(state.getPreviousDayLow());
-    assertFalse(state.isBearBreachNotified());
+    assertFalse(state.getBearBreachDetected());
     assertNull(state.getBearLowestPrice());
     assertFalse(state.isBearReversalNotified());
-    assertFalse(state.isBullBreachNotified());
+    assertFalse(state.getBullBreachDetected());
     assertNull(state.getBullHighestPrice());
     assertFalse(state.isBullReversalNotified());
   }
