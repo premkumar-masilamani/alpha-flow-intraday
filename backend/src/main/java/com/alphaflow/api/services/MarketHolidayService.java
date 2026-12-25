@@ -2,7 +2,6 @@ package com.alphaflow.api.services;
 
 import com.alphaflow.api.dtos.MarketHolidayDto;
 import com.alphaflow.api.dtos.MarketStatusDto;
-import com.alphaflow.api.dtos.SpecialTradingSessionDto;
 import com.alphaflow.common.mappers.MarketHolidayMapper;
 import com.alphaflow.common.mappers.SpecialTradingSessionMapper;
 import com.alphaflow.engine.configs.AngelOneConfig;
@@ -44,7 +43,7 @@ public class MarketHolidayService {
     return holidayEntities.stream().map(MarketHolidayMapper::toDto).toList();
   }
 
-  public List<SpecialTradingSessionDto> getSpecialSessions() {
+  public List<MarketStatusDto> getSpecialSessions() {
     log.debug("Fetching all special trading sessions");
     List<SpecialTradingSession> sessionEntities =
         specialTradingSessionRepository.findAllByOrderBySessionDateAsc();
@@ -64,6 +63,9 @@ public class MarketHolidayService {
     if (specialSession.isPresent()) {
       SpecialTradingSession session = specialSession.get();
       return MarketStatusDto.builder()
+          .id(session.getSpecialTradingSessionId())
+          .country(session.getCountry())
+          .sessionDate(session.getSessionDate())
           .open(open)
           .tradingDay(tradingDay)
           .specialSession(true)
@@ -74,6 +76,9 @@ public class MarketHolidayService {
           .build();
     } else {
       return MarketStatusDto.builder()
+          .id(null)
+          .country("IN")
+          .sessionDate(currentDate)
           .open(open)
           .tradingDay(tradingDay)
           .specialSession(false)

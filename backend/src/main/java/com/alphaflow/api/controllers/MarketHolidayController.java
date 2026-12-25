@@ -2,7 +2,6 @@ package com.alphaflow.api.controllers;
 
 import com.alphaflow.api.dtos.MarketHolidayDto;
 import com.alphaflow.api.dtos.MarketStatusDto;
-import com.alphaflow.api.dtos.SpecialTradingSessionDto;
 import com.alphaflow.api.services.MarketHolidayService;
 import com.alphaflow.engine.configs.MarketConfig;
 import java.time.ZonedDateTime;
@@ -30,7 +29,7 @@ public class MarketHolidayController {
   }
 
   @GetMapping("/markets/special-sessions")
-  public List<SpecialTradingSessionDto> getSpecialSessions() {
+  public List<MarketStatusDto> getSpecialSessions() {
     log.info("Request to get all special trading sessions");
     return marketHolidayService.getSpecialSessions();
   }

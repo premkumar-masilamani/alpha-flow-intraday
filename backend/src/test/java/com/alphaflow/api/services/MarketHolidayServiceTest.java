@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.MarketHolidayDto;
 import com.alphaflow.api.dtos.MarketStatusDto;
-import com.alphaflow.api.dtos.SpecialTradingSessionDto;
 import com.alphaflow.common.mappers.MarketHolidayMapper;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
@@ -90,7 +89,7 @@ class MarketHolidayServiceTest {
     when(specialTradingSessionRepository.findAllByOrderBySessionDateAsc())
         .thenReturn(List.of(session));
 
-    List<SpecialTradingSessionDto> result = marketHolidayService.getSpecialSessions();
+    List<MarketStatusDto> result = marketHolidayService.getSpecialSessions();
 
     assertEquals(1, result.size());
     assertEquals(1L, result.getFirst().id());

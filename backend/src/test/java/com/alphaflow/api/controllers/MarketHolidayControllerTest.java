@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.MarketHolidayDto;
 import com.alphaflow.api.dtos.MarketStatusDto;
-import com.alphaflow.api.dtos.SpecialTradingSessionDto;
 import com.alphaflow.api.services.MarketHolidayService;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -42,11 +41,13 @@ class MarketHolidayControllerTest {
   @Test
   void testGetSpecialSessions() {
     MarketHolidayService service = mock(MarketHolidayService.class);
-    SpecialTradingSessionDto dto =
-        SpecialTradingSessionDto.builder()
+    MarketStatusDto dto =
+        MarketStatusDto.builder()
             .id(1L)
             .country("IN")
             .sessionDate(LocalDate.of(2024, 11, 1))
+            .tradingDay(true)
+            .specialSession(true)
             .sessionName("Diwali Muhurat Trading")
             .sessionStartTime(LocalTime.of(18, 0))
             .sessionEndTime(LocalTime.of(19, 0))
@@ -55,7 +56,7 @@ class MarketHolidayControllerTest {
     when(service.getSpecialSessions()).thenReturn(List.of(dto));
 
     MarketHolidayController controller = new MarketHolidayController(service);
-    List<SpecialTradingSessionDto> result = controller.getSpecialSessions();
+    List<MarketStatusDto> result = controller.getSpecialSessions();
 
     assertEquals(1, result.size());
     assertEquals("Diwali Muhurat Trading", result.getFirst().sessionName());
