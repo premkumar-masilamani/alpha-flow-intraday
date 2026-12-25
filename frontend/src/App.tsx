@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Header from "./components/Header";
+import Header, { type AppTab } from "./components/Header";
 import Sidebar from "./components/Sidebar";
+import StrategiesView from "./components/StrategiesView";
 import Chart from "./components/Chart";
 import IndicatorControls from "./components/IndicatorControls";
 import PriceSummaryBanner from "./components/PriceSummaryBanner";
@@ -116,6 +117,7 @@ const mergeIndicators = (
 function App() {
   const [tickers, setTickers] = useState<Ticker[]>([]);
   const [selectedTicker, setSelectedTicker] = useState<string | null>(getInitialTicker);
+  const [activeTab, setActiveTab] = useState<AppTab>("chart");
   const [sidebarOpen] = useState(true);
 
   const [chartCandleData, setChartCandleData] = useState<DailyCandleData[]>([]);
@@ -386,7 +388,7 @@ function App() {
 
   return (
     <div className="flex flex-col h-screen bg-slate-900 overflow-hidden">
-      <Header />
+      <Header activeTab={activeTab} onSelectTab={setActiveTab} />
       <div className="flex flex-1 overflow-hidden">
         {sidebarOpen && (
           <Sidebar
@@ -396,7 +398,9 @@ function App() {
           />
         )}
         <main className="flex-1 flex flex-col bg-slate-950 overflow-hidden">
-          {!selectedTicker ? (
+          {activeTab === "strategies" ? (
+            <StrategiesView selectedTicker={selectedTicker} />
+          ) : !selectedTicker ? (
             <div className="flex-1 flex items-center justify-center text-slate-500 italic">
               Select a ticker to view intraday charts
             </div>

@@ -353,3 +353,46 @@ export const getCachedSpecialSessions = async (): Promise<SpecialTradingSession[
 
   return inFlightSpecialSessionsPromise;
 };
+
+export interface StrategySummary {
+  name: string;
+  tickerScope: string;
+  replayEligible: boolean;
+  runCount: number;
+  latestSessionDate: string | null;
+}
+
+export interface StrategyRun {
+  id: number;
+  strategyName: string;
+  tickerSymbol: string;
+  sessionDate: string;
+  notification: boolean;
+  state: Record<string, unknown>;
+  updatedAt: string;
+}
+
+export interface StrategyRunPage {
+  content: StrategyRun[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export const getStrategies = async (ticker: string): Promise<StrategySummary[]> => {
+  const url = `${API_BASE_URL}/strategies`;
+  const response = await axios.get(url, { params: { ticker } });
+  return response.data;
+};
+
+export const getStrategyRuns = async (
+  strategyName: string,
+  ticker: string,
+  page: number,
+  size: number
+): Promise<StrategyRunPage> => {
+  const url = `${API_BASE_URL}/strategies/${encodeURIComponent(strategyName)}/runs`;
+  const response = await axios.get(url, { params: { ticker, page, size } });
+  return response.data;
+};

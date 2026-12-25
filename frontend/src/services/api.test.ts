@@ -5,6 +5,8 @@ import {
   getCandleData,
   getIndicatorConfigs,
   getIndicatorSeries,
+  getStrategies,
+  getStrategyRuns,
   invalidateTickerCaches,
 } from './api';
 
@@ -52,5 +54,24 @@ describe('API Caching (BoundedLruCache)', () => {
     invalidateTickerCaches('NIFTY50');
     await getIndicatorSeries('NIFTY50', '15M', 0, 250);
     expect(axios.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('fetches strategies and strategy runs with expected parameters', async () => {
+    const strategies = [{ name: 'REVERSAL_4_1_1', tickerScope: 'BOTH', replayEligible: true, runCount: 5, latestSessionDate: '2026-12-24' }];
+    const runsPage = { content: [], page: 0, size: 25, totalElements: 0, totalPages: 0 };
+
+    vi.mocked(axios.get)
+      .mockResolvedValueOnce({ data: strategies })
+      .mockResolvedValueOnce({ data: runsPage });
+
+    const stratRes = await getStrategies('RELIANCE.NS');
+    expect(stratRes).toEqual(strategies);
+    expect(axios.get).toHaveBeenNthCalledWith(1, '/api/strategies', { params: { ticker: 'RELIANCE.NS' } });
+
+    const runsRes = await getStrategyRuns('REVERSAL_4_1_1', 'RELIANCE.NS', 0, 25);
+    expect(runsRes).toEqual(runsPage);
+    expect(axios.get).toHaveBeenNthCalledWith(2, '/api/strategies/REVERSAL_4_1_1/runs', {
+      params: { ticker: 'RELIANCE.NS', page: 0, size: 25 },
+    });
   });
 });

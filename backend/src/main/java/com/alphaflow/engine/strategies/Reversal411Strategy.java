@@ -120,8 +120,7 @@ public class Reversal411Strategy implements Strategy {
 
         if (hasSufficientSessionData(state)) {
           if (!state.isNotificationSent()) {
-            evaluateAndPersist(
-                ticker, state, liveQuote.getLtp(), liveQuote.getQuoteTime(), true, true);
+            evaluateAndPersist(ticker, state, liveQuote.getLtp(), liveQuote.getQuoteTime(), true);
           } else {
             log.debug(
                 "Ticker {}: Alert already sent for session {}, skipping duplicate.",
@@ -158,7 +157,7 @@ public class Reversal411Strategy implements Strategy {
       List<String> priorDayColors = sessionState.getPriorDayColors();
 
       if (priorDayColors.size() >= MIN_PRIOR_DAYS) {
-        evaluateAndPersist(ticker, sessionState, dayClose, lastCandle.getPriceTime(), false, false);
+        evaluateAndPersist(ticker, sessionState, dayClose, lastCandle.getPriceTime(), false);
       } else {
         log.debug(
             "Ticker {}: Insufficient prior 15M data during replay for session {} (found {}).",
@@ -290,14 +289,36 @@ public class Reversal411Strategy implements Strategy {
 
   private void populatePreviousEntryContext(
       Ticker ticker, LocalDate sessionDate, Reversal411StrategyState state) {
-    LocalDate previousTradingDay = TradingCalendarService.getPreviousTradingDay(sessionDate);
     strategyRunRepository
-        .findByStrategyNameAndTickerAndSessionDate(STRATEGY_NAME, ticker, previousTradingDay)
+        .findFirstByStrategyNameAndTickerAndSessionDateLessThanOrderBySessionDateDesc(
+            STRATEGY_NAME, ticker, sessionDate)
         .ifPresent(previousRun -> {
           Reversal411StrategyState previousState =
               objectMapper.convertValue(previousRun.getState(), Reversal411StrategyState.class);
-          carryPositionForward(previousState, state);
+          carryPositionForwardFromPersistedRun(previousState, sessionDate, state);
         });
+  }
+
+  private void carryPositionForwardFromPersistedRun(
+      Reversal411StrategyState fromState, LocalDate sessionDate, Reversal411StrategyState toState) {
+    String matchedDir = fromState.getMatchedDirection();
+    if (DIRECTION_LONG.equals(matchedDir) || DIRECTION_SHORT.equals(matchedDir)) {
+      toState.setPreviousEntryDirection(matchedDir);
+      toState.setPreviousEntryPattern(fromState.getMatchedPattern());
+      toState.setPositionAgeDays(countTradingDaysAfter(fromState.getSessionDate(), sessionDate));
+    }
+  }
+
+  private int countTradingDaysAfter(LocalDate fromDate, LocalDate toDate) {
+    int count = 0;
+    LocalDate current = fromDate.plusDays(1);
+    while (!current.isAfter(toDate)) {
+      if (TradingCalendarService.isTradingDay(current)) {
+        count++;
+      }
+      current = current.plusDays(1);
+    }
+    return count;
   }
 
   private void carryPositionForward(
@@ -323,8 +344,7 @@ public class Reversal411Strategy implements Strategy {
       Reversal411StrategyState state,
       BigDecimal currentClose,
       OffsetDateTime quoteTime,
-      boolean sendLiveNotification,
-      boolean persistNonMatches) {
+      boolean sendLiveNotification) {
     state.setMatchedDirection(DIRECTION_NONE);
     state.setMatchedPattern(null);
     state.setStreakCount(0);
@@ -368,10 +388,8 @@ public class Reversal411Strategy implements Strategy {
 
     evaluatePositionExit(ticker, state, todayColor, currentClose, quoteTime, sendLiveNotification);
 
-    if (persistNonMatches
-        || !DIRECTION_NONE.equals(state.getMatchedDirection())
-        || !DIRECTION_NONE.equals(state.getExitSignal())
-        || state.getPreviousEntryDirection() != null) {
+    if (!DIRECTION_NONE.equals(state.getMatchedDirection())
+        || !DIRECTION_NONE.equals(state.getExitSignal())) {
       persistStrategyRun(ticker, state);
     }
   }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Header from './Header';
 import * as api from '../services/api';
@@ -95,5 +95,25 @@ describe('Header Component', () => {
         });
 
         consoleWarnSpy.mockRestore();
+    });
+
+    it('renders Chart and Strategies tabs and invokes onSelectTab', async () => {
+        vi.mocked(api.getCachedMarketHolidays).mockResolvedValueOnce([]);
+        vi.mocked(api.getCachedSpecialSessions).mockResolvedValueOnce([]);
+        const onSelectTab = vi.fn();
+
+        render(<Header activeTab="chart" onSelectTab={onSelectTab} />);
+
+        const chartTab = screen.getByRole('tab', { name: 'Chart' });
+        const strategiesTab = screen.getByRole('tab', { name: 'Strategies' });
+        expect(chartTab).toHaveAttribute('aria-selected', 'true');
+        expect(strategiesTab).toHaveAttribute('aria-selected', 'false');
+
+        fireEvent.click(strategiesTab);
+        expect(onSelectTab).toHaveBeenCalledWith('strategies');
+
+        await waitFor(() => {
+            expect(api.getCachedMarketHolidays).toHaveBeenCalledTimes(1);
+        });
     });
 });
