@@ -1,5 +1,7 @@
 package com.alphaflow.persistence.repositories;
 
+import com.alphaflow.persistence.dtos.OhlcvProjection;
+import com.alphaflow.persistence.dtos.TickerLatestPriceTime;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.Ticker;
 import java.time.OffsetDateTime;
@@ -18,18 +20,19 @@ public interface IntradayPriceRepository extends JpaRepository<IntradayPrice, Lo
 
   @Query(
       """
-        SELECT tk, MAX(ip.priceTime)
+        SELECT new com.alphaflow.persistence.dtos.TickerLatestPriceTime(tk, MAX(ip.priceTime))
         FROM Ticker tk
         LEFT JOIN IntradayPrice ip ON ip.ticker = tk AND ip.timeframe = :timeframe
         WHERE tk.isActive = true
         GROUP BY tk
       """)
-  List<Object[]> findLatestPriceTimesForActiveTickersQuery(@Param("timeframe") String timeframe);
+  List<TickerLatestPriceTime> findLatestPriceTimesForActiveTickersQuery(
+      @Param("timeframe") String timeframe);
 
   default Map<Ticker, OffsetDateTime> findLatestPriceTimesForActiveTickers(String timeframe) {
     Map<Ticker, OffsetDateTime> result = new LinkedHashMap<>();
-    for (Object[] row : findLatestPriceTimesForActiveTickersQuery(timeframe)) {
-      result.put((Ticker) row[0], (OffsetDateTime) row[1]);
+    for (TickerLatestPriceTime row : findLatestPriceTimesForActiveTickersQuery(timeframe)) {
+      result.put(row.ticker(), row.latestPriceTime());
     }
     return result;
   }
@@ -62,12 +65,13 @@ public interface IntradayPriceRepository extends JpaRepository<IntradayPrice, Lo
 
   @Query(
       """
-        SELECT ip.priceTime, ip.priceOpen, ip.priceHigh, ip.priceLow, ip.priceClose, ip.volume
+        SELECT new com.alphaflow.persistence.dtos.OhlcvProjection(
+          ip.priceTime, ip.priceOpen, ip.priceHigh, ip.priceLow, ip.priceClose, ip.volume)
         FROM IntradayPrice ip
         WHERE ip.ticker = :ticker
           AND ip.timeframe = :timeframe
         ORDER BY ip.priceTime ASC
       """)
-  List<Object[]> findOhlcvSeries(
+  List<OhlcvProjection> findOhlcvSeries(
       @Param("ticker") Ticker ticker, @Param("timeframe") String timeframe);
 }

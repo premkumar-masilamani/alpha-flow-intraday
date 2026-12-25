@@ -6,6 +6,7 @@ import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.RateLimiter;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneCandle;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneQuote;
+import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneQuoteRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -223,9 +224,7 @@ public class AngelOneClient {
 
   public Map<String, AngelOneQuote> getMarketQuotes(String exchange, List<String> symbolTokens) {
     if (symbolTokens != null && !symbolTokens.isEmpty()) {
-      Map<String, Object> body = new HashMap<>();
-      body.put("mode", "FULL");
-      body.put("exchangeTokens", Map.of(exchange, symbolTokens));
+      AngelOneQuoteRequest body = new AngelOneQuoteRequest("FULL", Map.of(exchange, symbolTokens));
 
       String jwt = authManager.getValidJwtToken();
       if (jwt == null || jwt.isBlank()) {

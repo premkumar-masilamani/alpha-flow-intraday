@@ -6,6 +6,8 @@ import com.alphaflow.engine.indicators.Indicator;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.IndicatorPriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorRegistry;
+import com.alphaflow.persistence.dtos.DefinitionLatestPriceTime;
+import com.alphaflow.persistence.dtos.OhlcvProjection;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.IntradayIndicator;
 import com.alphaflow.persistence.entities.IntradayPrice;
@@ -106,10 +108,10 @@ public class IntradayIndicatorCalculator {
     List<Long> definitionIds =
         definitions.stream().map(IndicatorDefinition::getIndicatorDefinitionId).toList();
     Map<Long, OffsetDateTime> lastComputedByDefId = new HashMap<>();
-    for (Object[] row :
+    for (DefinitionLatestPriceTime row :
         intradayIndicatorRepository.findLatestPriceTimesByDefinition(
             ticker, definitionIds, timeframeValue)) {
-      lastComputedByDefId.put((Long) row[0], (OffsetDateTime) row[1]);
+      lastComputedByDefId.put(row.indicatorDefinitionId(), row.latestPriceTime());
     }
 
     List<IndicatorDefinition> definitionsToCompute =
@@ -129,17 +131,17 @@ public class IntradayIndicatorCalculator {
       return 0;
     }
 
-    List<Object[]> rawBars = intradayPriceRepository.findOhlcvSeries(ticker, timeframeValue);
+    List<OhlcvProjection> rawBars = intradayPriceRepository.findOhlcvSeries(ticker, timeframeValue);
     List<IndicatorPriceBar> bars =
         rawBars.stream()
             .map(row ->
                 new IndicatorPriceBar(
-                    (OffsetDateTime) row[0],
-                    (BigDecimal) row[1],
-                    (BigDecimal) row[2],
-                    (BigDecimal) row[3],
-                    (BigDecimal) row[4],
-                    (BigDecimal) row[5]))
+                    row.priceTime(),
+                    row.priceOpen(),
+                    row.priceHigh(),
+                    row.priceLow(),
+                    row.priceClose(),
+                    row.volume()))
             .toList();
 
     int totalPersisted = 0;
