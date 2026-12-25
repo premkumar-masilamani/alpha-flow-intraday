@@ -243,7 +243,18 @@ VALUES -- 2015
        ('IN', '2026-10-20', 'Dussehra'),
        ('IN', '2026-11-10', 'Diwali-Balipratipada'),
        ('IN', '2026-11-24', 'Prakash Gurpurb Sri Guru Nanak Dev'),
-       ('IN', '2026-12-25', 'Christmas')
+       ('IN', '2026-12-25', 'Christmas'),
+       -- 2027
+       ('IN', '2027-01-26', 'Republic Day'),
+       ('IN', '2027-03-10', 'Id-Ul-Fitr (Ramzan Eid)'),
+       ('IN', '2027-03-22', 'Holi'),
+       ('IN', '2027-03-26', 'Good Friday'),
+       ('IN', '2027-04-14', 'Dr. Baba Saheb Ambedkar Jayanti'),
+       ('IN', '2027-04-15', 'Shri Ram Navami'),
+       ('IN', '2027-04-19', 'Shri Mahavir Jayanti'),
+       ('IN', '2027-05-17', 'Bakri Id'),
+       ('IN', '2027-06-16', 'Muharram'),
+       ('IN', '2027-10-29', 'Diwali Laxmi Pujan')
 ON CONFLICT (country, holiday_date) DO NOTHING;
 
 INSERT INTO indicator_definitions (indicator_type, source, params)
