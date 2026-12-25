@@ -636,7 +636,9 @@ public class Reversal411Strategy implements Strategy {
     if (openRunOpt.isPresent()) {
       StrategyRun openRun = openRunOpt.get();
       Map<String, Object> updatedState = new LinkedHashMap<>(openRun.getState());
-      updatedState.put("exitSignal", state.getExitSignal());
+      String exitType = state.getExitSignal().endsWith("_SL") ? "SL" : "TP";
+      updatedState.put("exitDirection", openRun.getDirection());
+      updatedState.put("exitType", exitType);
       updatedState.put("positionAgeDays", state.getPositionAgeDays());
       if (state.getNotificationTimestamp() != null) {
         updatedState.put("notificationTimestamp", state.getNotificationTimestamp().toString());

@@ -475,7 +475,8 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("EXIT_LONG_SL", runCaptor.getValue().getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getValue().getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getValue().getState().get("exitType"));
   }
 
   @Test
@@ -496,7 +497,8 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("EXIT_SHORT_SL", runCaptor.getValue().getState().get("exitSignal"));
+    assertEquals("SHORT", runCaptor.getValue().getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getValue().getState().get("exitType"));
   }
 
   @Test
@@ -538,7 +540,8 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertFalse(runCaptor.getValue().getNotification());
-    assertEquals("EXIT_LONG_SL", runCaptor.getValue().getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getValue().getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getValue().getState().get("exitType"));
   }
 
   @Test
@@ -614,10 +617,12 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(4)).save(runCaptor.capture());
     assertEquals("LONG", runCaptor.getAllValues().get(0).getDirection());
-    assertEquals("EXIT_LONG_SL", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getAllValues().get(1).getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getAllValues().get(1).getState().get("exitType"));
     assertEquals(day7, runCaptor.getAllValues().get(1).getExitDate());
     assertEquals("SHORT", runCaptor.getAllValues().get(2).getDirection());
-    assertEquals("EXIT_SHORT_SL", runCaptor.getAllValues().get(3).getState().get("exitSignal"));
+    assertEquals("SHORT", runCaptor.getAllValues().get(3).getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getAllValues().get(3).getState().get("exitType"));
     assertEquals(day7, runCaptor.getAllValues().get(3).getExitDate());
   }
 
@@ -651,8 +656,10 @@ class Reversal411StrategyTest {
 
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(2)).save(runCaptor.capture());
-    assertEquals("EXIT_LONG_TP", runCaptor.getAllValues().get(0).getState().get("exitSignal"));
-    assertEquals("EXIT_SHORT_TP", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getAllValues().get(0).getState().get("exitDirection"));
+    assertEquals("TP", runCaptor.getAllValues().get(0).getState().get("exitType"));
+    assertEquals("SHORT", runCaptor.getAllValues().get(1).getState().get("exitDirection"));
+    assertEquals("TP", runCaptor.getAllValues().get(1).getState().get("exitType"));
   }
 
   @Test
@@ -698,7 +705,8 @@ class Reversal411StrategyTest {
     assertEquals("LONG", runCaptor.getAllValues().get(0).getDirection());
     assertEquals(day6, runCaptor.getAllValues().get(1).getEntryDate());
     assertEquals(day8, runCaptor.getAllValues().get(1).getExitDate());
-    assertEquals("EXIT_LONG_TP", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getAllValues().get(1).getState().get("exitDirection"));
+    assertEquals("TP", runCaptor.getAllValues().get(1).getState().get("exitType"));
   }
 
   @Test

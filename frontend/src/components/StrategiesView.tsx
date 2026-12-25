@@ -40,15 +40,16 @@ const getExitTypeInfo = (run: StrategyRun): ExitTypeInfo => {
       priceClass: 'text-slate-400',
     };
   }
+  const exitType = typeof run.state?.exitType === 'string' ? run.state.exitType : '';
   const exitSignal = typeof run.state?.exitSignal === 'string' ? run.state.exitSignal : '';
-  if (exitSignal.endsWith('_SL')) {
+  if (exitType === 'SL' || exitSignal.endsWith('_SL')) {
     return {
       label: 'SL',
       badgeClass: 'bg-rose-950/60 border-rose-500/40 text-rose-300',
       priceClass: 'text-rose-300',
     };
   }
-  if (exitSignal.endsWith('_TP')) {
+  if (exitType === 'TP' || exitSignal.endsWith('_TP')) {
     return {
       label: 'TP',
       badgeClass: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300',
