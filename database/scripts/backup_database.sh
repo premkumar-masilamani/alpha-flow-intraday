@@ -62,3 +62,26 @@ if [ "${TOTAL}" -gt "${MAX_BACKUPS}" ]; then
 fi
 
 echo "Backup complete. Retained $((TOTAL > MAX_BACKUPS ? MAX_BACKUPS : TOTAL)) backup(s) in ${BACKUP_DIR}."
+
+SEED_FILE="${DATABASE_DIR}/data/seed_data.sql"
+if [ -f "${SEED_FILE}" ]; then
+    SEED_SYMBOLS="$(sed -n '/^INSERT INTO tickers/,/^ON CONFLICT/p' "${SEED_FILE}" | sed -n "s/^[^(]*('\([^']*\)'.*/\1/p" | LC_ALL=C sort -u)"
+    DB_SYMBOLS="$(docker run --rm \
+        --network "${DOCKER_NETWORK_NAME}" \
+        -e "PGPASSWORD=${POSTGRES_PASSWORD}" \
+        "${DOCKER_IMAGE_POSTGRES}" \
+        psql -h "${POSTGRES_DB}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -Atc "SELECT ticker_symbol FROM tickers ORDER BY ticker_symbol;" | LC_ALL=C sort -u)"
+
+    ONLY_IN_DB="$(comm -23 <(printf '%s\n' "${DB_SYMBOLS}") <(printf '%s\n' "${SEED_SYMBOLS}") | tr '\n' ' ' | xargs || true)"
+    ONLY_IN_SEED="$(comm -13 <(printf '%s\n' "${DB_SYMBOLS}") <(printf '%s\n' "${SEED_SYMBOLS}") | tr '\n' ' ' | xargs || true)"
+
+    if [ -n "${ONLY_IN_DB}" ] || [ -n "${ONLY_IN_SEED}" ]; then
+        echo ""
+        echo "WARNING: 'tickers' table is out of sync with ${SEED_FILE}!"
+        [ -n "${ONLY_IN_DB}" ] && echo "  Only in database:      ${ONLY_IN_DB}"
+        [ -n "${ONLY_IN_SEED}" ] && echo "  Only in seed_data.sql: ${ONLY_IN_SEED}"
+        echo "Consider updating ${SEED_FILE} so fresh installs include all tickers."
+    else
+        echo "Seed data check: 'tickers' table is in sync with ${SEED_FILE}."
+    fi
+fi
