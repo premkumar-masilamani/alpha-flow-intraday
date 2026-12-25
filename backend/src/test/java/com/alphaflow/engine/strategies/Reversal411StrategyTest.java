@@ -1,0 +1,454 @@
+package com.alphaflow.engine.strategies;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.alphaflow.common.enums.Timeframe;
+import com.alphaflow.common.exceptions.NotificationException;
+import com.alphaflow.engine.configs.MarketConfig;
+import com.alphaflow.engine.services.NotificationTemplateEngine;
+import com.alphaflow.engine.services.TelegramNotificationService;
+import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
+import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.StrategyRun;
+import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.enums.TickerType;
+import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.StrategyRunRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+class Reversal411StrategyTest {
+
+  private static final ZoneOffset IST_OFFSET = ZoneOffset.of("+05:30");
+
+  private IntradayPriceRepository intradayPriceRepository;
+  private StrategyRunRepository strategyRunRepository;
+  private TelegramNotificationService notificationService;
+  private NotificationTemplateEngine templateEngine;
+  private ObjectMapper objectMapper;
+  private Reversal411Strategy strategy;
+  private Ticker stockTicker;
+  private Ticker indexTicker;
+
+  @BeforeEach
+  void setUp() {
+    intradayPriceRepository = mock(IntradayPriceRepository.class);
+    strategyRunRepository = mock(StrategyRunRepository.class);
+    notificationService = mock(TelegramNotificationService.class);
+    templateEngine = new NotificationTemplateEngine();
+    objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+
+    strategy =
+        new Reversal411Strategy(
+            intradayPriceRepository,
+            strategyRunRepository,
+            notificationService,
+            templateEngine,
+            objectMapper);
+
+    stockTicker =
+        Ticker.builder()
+            .tickerId(1L)
+            .tickerSymbol("RELIANCE")
+            .tickerName("Reliance Industries Ltd.")
+            .tickerType(TickerType.STOCK)
+            .isActive(true)
+            .build();
+
+    indexTicker =
+        Ticker.builder()
+            .tickerId(2L)
+            .tickerSymbol("NIFTY50")
+            .tickerName("NIFTY 50")
+            .tickerType(TickerType.INDEX)
+            .isActive(true)
+            .build();
+
+    when(strategyRunRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(notificationService.sendNotification(any())).thenReturn(true);
+  }
+
+  @AfterEach
+  void tearDown() {
+    TradingCalendarService.clearHolidays();
+  }
+
+  @Test
+  void metadata_returnsExpectedValues() {
+    assertEquals("REVERSAL_4_1_1", strategy.getStrategyName());
+    assertEquals(StrategyTickerScope.BOTH, strategy.getTickerScope());
+    assertTrue(strategy.isReplayEligible());
+  }
+
+  @Test
+  void execute_nullOrUnsupportedTicker_skipsEvaluation() {
+    LiveQuote quote =
+        buildQuote(stockTicker, LocalDate.of(2026, 12, 24), LocalTime.of(15, 20), "98.50");
+    Ticker untypedTicker =
+        Ticker.builder().tickerId(99L).tickerSymbol("UNTYPED").tickerType(null).build();
+    strategy.execute(null, quote);
+    strategy.execute(untypedTicker, quote);
+    verifyNoInteractions(intradayPriceRepository, strategyRunRepository, notificationService);
+  }
+
+  @Test
+  void execute_outsideWindow_exitsEarly() {
+    LiveQuote earlyQuote =
+        buildQuote(stockTicker, LocalDate.of(2026, 12, 24), LocalTime.of(14, 45), "98.50");
+    LiveQuote lateQuote =
+        buildQuote(stockTicker, LocalDate.of(2026, 12, 24), LocalTime.of(15, 31), "98.50");
+
+    strategy.execute(stockTicker, earlyQuote);
+    strategy.execute(stockTicker, lateQuote);
+
+    verifyNoInteractions(intradayPriceRepository, strategyRunRepository, notificationService);
+  }
+
+  @Test
+  void execute_longReversal6R1G1R_sendsAlertAndPersists() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(
+        stockTicker, today, List.of("G", "R", "R", "R", "R", "R", "R", "G", "R", "R"), "100.00");
+
+    LiveQuote quote = buildQuote(stockTicker, today, LocalTime.of(15, 16), "98.50");
+    strategy.execute(stockTicker, quote);
+
+    ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
+    verify(notificationService, times(1)).sendNotification(messageCaptor.capture());
+    String sentMessage = messageCaptor.getValue();
+    assertTrue(sentMessage.contains("LONG REVERSAL"));
+    assertTrue(sentMessage.contains("6R"));
+    assertTrue(sentMessage.contains("RELIANCE"));
+    assertTrue(sentMessage.contains("98\\.50"));
+
+    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
+    assertTrue(runCaptor.getValue().getNotification());
+    assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("6R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
+  }
+
+  @Test
+  void execute_shortReversal4G1R1G_sendsAlertAndPersists() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(
+        indexTicker, today, List.of("R", "G", "G", "G", "G", "R", "R", "G", "R", "G"), "100.00");
+
+    LiveQuote quote = buildQuote(indexTicker, today, LocalTime.of(15, 16), "101.50");
+    strategy.execute(indexTicker, quote);
+
+    ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
+    verify(notificationService, times(1)).sendNotification(messageCaptor.capture());
+    String sentMessage = messageCaptor.getValue();
+    assertTrue(sentMessage.contains("SHORT REVERSAL"));
+    assertTrue(sentMessage.contains("4G"));
+    assertTrue(sentMessage.contains("NIFTY50"));
+
+    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
+    assertTrue(runCaptor.getValue().getNotification());
+    assertEquals("SHORT", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("4G -> 1R -> 1G", runCaptor.getValue().getState().get("matchedPattern"));
+  }
+
+  @Test
+  void execute_alreadyNotified_skipsDuplicateAlert() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(
+        stockTicker, today, List.of("G", "R", "R", "R", "R", "G", "R", "G", "R", "G"), "100.00");
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 16), "98.50"));
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 17), "98.00"));
+
+    verify(notificationService, times(1)).sendNotification(any());
+    verify(intradayPriceRepository, times(1))
+        .findLatestByTickerAndTimeframeAndEndDate(
+            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any());
+  }
+
+  @Test
+  void execute_existingPersistedNotification_skipsAlertOnRestart() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    Map<String, Object> existingStateMap =
+        Map.of(
+            "sessionDate",
+            today.toString(),
+            "dayOpen",
+            100.00,
+            "priorDayColors",
+            List.of("G", "R", "R", "R", "R"),
+            "streakCount",
+            4,
+            "matchedDirection",
+            "LONG",
+            "matchedPattern",
+            "4R -> 1G -> 1R",
+            "notificationSent",
+            true);
+
+    StrategyRun existingRun =
+        StrategyRun.builder()
+            .strategyName("REVERSAL_4_1_1")
+            .ticker(stockTicker)
+            .sessionDate(today)
+            .notification(true)
+            .state(existingStateMap)
+            .build();
+
+    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+            "REVERSAL_4_1_1", stockTicker, today))
+        .thenReturn(Optional.of(existingRun));
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.00"));
+
+    verifyNoInteractions(notificationService);
+    verify(strategyRunRepository, never()).save(any());
+  }
+
+  @Test
+  void execute_streakUnderFour_noAlert() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(
+        stockTicker, today, List.of("G", "R", "R", "R", "G", "R", "R", "R", "G", "G"), "100.00");
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
+
+    verifyNoInteractions(notificationService);
+    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
+    assertFalse(runCaptor.getValue().getNotification());
+    assertEquals("NONE", runCaptor.getValue().getState().get("matchedDirection"));
+  }
+
+  @Test
+  void execute_insufficientPriorDays_noAlert() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(stockTicker, today, List.of("G", "R", "R", "R"), "100.00");
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
+
+    verifyNoInteractions(notificationService);
+    verify(strategyRunRepository, never()).save(any());
+  }
+
+  @Test
+  void execute_missingTodayCandles_noAlert() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+            "REVERSAL_4_1_1", stockTicker, today))
+        .thenReturn(Optional.empty());
+    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
+            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+        .thenReturn(Collections.emptyList());
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
+
+    verifyNoInteractions(notificationService);
+  }
+
+  @Test
+  void execute_dojiToday_noAlert() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(
+        stockTicker, today, List.of("G", "R", "R", "R", "R", "G", "R", "G", "R", "G"), "100.00");
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "100.00"));
+
+    verifyNoInteractions(notificationService);
+    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
+    assertFalse(runCaptor.getValue().getNotification());
+  }
+
+  @Test
+  void execute_telegramThrows_keepsNotificationFalseAndAllowsRetry() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(
+        stockTicker, today, List.of("G", "R", "R", "R", "R", "G", "R", "G", "R", "G"), "100.00");
+
+    doThrow(new NotificationException("Telegram timeout"))
+        .when(notificationService)
+        .sendNotification(any());
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
+
+    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
+    assertFalse(runCaptor.getValue().getNotification());
+  }
+
+  @Test
+  void execute_newSessionRollsOverState() {
+    LocalDate dayOne = LocalDate.of(2026, 12, 23);
+    LocalDate dayTwo = LocalDate.of(2026, 12, 24);
+
+    mockPriorDaysAndTodayOpen(stockTicker, dayOne, List.of("G", "R", "R", "R", "R"), "100.00");
+    strategy.execute(stockTicker, buildQuote(stockTicker, dayOne, LocalTime.of(15, 20), "98.50"));
+
+    mockPriorDaysAndTodayOpen(stockTicker, dayTwo, List.of("R", "G", "G", "G", "G"), "100.00");
+    strategy.execute(stockTicker, buildQuote(stockTicker, dayTwo, LocalTime.of(15, 20), "101.50"));
+
+    verify(notificationService, times(2)).sendNotification(any());
+  }
+
+  @Test
+  void replaySession_backfillsStateWithoutTelegram() {
+    LocalDate sessionDate = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(
+        stockTicker, sessionDate, List.of("G", "R", "R", "R", "R", "R"), "100.00");
+
+    List<IntradayPrice> sessionCandles =
+        List.of(
+            buildCandle(stockTicker, sessionDate, LocalTime.of(9, 15), "100.00", "99.50"),
+            buildCandle(stockTicker, sessionDate, LocalTime.of(15, 15), "99.50", "98.25"));
+
+    strategy.replaySession(stockTicker, sessionDate, sessionCandles);
+
+    verifyNoInteractions(notificationService);
+    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
+    assertFalse(runCaptor.getValue().getNotification());
+    assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("5R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
+  }
+
+  @Test
+  void replaySession_nullOrEmptyOrInsufficient_handlesGracefully() {
+    LocalDate sessionDate = LocalDate.of(2026, 12, 24);
+    strategy.replaySession(null, sessionDate, Collections.emptyList());
+    strategy.replaySession(stockTicker, sessionDate, null);
+    strategy.replaySession(stockTicker, sessionDate, Collections.emptyList());
+
+    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
+            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+        .thenReturn(Collections.emptyList());
+    strategy.replaySession(
+        stockTicker,
+        sessionDate,
+        List.of(buildCandle(stockTicker, sessionDate, LocalTime.of(9, 15), "100.00", "99.00")));
+
+    verifyNoInteractions(notificationService);
+  }
+
+  @Test
+  void execute_priorDaysWithoutTodayCandles_noAlert() {
+    LocalDate today = LocalDate.of(2026, 12, 24);
+    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+            "REVERSAL_4_1_1", stockTicker, today))
+        .thenReturn(Optional.empty());
+    List<IntradayPrice> onlyPriorDayCandles =
+        List.of(
+            buildCandle(stockTicker, today.minusDays(1), LocalTime.of(15, 15), "100.00", "99.00"));
+    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
+            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+        .thenReturn(onlyPriorDayCandles);
+
+    strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
+    verifyNoInteractions(notificationService);
+  }
+
+  @Test
+  void execute_moreThanTenPriorDaysAndNonMatchingPrevDay_coversAllPatternBranches() {
+    LocalDate dayOne = LocalDate.of(2026, 12, 23);
+    mockPriorDaysAndTodayOpen(
+        stockTicker,
+        dayOne,
+        List.of("R", "R", "R", "R", "R", "G", "R", "G", "R", "G", "R"),
+        "100.00");
+    strategy.execute(stockTicker, buildQuote(stockTicker, dayOne, LocalTime.of(15, 20), "98.50"));
+
+    LocalDate dayTwo = LocalDate.of(2026, 12, 24);
+    mockPriorDaysAndTodayOpen(stockTicker, dayTwo, List.of("G", "G", "G", "G", "G"), "100.00");
+    strategy.execute(stockTicker, buildQuote(stockTicker, dayTwo, LocalTime.of(15, 20), "101.50"));
+
+    LocalDate dayThree = LocalDate.of(2026, 12, 25);
+    mockPriorDaysAndTodayOpen(stockTicker, dayThree, List.of("R", "G", "G", "G", "R"), "100.00");
+    strategy.execute(
+        stockTicker, buildQuote(stockTicker, dayThree, LocalTime.of(15, 20), "101.50"));
+
+    verifyNoInteractions(notificationService);
+  }
+
+  private void mockPriorDaysAndTodayOpen(
+      Ticker ticker, LocalDate today, List<String> priorColorsMostRecentFirst, String todayOpen) {
+    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+            "REVERSAL_4_1_1", ticker, today))
+        .thenReturn(Optional.empty());
+
+    List<IntradayPrice> candlesDesc = new ArrayList<>();
+    candlesDesc.add(buildCandle(ticker, today, LocalTime.of(9, 15), todayOpen, todayOpen));
+
+    LocalDate cursor = today.minusDays(1);
+    for (String color : priorColorsMostRecentFirst) {
+      String open;
+      String close;
+      if ("R".equals(color)) {
+        open = "100.00";
+        close = "99.00";
+      } else if ("G".equals(color)) {
+        open = "100.00";
+        close = "101.00";
+      } else {
+        open = "100.00";
+        close = "100.00";
+      }
+      candlesDesc.add(buildCandle(ticker, cursor, LocalTime.of(15, 15), open, close));
+      candlesDesc.add(buildCandle(ticker, cursor, LocalTime.of(9, 15), open, open));
+      cursor = cursor.minusDays(1);
+    }
+
+    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
+            eq(ticker), eq(Timeframe._15M.getValue()), any(), any()))
+        .thenReturn(candlesDesc);
+  }
+
+  private LiveQuote buildQuote(
+      Ticker ticker, LocalDate date, LocalTime time, String lastTradedPrice) {
+    return LiveQuote.builder()
+        .ticker(ticker)
+        .quoteTime(OffsetDateTime.of(date, time, IST_OFFSET))
+        .ltp(new BigDecimal(lastTradedPrice))
+        .build();
+  }
+
+  private IntradayPrice buildCandle(
+      Ticker ticker, LocalDate date, LocalTime time, String open, String close) {
+    return IntradayPrice.builder()
+        .ticker(ticker)
+        .timeframe(Timeframe._15M.getValue())
+        .priceTime(date.atTime(time).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
+        .priceOpen(new BigDecimal(open))
+        .priceHigh(new BigDecimal(open).max(new BigDecimal(close)))
+        .priceLow(new BigDecimal(open).min(new BigDecimal(close)))
+        .priceClose(new BigDecimal(close))
+        .volume(new BigDecimal("1000"))
+        .build();
+  }
+}
