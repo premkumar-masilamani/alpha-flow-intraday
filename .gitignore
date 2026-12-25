@@ -34,3 +34,6 @@ dist-ssr/
 *.log
 hs_err_pid*
 replay_pid*
+
+# Local database backups
+database/backups/
