@@ -81,19 +81,22 @@ public class StrategyExecutionService {
     if (strategy.isReplayEligible() && strategy.getTickerScope().supports(ticker.getTickerType())) {
       String strategyName = strategy.getStrategyName();
       Optional<StrategyRun> existingRun =
-          strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-              strategyName, ticker);
+          strategyRunRepository
+              .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                  strategyName, ticker);
 
       LocalDate today = LocalDate.now(MarketConfig.IST_ZONE);
 
       if (existingRun.isPresent()) {
-        LocalDate lastRunDate = existingRun.get().getSessionDate();
+        StrategyRun latestRun = existingRun.get();
+        LocalDate resumeDate =
+            latestRun.getExitDate() != null ? latestRun.getExitDate() : latestRun.getEntryDate();
         log.info(
-            "Resuming strategy {} for ticker {} from last run date {}",
+            "Resuming strategy {} for ticker {} from last trade date {}",
             strategyName,
             ticker.getTickerSymbol(),
-            lastRunDate);
-        executeHistoricalRange(strategy, ticker, lastRunDate, today);
+            resumeDate);
+        executeHistoricalRange(strategy, ticker, resumeDate, today);
       } else {
         Optional<IntradayPrice> oldestPrice =
             intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(

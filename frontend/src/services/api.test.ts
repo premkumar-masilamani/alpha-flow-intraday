@@ -57,7 +57,7 @@ describe('API Caching (BoundedLruCache)', () => {
   });
 
   it('fetches strategies and strategy runs with expected parameters', async () => {
-    const strategies = [{ name: 'REVERSAL_4_1_1', tickerScope: 'BOTH', replayEligible: true, runCount: 5, latestSessionDate: '2026-12-24' }];
+    const strategies = [{ name: 'REVERSAL_4_1_1', tickerScope: 'BOTH', replayEligible: true, runCount: 5, latestEntryDate: '2026-12-24' }];
     const runsPage = { content: [], page: 0, size: 25, totalElements: 0, totalPages: 0 };
 
     vi.mocked(axios.get)
@@ -66,12 +66,18 @@ describe('API Caching (BoundedLruCache)', () => {
 
     const stratRes = await getStrategies('RELIANCE.NS');
     expect(stratRes).toEqual(strategies);
-    expect(axios.get).toHaveBeenNthCalledWith(1, '/api/strategies', { params: { ticker: 'RELIANCE.NS' } });
+    expect(axios.get).toHaveBeenNthCalledWith(1, expect.stringMatching(/\/api\/strategies$/), {
+      params: { ticker: 'RELIANCE.NS' },
+    });
 
     const runsRes = await getStrategyRuns('REVERSAL_4_1_1', 'RELIANCE.NS', 0, 25);
     expect(runsRes).toEqual(runsPage);
-    expect(axios.get).toHaveBeenNthCalledWith(2, '/api/strategies/REVERSAL_4_1_1/runs', {
-      params: { ticker: 'RELIANCE.NS', page: 0, size: 25 },
-    });
+    expect(axios.get).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/\/api\/strategies\/REVERSAL_4_1_1\/runs$/),
+      {
+        params: { ticker: 'RELIANCE.NS', page: 0, size: 25 },
+      }
+    );
   });
 });

@@ -359,14 +359,19 @@ export interface StrategySummary {
   tickerScope: string;
   replayEligible: boolean;
   runCount: number;
-  latestSessionDate: string | null;
+  latestEntryDate: string | null;
 }
 
 export interface StrategyRun {
   id: number;
   strategyName: string;
   tickerSymbol: string;
-  sessionDate: string;
+  entryDate: string;
+  exitDate: string | null;
+  direction: string;
+  entryPrice: number;
+  exitPrice: number | null;
+  status: string;
   notification: boolean;
   state: Record<string, unknown>;
   updatedAt: string;

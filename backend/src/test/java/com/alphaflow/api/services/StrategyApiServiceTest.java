@@ -15,6 +15,7 @@ import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -75,13 +76,17 @@ class StrategyApiServiceTest {
             .strategyRunId(1L)
             .strategyName("REVERSAL_4_1_1")
             .ticker(relianceTicker)
-            .sessionDate(latestDate)
+            .entryDate(latestDate)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("1200.0000"))
+            .status("OPEN")
             .build();
 
     when(strategyRunRepository.countByStrategyNameAndTicker("REVERSAL_4_1_1", relianceTicker))
         .thenReturn(14L);
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            "REVERSAL_4_1_1", relianceTicker))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                "REVERSAL_4_1_1", relianceTicker))
         .thenReturn(Optional.of(latestRun));
     when(strategyRunRepository.countByStrategyNameAndTicker("INTRADAY_70P_BOUNCE", relianceTicker))
         .thenReturn(0L);
@@ -94,7 +99,7 @@ class StrategyApiServiceTest {
     assertEquals("BOTH", summary.tickerScope());
     assertTrue(summary.replayEligible());
     assertEquals(14L, summary.runCount());
-    assertEquals(latestDate, summary.latestSessionDate());
+    assertEquals(latestDate, summary.latestEntryDate());
   }
 
   @Test
@@ -112,14 +117,22 @@ class StrategyApiServiceTest {
 
   @Test
   void testGetStrategyRunsReturnsPaginatedRuns() {
-    LocalDate sessionDate = LocalDate.of(2026, 12, 24);
+    LocalDate entryDate = LocalDate.of(2026, 12, 22);
+    LocalDate exitDate = LocalDate.of(2026, 12, 24);
+    BigDecimal entryPrice = new BigDecimal("1250.0000");
+    BigDecimal exitPrice = new BigDecimal("1290.0000");
     OffsetDateTime updatedAt = OffsetDateTime.of(2026, 12, 24, 15, 20, 0, 0, ZoneOffset.UTC);
     StrategyRun run =
         StrategyRun.builder()
             .strategyRunId(101L)
             .strategyName("REVERSAL_4_1_1")
             .ticker(relianceTicker)
-            .sessionDate(sessionDate)
+            .entryDate(entryDate)
+            .exitDate(exitDate)
+            .direction("LONG")
+            .entryPrice(entryPrice)
+            .exitPrice(exitPrice)
+            .status("CLOSED")
             .notification(true)
             .state(Map.of("matchedDirection", "LONG", "streakCount", 4))
             .updatedAt(updatedAt)
@@ -128,7 +141,7 @@ class StrategyApiServiceTest {
     PageRequest pageable = PageRequest.of(0, 50);
     Page<StrategyRun> runPage = new PageImpl<>(List.of(run), pageable, 1);
 
-    when(strategyRunRepository.findByStrategyNameAndTickerOrderBySessionDateDesc(
+    when(strategyRunRepository.findByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
             "REVERSAL_4_1_1", relianceTicker, pageable))
         .thenReturn(runPage);
 
@@ -143,7 +156,12 @@ class StrategyApiServiceTest {
     assertEquals(101L, result.content().getFirst().id());
     assertEquals("REVERSAL_4_1_1", result.content().getFirst().strategyName());
     assertEquals("RELIANCE.NS", result.content().getFirst().tickerSymbol());
-    assertEquals(sessionDate, result.content().getFirst().sessionDate());
+    assertEquals(entryDate, result.content().getFirst().entryDate());
+    assertEquals(exitDate, result.content().getFirst().exitDate());
+    assertEquals("LONG", result.content().getFirst().direction());
+    assertEquals(entryPrice, result.content().getFirst().entryPrice());
+    assertEquals(exitPrice, result.content().getFirst().exitPrice());
+    assertEquals("CLOSED", result.content().getFirst().status());
     assertTrue(result.content().getFirst().notification());
     assertEquals("LONG", result.content().getFirst().state().get("matchedDirection"));
     assertEquals(updatedAt, result.content().getFirst().updatedAt());

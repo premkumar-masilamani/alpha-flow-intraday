@@ -87,7 +87,7 @@ class StrategyExecutionServiceTest {
     service.runStrategyForTicker(strategy, activeTicker);
 
     verify(strategyRunRepository, never())
-        .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(any(), any());
+        .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(any(), any());
     verify(strategy, never()).replaySession(any(), any(), any());
   }
 
@@ -104,15 +104,16 @@ class StrategyExecutionServiceTest {
     service.runStrategyForTicker(strategy, stockTicker);
 
     verify(strategyRunRepository, never())
-        .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(any(), any());
+        .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(any(), any());
     verify(strategy, never()).replaySession(any(), any(), any());
   }
 
   @Test
   void testRunAllStrategiesOnStartup_NoExistingRun_BackfillsFromOldestDate() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(STRATEGY_NAME), eq(activeTicker)))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
 
     LocalDate oldestDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(2);
@@ -145,27 +146,34 @@ class StrategyExecutionServiceTest {
   }
 
   @Test
-  void testRunAllStrategiesOnStartup_RepeatedRun_ResumesFromLastRunDate() {
-    LocalDate lastRunDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(1);
+  void testRunAllStrategiesOnStartup_ClosedRun_ResumesFromExitDate() {
+    LocalDate entryDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(3);
+    LocalDate exitDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(1);
     StrategyRun existingRun =
         StrategyRun.builder()
             .strategyRunId(10L)
             .strategyName(STRATEGY_NAME)
             .ticker(activeTicker)
-            .sessionDate(lastRunDate)
+            .entryDate(entryDate)
+            .exitDate(exitDate)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("24000"))
+            .exitPrice(new BigDecimal("24150"))
+            .status("CLOSED")
             .updatedAt(OffsetDateTime.now())
             .build();
 
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(STRATEGY_NAME), eq(activeTicker)))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.of(existingRun));
 
     IntradayPrice candle =
         IntradayPrice.builder()
             .ticker(activeTicker)
             .timeframe(Timeframe._15M.getValue())
-            .priceTime(lastRunDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
+            .priceTime(exitDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
             .priceOpen(new BigDecimal("24000"))
             .priceHigh(new BigDecimal("24100"))
             .priceLow(new BigDecimal("23900"))
@@ -181,14 +189,57 @@ class StrategyExecutionServiceTest {
 
     verify(intradayPriceRepository, never())
         .findFirstByTickerAndTimeframeOrderByPriceTimeAsc(any(), any());
-    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(lastRunDate), any());
+    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(exitDate), any());
+  }
+
+  @Test
+  void testRunAllStrategiesOnStartup_OpenRun_ResumesFromEntryDate() {
+    LocalDate entryDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(1);
+    StrategyRun existingRun =
+        StrategyRun.builder()
+            .strategyRunId(11L)
+            .strategyName(STRATEGY_NAME)
+            .ticker(activeTicker)
+            .entryDate(entryDate)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("24000"))
+            .status("OPEN")
+            .updatedAt(OffsetDateTime.now())
+            .build();
+
+    when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                eq(STRATEGY_NAME), eq(activeTicker)))
+        .thenReturn(Optional.of(existingRun));
+
+    IntradayPrice candle =
+        IntradayPrice.builder()
+            .ticker(activeTicker)
+            .timeframe(Timeframe._15M.getValue())
+            .priceTime(entryDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
+            .priceOpen(new BigDecimal("24000"))
+            .priceHigh(new BigDecimal("24100"))
+            .priceLow(new BigDecimal("23900"))
+            .priceClose(new BigDecimal("24050"))
+            .volume(new BigDecimal("1000"))
+            .build();
+
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            eq(activeTicker), eq(Timeframe._15M.getValue()), any(), any()))
+        .thenReturn(List.of(candle));
+
+    assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
+
+    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(entryDate), any());
   }
 
   @Test
   void testRunAllStrategiesOnStartup_NoCandles_HandlesGracefully() {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            eq(STRATEGY_NAME), eq(activeTicker)))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
     when(intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
             eq(activeTicker), eq(Timeframe._15M.getValue())))

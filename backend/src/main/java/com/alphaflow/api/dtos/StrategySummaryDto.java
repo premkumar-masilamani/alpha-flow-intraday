@@ -10,4 +10,4 @@ public record StrategySummaryDto(
     @JsonProperty("tickerScope") String tickerScope,
     @JsonProperty("replayEligible") boolean replayEligible,
     @JsonProperty("runCount") long runCount,
-    @JsonProperty("latestSessionDate") LocalDate latestSessionDate) {}
+    @JsonProperty("latestEntryDate") LocalDate latestEntryDate) {}

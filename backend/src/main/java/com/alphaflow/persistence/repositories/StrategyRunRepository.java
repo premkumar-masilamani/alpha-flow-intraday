@@ -17,23 +17,26 @@ public interface StrategyRunRepository extends JpaRepository<StrategyRun, Long> 
   long countByStrategyNameAndTicker(String strategyName, Ticker ticker);
 
   @EntityGraph(attributePaths = {"ticker"})
-  Page<StrategyRun> findByStrategyNameAndTickerOrderBySessionDateDesc(
+  Page<StrategyRun> findByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
       String strategyName, Ticker ticker, Pageable pageable);
 
   @EntityGraph(attributePaths = {"ticker"})
-  Optional<StrategyRun> findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
+  Optional<StrategyRun> findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
       String strategyName, Ticker ticker);
 
   @EntityGraph(attributePaths = {"ticker"})
-  Optional<StrategyRun>
-      findFirstByStrategyNameAndTickerAndSessionDateLessThanOrderBySessionDateDesc(
-          String strategyName, Ticker ticker, LocalDate sessionDate);
+  Optional<StrategyRun> findFirstByStrategyNameAndTickerAndStatusOrderByEntryDateDesc(
+      String strategyName, Ticker ticker, String status);
 
   @EntityGraph(attributePaths = {"ticker"})
-  Optional<StrategyRun> findByStrategyNameAndTickerAndSessionDate(
-      String strategyName, Ticker ticker, LocalDate sessionDate);
+  Optional<StrategyRun> findByStrategyNameAndTickerAndEntryDateAndDirection(
+      String strategyName, Ticker ticker, LocalDate entryDate, String direction);
 
   @EntityGraph(attributePaths = {"ticker"})
-  List<StrategyRun> findByStrategyNameAndTickerOrderBySessionDateAsc(
-      String strategyName, Ticker ticker);
+  List<StrategyRun> findByStrategyNameAndTickerAndEntryDate(
+      String strategyName, Ticker ticker, LocalDate entryDate);
+
+  @EntityGraph(attributePaths = {"ticker"})
+  Optional<StrategyRun> findFirstByStrategyNameAndTickerAndExitDate(
+      String strategyName, Ticker ticker, LocalDate exitDate);
 }

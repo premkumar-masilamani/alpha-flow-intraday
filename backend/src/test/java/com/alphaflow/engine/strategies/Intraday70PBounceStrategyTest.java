@@ -3,6 +3,7 @@ package com.alphaflow.engine.strategies;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -24,6 +25,7 @@ import com.alphaflow.engine.strategies.options.dtos.RecommendedOptionDto;
 import com.alphaflow.engine.strategies.options.enums.OptionType;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
@@ -59,16 +61,14 @@ class Intraday70PBounceStrategyTest {
     when(strategyRunRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     notificationService = mock(TelegramNotificationService.class);
     niftyOptionSelectorService = mock(NiftyOptionSelectorService.class);
-    NotificationTemplateEngine notificationTemplateEngine = new NotificationTemplateEngine();
-    ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     strategy =
         new Intraday70PBounceStrategy(
             intradayPriceRepository,
             strategyRunRepository,
             notificationService,
             niftyOptionSelectorService,
-            notificationTemplateEngine,
-            objectMapper);
+            new NotificationTemplateEngine(),
+            new ObjectMapper().registerModule(new JavaTimeModule()));
 
     ticker =
         Ticker.builder()
@@ -668,5 +668,70 @@ class Intraday70PBounceStrategyTest {
 
     // 2 entries + 2 failed exits + 2 retried exits = 6 calls
     verify(notificationService, times(6)).sendNotification(anyString());
+  }
+
+  @Test
+  void testBearAndBullTrades_PersistSeparateRowsWithTimestampsAndRestoreOnRestart() {
+    when(notificationService.sendNotification(anyString())).thenReturn(true);
+    final LocalDate sessionDate = baseQuoteTime.toLocalDate();
+    IntradayPrice previousDayPrice =
+        createPreviousDayIntradayPrice(
+            LocalDate.of(2026, 10, 15), new BigDecimal("24500.00"), new BigDecimal("24000.00"));
+    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
+            any(), any(), any(), any()))
+        .thenReturn(List.of(previousDayPrice));
+
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("23900.00"), baseQuoteTime));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("23970.00"), baseQuoteTime.plusMinutes(1)));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("24600.00"), baseQuoteTime.plusMinutes(2)));
+    strategy.execute(
+        ticker, createLiveQuote(new BigDecimal("24530.00"), baseQuoteTime.plusMinutes(3)));
+
+    OffsetDateTime exitTime =
+        sessionDate.atTime(15, 18).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
+    strategy.execute(ticker, createLiveQuote(new BigDecimal("24400.00"), exitTime));
+
+    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, org.mockito.Mockito.atLeast(2)).save(runCaptor.capture());
+
+    List<StrategyRun> savedRuns = runCaptor.getAllValues();
+    StrategyRun lastBearRun =
+        savedRuns.stream()
+            .filter(run -> "BEAR".equals(run.getDirection()))
+            .reduce((first, second) -> second)
+            .orElseThrow();
+    assertNotNull(lastBearRun.getState().get("entryTime"));
+    assertNotNull(lastBearRun.getState().get("exitTime"));
+
+    StrategyRun lastBullRun =
+        savedRuns.stream()
+            .filter(run -> "BULL".equals(run.getDirection()))
+            .reduce((first, second) -> second)
+            .orElseThrow();
+    assertEquals(sessionDate, lastBullRun.getEntryDate());
+    assertEquals(sessionDate, lastBullRun.getExitDate());
+    assertEquals(new BigDecimal("24530.00"), lastBullRun.getEntryPrice());
+    assertEquals(new BigDecimal("24400.00"), lastBullRun.getExitPrice());
+    assertEquals("CLOSED", lastBullRun.getStatus());
+    assertNotNull(lastBullRun.getState().get("entryTime"));
+    assertNotNull(lastBullRun.getState().get("exitTime"));
+
+    // Verify restart recovery from persisted BEAR and BULL rows
+    Intraday70PBounceStrategy restartedStrategy =
+        new Intraday70PBounceStrategy(
+            intradayPriceRepository,
+            strategyRunRepository,
+            notificationService,
+            niftyOptionSelectorService,
+            new NotificationTemplateEngine(),
+            new ObjectMapper().registerModule(new JavaTimeModule()));
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
+            "INTRADAY_70P_BOUNCE", ticker, sessionDate))
+        .thenReturn(List.of(lastBearRun, lastBullRun));
+
+    restartedStrategy.execute(ticker, createLiveQuote(new BigDecimal("24405.00"), exitTime));
+    verify(notificationService, times(4)).sendNotification(anyString());
   }
 }

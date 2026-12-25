@@ -25,6 +25,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,6 +40,10 @@ import org.springframework.stereotype.Component;
 public class Intraday70PBounceStrategy implements Strategy {
 
   private static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
+  private static final String DIRECTION_BEAR = "BEAR";
+  private static final String DIRECTION_BULL = "BULL";
+  private static final String STATUS_OPEN = "OPEN";
+  private static final String STATUS_CLOSED = "CLOSED";
   private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
   private static final boolean REPLAY_ELIGIBLE = false;
   private static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
@@ -153,16 +158,17 @@ public class Intraday70PBounceStrategy implements Strategy {
 
   private Intraday70PBounceStrategyState resolveStrategyState(
       Ticker ticker, LocalDate sessionDate) {
-    Optional<StrategyRun> existing =
-        strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+    List<StrategyRun> existingRuns =
+        strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             STRATEGY_NAME, ticker, sessionDate);
-    if (existing.isPresent()) {
+    if (!existingRuns.isEmpty()) {
       log.debug(
-          "Resuming {} state from persisted StrategyRun for {} on {}.",
+          "Resuming {} state from {} persisted StrategyRun(s) for {} on {}.",
           STRATEGY_NAME,
+          existingRuns.size(),
           ticker.getTickerSymbol(),
           sessionDate);
-      return deserializeState(existing.get().getState());
+      return restoreStateFromRuns(sessionDate, existingRuns);
     } else {
       Optional<PriceBar> previousDayData = fetchPreviousTradingDayData(ticker, sessionDate);
       if (previousDayData.isPresent()) {
@@ -182,51 +188,155 @@ public class Intraday70PBounceStrategy implements Strategy {
     }
   }
 
+  private Intraday70PBounceStrategyState restoreStateFromRuns(
+      LocalDate sessionDate, List<StrategyRun> existingRuns) {
+    Intraday70PBounceStrategyState restored = new Intraday70PBounceStrategyState(sessionDate);
+    for (StrategyRun run : existingRuns) {
+      Map<String, Object> runState = run.getState();
+      if (restored.getPreviousTradingDate() == null
+          && runState.get("previousTradingDate") != null) {
+        restored.setPreviousTradingDate(
+            objectMapper.convertValue(runState.get("previousTradingDate"), LocalDate.class));
+        restored.setPreviousDayHigh(
+            objectMapper.convertValue(runState.get("previousDayHigh"), BigDecimal.class));
+        restored.setPreviousDayLow(
+            objectMapper.convertValue(runState.get("previousDayLow"), BigDecimal.class));
+      }
+      if (DIRECTION_BEAR.equals(run.getDirection())) {
+        restored.setBearBreachDetected(true);
+        restored.setBearReversalDetected(true);
+        restored.setBearReversalPrice(run.getEntryPrice());
+        restored.setBearReversalTime(
+            objectMapper.convertValue(runState.get("entryTime"), OffsetDateTime.class));
+        restored.setBearBreachTime(
+            objectMapper.convertValue(runState.get("breachTime"), OffsetDateTime.class));
+        restored.setBearLowestPrice(
+            objectMapper.convertValue(runState.get("extremePrice"), BigDecimal.class));
+        restored.setBearRecommendedOption((String) runState.get("recommendedOption"));
+        restored.setBearReversalNotificationSent(
+            Boolean.TRUE.equals(runState.get("reversalNotificationSent")));
+        restored.setBearExitNotificationSent(
+            Boolean.TRUE.equals(runState.get("exitNotificationSent")));
+        restored.setBearExitPrice(run.getExitPrice());
+        restored.setBearExitTime(
+            objectMapper.convertValue(runState.get("exitTime"), OffsetDateTime.class));
+      } else if (DIRECTION_BULL.equals(run.getDirection())) {
+        restored.setBullBreachDetected(true);
+        restored.setBullReversalDetected(true);
+        restored.setBullReversalPrice(run.getEntryPrice());
+        restored.setBullReversalTime(
+            objectMapper.convertValue(runState.get("entryTime"), OffsetDateTime.class));
+        restored.setBullBreachTime(
+            objectMapper.convertValue(runState.get("breachTime"), OffsetDateTime.class));
+        restored.setBullHighestPrice(
+            objectMapper.convertValue(runState.get("extremePrice"), BigDecimal.class));
+        restored.setBullRecommendedOption((String) runState.get("recommendedOption"));
+        restored.setBullReversalNotificationSent(
+            Boolean.TRUE.equals(runState.get("reversalNotificationSent")));
+        restored.setBullExitNotificationSent(
+            Boolean.TRUE.equals(runState.get("exitNotificationSent")));
+        restored.setBullExitPrice(run.getExitPrice());
+        restored.setBullExitTime(
+            objectMapper.convertValue(runState.get("exitTime"), OffsetDateTime.class));
+      }
+    }
+    return restored;
+  }
+
   private boolean hasEntryOrExit(Intraday70PBounceStrategyState state) {
     return Boolean.TRUE.equals(state.getBearReversalDetected())
-        || Boolean.TRUE.equals(state.getBullReversalDetected())
-        || Boolean.TRUE.equals(state.getBearExitNotificationSent())
-        || Boolean.TRUE.equals(state.getBullExitNotificationSent());
+        || Boolean.TRUE.equals(state.getBullReversalDetected());
   }
 
   private void persistStrategyRun(
       Ticker ticker, LocalDate sessionDate, Intraday70PBounceStrategyState state) {
-    Map<String, Object> serializedState = serializeState(state);
-    boolean notification =
-        Boolean.TRUE.equals(state.getBearReversalNotificationSent())
-            || Boolean.TRUE.equals(state.getBullReversalNotificationSent())
-            || Boolean.TRUE.equals(state.getBearExitNotificationSent())
-            || Boolean.TRUE.equals(state.getBullExitNotificationSent());
+    if (Boolean.TRUE.equals(state.getBearReversalDetected())) {
+      persistDirectionTrade(
+          ticker,
+          sessionDate,
+          DIRECTION_BEAR,
+          state.getBearReversalPrice(),
+          state.getBearReversalTime(),
+          state.getBearExitPrice(),
+          state.getBearExitTime(),
+          state.getBearBreachTime(),
+          state.getBearLowestPrice(),
+          state.getBearRecommendedOption(),
+          Boolean.TRUE.equals(state.getBearReversalNotificationSent()),
+          Boolean.TRUE.equals(state.getBearExitNotificationSent()),
+          state);
+    }
+    if (Boolean.TRUE.equals(state.getBullReversalDetected())) {
+      persistDirectionTrade(
+          ticker,
+          sessionDate,
+          DIRECTION_BULL,
+          state.getBullReversalPrice(),
+          state.getBullReversalTime(),
+          state.getBullExitPrice(),
+          state.getBullExitTime(),
+          state.getBullBreachTime(),
+          state.getBullHighestPrice(),
+          state.getBullRecommendedOption(),
+          Boolean.TRUE.equals(state.getBullReversalNotificationSent()),
+          Boolean.TRUE.equals(state.getBullExitNotificationSent()),
+          state);
+    }
+  }
+
+  private void persistDirectionTrade(
+      Ticker ticker,
+      LocalDate sessionDate,
+      String direction,
+      BigDecimal entryPrice,
+      OffsetDateTime entryTime,
+      BigDecimal exitPrice,
+      OffsetDateTime exitTime,
+      OffsetDateTime breachTime,
+      BigDecimal extremePrice,
+      String recommendedOption,
+      boolean reversalNotificationSent,
+      boolean exitNotificationSent,
+      Intraday70PBounceStrategyState state) {
+    Map<String, Object> tradeState = new LinkedHashMap<>();
+    tradeState.put("previousTradingDate", state.getPreviousTradingDate());
+    tradeState.put("previousDayHigh", state.getPreviousDayHigh());
+    tradeState.put("previousDayLow", state.getPreviousDayLow());
+    tradeState.put("breachTime", breachTime);
+    tradeState.put("extremePrice", extremePrice);
+    tradeState.put("entryTime", entryTime);
+    tradeState.put("exitTime", exitTime);
+    tradeState.put("recommendedOption", recommendedOption);
+    tradeState.put("reversalNotificationSent", reversalNotificationSent);
+    tradeState.put("exitNotificationSent", exitNotificationSent);
+    Map<String, Object> serializedState =
+        objectMapper.convertValue(tradeState, new TypeReference<Map<String, Object>>() {});
+
+    boolean isClosed = exitTime != null;
+    boolean notification = reversalNotificationSent || exitNotificationSent;
 
     StrategyRun strategyRun =
         strategyRunRepository
-            .findByStrategyNameAndTickerAndSessionDate(STRATEGY_NAME, ticker, sessionDate)
+            .findByStrategyNameAndTickerAndEntryDateAndDirection(
+                STRATEGY_NAME, ticker, sessionDate, direction)
             .orElseGet(() ->
                 StrategyRun.builder()
                     .strategyName(STRATEGY_NAME)
                     .ticker(ticker)
-                    .sessionDate(sessionDate)
-                    .notification(notification)
-                    .state(serializedState)
-                    .updatedAt(OffsetDateTime.now())
+                    .entryDate(sessionDate)
+                    .direction(direction)
+                    .entryPrice(entryPrice)
+                    .status(STATUS_OPEN)
                     .build());
 
-    strategyRun.setState(serializedState);
+    strategyRun.setEntryPrice(entryPrice);
+    strategyRun.setExitDate(isClosed ? sessionDate : null);
+    strategyRun.setExitPrice(exitPrice);
+    strategyRun.setStatus(isClosed ? STATUS_CLOSED : STATUS_OPEN);
     strategyRun.setNotification(notification);
+    strategyRun.setState(serializedState);
     strategyRun.setUpdatedAt(OffsetDateTime.now());
     strategyRunRepository.save(strategyRun);
-  }
-
-  private Map<String, Object> serializeState(Intraday70PBounceStrategyState state) {
-    return objectMapper.convertValue(state, new TypeReference<Map<String, Object>>() {});
-  }
-
-  private Intraday70PBounceStrategyState deserializeState(Map<String, Object> stateData) {
-    if (stateData != null && !stateData.isEmpty()) {
-      return objectMapper.convertValue(stateData, Intraday70PBounceStrategyState.class);
-    } else {
-      return new Intraday70PBounceStrategyState();
-    }
   }
 
   private Optional<PriceBar> fetchPreviousTradingDayData(Ticker ticker, LocalDate sessionDate) {
