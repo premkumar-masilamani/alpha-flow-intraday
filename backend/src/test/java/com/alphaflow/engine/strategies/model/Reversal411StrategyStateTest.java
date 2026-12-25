@@ -29,6 +29,7 @@ class Reversal411StrategyStateTest {
     state.setMatchedPattern("4R -> 1G -> 1R");
     state.setPreviousEntryDirection("LONG");
     state.setPreviousEntryPattern("4R -> 1G -> 1R");
+    state.setPositionAgeDays(2);
     state.setExitSignal("EXIT_LONG_SL");
     state.setNotificationSent(true);
     state.setAlertTimestamp(timestamp);
@@ -41,6 +42,7 @@ class Reversal411StrategyStateTest {
     assertEquals("4R -> 1G -> 1R", state.getMatchedPattern());
     assertEquals("LONG", state.getPreviousEntryDirection());
     assertEquals("4R -> 1G -> 1R", state.getPreviousEntryPattern());
+    assertEquals(2, state.getPositionAgeDays());
     assertEquals("EXIT_LONG_SL", state.getExitSignal());
     assertTrue(state.isNotificationSent());
     assertEquals(timestamp, state.getAlertTimestamp());

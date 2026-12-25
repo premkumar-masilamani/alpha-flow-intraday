@@ -25,6 +25,7 @@ public class Reversal411StrategyState {
   private String matchedPattern;
   private String previousEntryDirection;
   private String previousEntryPattern;
+  @Builder.Default private int positionAgeDays = 0;
   @Builder.Default private String exitSignal = "NONE";
   @Builder.Default private boolean notificationSent = false;
   private OffsetDateTime alertTimestamp;

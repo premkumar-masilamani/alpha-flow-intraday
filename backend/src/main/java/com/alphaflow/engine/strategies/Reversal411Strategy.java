@@ -56,8 +56,11 @@ public class Reversal411Strategy implements Strategy {
   private static final String DIRECTION_NONE = "NONE";
   private static final String EXIT_LONG_SL = "EXIT_LONG_SL";
   private static final String EXIT_SHORT_SL = "EXIT_SHORT_SL";
+  private static final String EXIT_LONG_TP = "EXIT_LONG_TP";
+  private static final String EXIT_SHORT_TP = "EXIT_SHORT_TP";
   private static final String TEMPLATE_PATH = "notifications/reversal_411.md";
   private static final String SL_EXIT_TEMPLATE_PATH = "notifications/reversal_411_sl_exit.md";
+  private static final String TP_EXIT_TEMPLATE_PATH = "notifications/reversal_411_tp_exit.md";
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -169,6 +172,10 @@ public class Reversal411Strategy implements Strategy {
           new Reversal411StrategyState(sessionDate, dayOpen, nextPriorColors);
       nextRollingState.setMatchedDirection(sessionState.getMatchedDirection());
       nextRollingState.setMatchedPattern(sessionState.getMatchedPattern());
+      nextRollingState.setPreviousEntryDirection(sessionState.getPreviousEntryDirection());
+      nextRollingState.setPreviousEntryPattern(sessionState.getPreviousEntryPattern());
+      nextRollingState.setPositionAgeDays(sessionState.getPositionAgeDays());
+      nextRollingState.setExitSignal(sessionState.getExitSignal());
       stateMap.put(ticker.getTickerId(), nextRollingState);
     } else {
       log.debug("Skipping Reversal411Strategy replay for ineligible ticker or empty candles.");
@@ -181,11 +188,7 @@ public class Reversal411Strategy implements Strategy {
     if (existingState != null && existingState.getPriorDayColors() != null) {
       Reversal411StrategyState sessionState =
           new Reversal411StrategyState(sessionDate, dayOpen, existingState.getPriorDayColors());
-      String prevDirection = existingState.getMatchedDirection();
-      if (DIRECTION_LONG.equals(prevDirection) || DIRECTION_SHORT.equals(prevDirection)) {
-        sessionState.setPreviousEntryDirection(prevDirection);
-        sessionState.setPreviousEntryPattern(existingState.getMatchedPattern());
-      }
+      carryPositionForward(existingState, sessionState);
       return sessionState;
     } else {
       Reversal411StrategyState initialState = buildInitialSessionState(ticker, sessionDate);
@@ -195,6 +198,7 @@ public class Reversal411Strategy implements Strategy {
           new Reversal411StrategyState(sessionDate, dayOpen, priorDayColors);
       sessionState.setPreviousEntryDirection(initialState.getPreviousEntryDirection());
       sessionState.setPreviousEntryPattern(initialState.getPreviousEntryPattern());
+      sessionState.setPositionAgeDays(initialState.getPositionAgeDays());
       return sessionState;
     }
   }
@@ -292,12 +296,26 @@ public class Reversal411Strategy implements Strategy {
         .ifPresent(previousRun -> {
           Reversal411StrategyState previousState =
               objectMapper.convertValue(previousRun.getState(), Reversal411StrategyState.class);
-          String prevDirection = previousState.getMatchedDirection();
-          if (DIRECTION_LONG.equals(prevDirection) || DIRECTION_SHORT.equals(prevDirection)) {
-            state.setPreviousEntryDirection(prevDirection);
-            state.setPreviousEntryPattern(previousState.getMatchedPattern());
-          }
+          carryPositionForward(previousState, state);
         });
+  }
+
+  private void carryPositionForward(
+      Reversal411StrategyState fromState, Reversal411StrategyState toState) {
+    String matchedDir = fromState.getMatchedDirection();
+    if (DIRECTION_LONG.equals(matchedDir) || DIRECTION_SHORT.equals(matchedDir)) {
+      toState.setPreviousEntryDirection(matchedDir);
+      toState.setPreviousEntryPattern(fromState.getMatchedPattern());
+      toState.setPositionAgeDays(1);
+    } else {
+      String openDir = fromState.getPreviousEntryDirection();
+      if (DIRECTION_NONE.equals(fromState.getExitSignal())
+          && (DIRECTION_LONG.equals(openDir) || DIRECTION_SHORT.equals(openDir))) {
+        toState.setPreviousEntryDirection(openDir);
+        toState.setPreviousEntryPattern(fromState.getPreviousEntryPattern());
+        toState.setPositionAgeDays(fromState.getPositionAgeDays() + 1);
+      }
+    }
   }
 
   private void evaluateAndPersist(
@@ -348,17 +366,17 @@ public class Reversal411Strategy implements Strategy {
       }
     }
 
-    evaluateDay7StopLossExit(
-        ticker, state, todayColor, currentClose, quoteTime, sendLiveNotification);
+    evaluatePositionExit(ticker, state, todayColor, currentClose, quoteTime, sendLiveNotification);
 
     if (persistNonMatches
         || !DIRECTION_NONE.equals(state.getMatchedDirection())
-        || !DIRECTION_NONE.equals(state.getExitSignal())) {
+        || !DIRECTION_NONE.equals(state.getExitSignal())
+        || state.getPreviousEntryDirection() != null) {
       persistStrategyRun(ticker, state);
     }
   }
 
-  private void evaluateDay7StopLossExit(
+  private void evaluatePositionExit(
       Ticker ticker,
       Reversal411StrategyState state,
       String todayColor,
@@ -367,20 +385,26 @@ public class Reversal411Strategy implements Strategy {
       boolean sendLiveNotification) {
     String prevEntryDirection = state.getPreviousEntryDirection();
     if (DIRECTION_LONG.equals(prevEntryDirection) && COLOR_RED.equals(todayColor)) {
+      boolean isDay7 = state.getPositionAgeDays() <= 1;
+      String exitCode = isDay7 ? EXIT_LONG_SL : EXIT_LONG_TP;
       applyExitAndNotify(
           ticker,
           state,
-          EXIT_LONG_SL,
+          exitCode,
           "LONG REVERSAL",
+          isDay7,
           currentClose,
           quoteTime,
           sendLiveNotification);
     } else if (DIRECTION_SHORT.equals(prevEntryDirection) && COLOR_GREEN.equals(todayColor)) {
+      boolean isDay7 = state.getPositionAgeDays() <= 1;
+      String exitCode = isDay7 ? EXIT_SHORT_SL : EXIT_SHORT_TP;
       applyExitAndNotify(
           ticker,
           state,
-          EXIT_SHORT_SL,
+          exitCode,
           "SHORT REVERSAL",
+          isDay7,
           currentClose,
           quoteTime,
           sendLiveNotification);
@@ -392,13 +416,16 @@ public class Reversal411Strategy implements Strategy {
       Reversal411StrategyState state,
       String exitCode,
       String directionLabel,
+      boolean isStopLoss,
       BigDecimal currentClose,
       OffsetDateTime quoteTime,
       boolean sendLiveNotification) {
     state.setExitSignal(exitCode);
     if (sendLiveNotification) {
+      String templatePath = isStopLoss ? SL_EXIT_TEMPLATE_PATH : TP_EXIT_TEMPLATE_PATH;
       String message =
-          renderStopLossExitMessage(
+          renderExitMessage(
+              templatePath,
               ticker,
               directionLabel,
               state.getPreviousEntryPattern(),
@@ -410,9 +437,10 @@ public class Reversal411Strategy implements Strategy {
         state.setNotificationSent(true);
         state.setAlertTimestamp(quoteTime);
         log.info(
-            "Ticker {}: Sent {} Day 7 SL exit alert (entry {}) for session {}.",
+            "Ticker {}: Sent {} {} exit alert (entry {}) for session {}.",
             ticker.getTickerSymbol(),
             directionLabel,
+            isStopLoss ? "Day 7 SL" : "Day 8+ Trailing TP",
             state.getPreviousEntryPattern(),
             state.getSessionDate());
       }
@@ -505,7 +533,8 @@ public class Reversal411Strategy implements Strategy {
     return notificationTemplateEngine.render(TEMPLATE_PATH, variables);
   }
 
-  private String renderStopLossExitMessage(
+  private String renderExitMessage(
+      String templatePath,
       Ticker ticker,
       String directionLabel,
       String entryPattern,
@@ -533,7 +562,7 @@ public class Reversal411Strategy implements Strategy {
             Map.entry("changePct", TelegramNotificationService.escape(changePct.toPlainString())),
             Map.entry("timestamp", TelegramNotificationService.escape(formattedTime)));
 
-    return notificationTemplateEngine.render(SL_EXIT_TEMPLATE_PATH, variables);
+    return notificationTemplateEngine.render(templatePath, variables);
   }
 
   private boolean dispatchNotification(String message) {
@@ -560,6 +589,7 @@ public class Reversal411Strategy implements Strategy {
             .matchedPattern(state.getMatchedPattern())
             .previousEntryDirection(state.getPreviousEntryDirection())
             .previousEntryPattern(state.getPreviousEntryPattern())
+            .positionAgeDays(state.getPositionAgeDays())
             .exitSignal(state.getExitSignal())
             .notificationSent(state.isNotificationSent())
             .alertTimestamp(state.getAlertTimestamp())
