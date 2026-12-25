@@ -246,8 +246,7 @@ VALUES -- 2015
        ('IN', '2027-04-15', 'Shri Ram Navami'),
        ('IN', '2027-04-19', 'Shri Mahavir Jayanti'),
        ('IN', '2027-05-17', 'Bakri Id'),
-       ('IN', '2027-06-16', 'Muharram'),
-       ('IN', '2027-10-29', 'Diwali Laxmi Pujan')
+       ('IN', '2027-06-16', 'Muharram')
 ON CONFLICT (country, holiday_date) DO NOTHING;
 
 INSERT INTO special_trading_sessions (country, session_date, session_name, session_start_time, session_end_time)
@@ -278,7 +277,9 @@ VALUES -- 2015
        ('IN', '2025-10-21', 'Diwali Muhurat Trading', '13:45:00', '14:45:00'),
        -- 2026
        ('IN', '2026-02-01', 'Union Budget Special Session', '09:15:00', '15:30:00'),
-       ('IN', '2026-11-08', 'Diwali Muhurat Trading', '14:20:00', '15:30:00')
+       ('IN', '2026-11-08', 'Diwali Muhurat Trading', '14:20:00', '15:30:00'),
+       -- 2027 (NSE Circular 179/2026; final Muhurat timings notified closer to date)
+       ('IN', '2027-10-29', 'Diwali Muhurat Trading', '18:00:00', '19:00:00')
 ON CONFLICT (country, session_date) DO NOTHING;
 
 INSERT INTO indicator_definitions (indicator_type, source, params)
