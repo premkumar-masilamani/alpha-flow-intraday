@@ -8,7 +8,7 @@ ifneq ($(wildcard .env.local),)
     export $(shell sed 's/=.*//' .env.local)
 endif
 
-.PHONY: all run run_database connect_database run_backend run_frontend test lint
+.PHONY: all run run_database connect_database backup_database restore_database run_backend run_frontend test lint
 
 all: run
 
@@ -23,6 +23,12 @@ run_database:
 connect_database:
 	@echo "Connecting to the database CLI..."
 	@$(MAKE) -C database connect_database
+
+backup_database:
+	@$(MAKE) -C database backup_database
+
+restore_database:
+	@$(MAKE) -C database restore_database BACKUP_FILE="$(BACKUP_FILE)" FORCE="$(FORCE)"
 
 run_backend:
 	@echo "Launching backend development server..."

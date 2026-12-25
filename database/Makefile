@@ -8,7 +8,7 @@ ifndef POSTGRES_DB
     $(error POSTGRES_DB is not set. Check your ../.env file)
 endif
 
-.PHONY: all network database migrate_database import_seed_data connect_database clean
+.PHONY: all network database migrate_database import_seed_data connect_database backup_database restore_database clean
 
 all: network database migrate_database import_seed_data
 
@@ -77,6 +77,12 @@ import_seed_data:
 
 connect_database:
 	docker exec -it $(POSTGRES_DB) psql -U $(POSTGRES_USER) -d $(POSTGRES_DB)
+
+backup_database:
+	@bash $(abspath ./scripts)/backup_database.sh
+
+restore_database:
+	@BACKUP_FILE="$(BACKUP_FILE)" FORCE="$(FORCE)" bash $(abspath ./scripts)/restore_database.sh
 
 clean:
 	@echo "You are about to delete the following resources:"
