@@ -66,7 +66,6 @@ VALUES -- 2015
        ('IN', '2015-09-25', 'Bakri Id'),
        ('IN', '2015-10-02', 'Mahatma Gandhi Jayanti'),
        ('IN', '2015-10-22', 'Dussehra'),
-       ('IN', '2015-11-11', 'Diwali Laxmi Pujan'),
        ('IN', '2015-11-12', 'Diwali-Balipratipada'),
        ('IN', '2015-11-25', 'Guru Nanak Jayanti'),
        ('IN', '2015-12-25', 'Christmas'),
@@ -97,7 +96,6 @@ VALUES -- 2015
        ('IN', '2017-08-15', 'Independence Day'),
        ('IN', '2017-08-25', 'Ganesh Chaturthi'),
        ('IN', '2017-10-02', 'Mahatma Gandhi Jayanti'),
-       ('IN', '2017-10-19', 'Diwali Laxmi Pujan'),
        ('IN', '2017-10-20', 'Diwali-Balipratipada'),
        ('IN', '2017-12-25', 'Christmas'),
        -- 2018
@@ -113,7 +111,6 @@ VALUES -- 2015
        ('IN', '2018-09-20', 'Muharram'),
        ('IN', '2018-10-02', 'Mahatma Gandhi Jayanti'),
        ('IN', '2018-10-18', 'Dussehra'),
-       ('IN', '2018-11-07', 'Diwali Laxmi Pujan'),
        ('IN', '2018-11-08', 'Diwali-Balipratipada'),
        ('IN', '2018-11-23', 'Guru Nanak Jayanti'),
        ('IN', '2018-12-25', 'Christmas'),
@@ -160,7 +157,6 @@ VALUES -- 2015
        ('IN', '2021-08-19', 'Muharram'),
        ('IN', '2021-09-10', 'Ganesh Chaturthi'),
        ('IN', '2021-10-15', 'Dussehra'),
-       ('IN', '2021-11-04', 'Diwali Laxmi Pujan'),
        ('IN', '2021-11-05', 'Diwali-Balipratipada'),
        ('IN', '2021-11-19', 'Guru Nanak Jayanti'),
        -- 2022
@@ -174,7 +170,6 @@ VALUES -- 2015
        ('IN', '2022-08-15', 'Independence Day'),
        ('IN', '2022-08-31', 'Ganesh Chaturthi'),
        ('IN', '2022-10-05', 'Dussehra'),
-       ('IN', '2022-10-24', 'Diwali Laxmi Pujan'),
        ('IN', '2022-10-26', 'Diwali-Balipratipada'),
        ('IN', '2022-11-08', 'Guru Nanak Jayanti'),
        -- 2023
@@ -208,7 +203,6 @@ VALUES -- 2015
        ('IN', '2024-07-17', 'Muharram'),
        ('IN', '2024-08-15', 'Independence Day / Parsi New Year'),
        ('IN', '2024-10-02', 'Mahatma Gandhi Jayanti'),
-       ('IN', '2024-11-01', 'Diwali Laxmi Pujan'),
        ('IN', '2024-11-15', 'Guru Nanak Jayanti'),
        ('IN', '2024-11-20', 'Maharashtra Assembly Elections'),
        ('IN', '2024-12-25', 'Christmas'),
@@ -223,7 +217,6 @@ VALUES -- 2015
        ('IN', '2025-08-15', 'Independence Day'),
        ('IN', '2025-08-27', 'Ganesh Chaturthi'),
        ('IN', '2025-10-02', 'Mahatma Gandhi Jayanti / Dussehra'),
-       ('IN', '2025-10-21', 'Diwali Laxmi Pujan'),
        ('IN', '2025-10-22', 'Diwali-Balipratipada'),
        ('IN', '2025-11-05', 'Prakash Gurpurb Sri Guru Nanak Dev'),
        ('IN', '2025-12-25', 'Christmas'),
@@ -253,9 +246,41 @@ VALUES -- 2015
        ('IN', '2027-04-15', 'Shri Ram Navami'),
        ('IN', '2027-04-19', 'Shri Mahavir Jayanti'),
        ('IN', '2027-05-17', 'Bakri Id'),
-       ('IN', '2027-06-16', 'Muharram'),
-       ('IN', '2027-10-29', 'Diwali Laxmi Pujan')
+       ('IN', '2027-06-16', 'Muharram')
 ON CONFLICT (country, holiday_date) DO NOTHING;
+
+INSERT INTO special_trading_sessions (country, session_date, session_name, session_start_time, session_end_time)
+VALUES -- 2015
+       ('IN', '2015-02-28', 'Union Budget Special Session', '09:15:00', '15:30:00'),
+       ('IN', '2015-11-11', 'Diwali Muhurat Trading', '17:45:00', '18:45:00'),
+       -- 2016
+       ('IN', '2016-10-30', 'Diwali Muhurat Trading', '18:30:00', '19:30:00'),
+       -- 2017
+       ('IN', '2017-10-19', 'Diwali Muhurat Trading', '18:30:00', '19:30:00'),
+       -- 2018
+       ('IN', '2018-11-07', 'Diwali Muhurat Trading', '17:30:00', '18:30:00'),
+       -- 2019
+       ('IN', '2019-10-27', 'Diwali Muhurat Trading', '18:15:00', '19:15:00'),
+       -- 2020
+       ('IN', '2020-02-01', 'Union Budget Special Session', '09:15:00', '15:30:00'),
+       ('IN', '2020-11-14', 'Diwali Muhurat Trading', '18:15:00', '19:15:00'),
+       -- 2021
+       ('IN', '2021-11-04', 'Diwali Muhurat Trading', '18:15:00', '19:15:00'),
+       -- 2022
+       ('IN', '2022-10-24', 'Diwali Muhurat Trading', '18:15:00', '19:15:00'),
+       -- 2023
+       ('IN', '2023-11-12', 'Diwali Muhurat Trading', '18:15:00', '19:15:00'),
+       -- 2024
+       ('IN', '2024-11-01', 'Diwali Muhurat Trading', '18:00:00', '19:00:00'),
+       -- 2025
+       ('IN', '2025-02-01', 'Union Budget Special Session', '09:15:00', '15:30:00'),
+       ('IN', '2025-10-21', 'Diwali Muhurat Trading', '13:45:00', '14:45:00'),
+       -- 2026
+       ('IN', '2026-02-01', 'Union Budget Special Session', '09:15:00', '15:30:00'),
+       ('IN', '2026-11-08', 'Diwali Muhurat Trading', '14:20:00', '15:30:00'),
+       -- 2027 (NSE Circular 179/2026; final Muhurat timings notified closer to date)
+       ('IN', '2027-10-29', 'Diwali Muhurat Trading', '18:00:00', '19:00:00')
+ON CONFLICT (country, session_date) DO NOTHING;
 
 INSERT INTO indicator_definitions (indicator_type, source, params)
 VALUES ('SUPERTREND', 'CLOSE', '{"period": 7, "multiplier": 3}'),

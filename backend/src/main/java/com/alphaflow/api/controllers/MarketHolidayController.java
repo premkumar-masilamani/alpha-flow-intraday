@@ -1,6 +1,7 @@
 package com.alphaflow.api.controllers;
 
 import com.alphaflow.api.dtos.MarketHolidayDto;
+import com.alphaflow.api.dtos.MarketStatusDto;
 import com.alphaflow.api.services.MarketHolidayService;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -23,5 +24,11 @@ public class MarketHolidayController {
   public List<MarketHolidayDto> getHolidays() {
     log.info("Request to get all market holidays");
     return marketHolidayService.getHolidays();
+  }
+
+  @GetMapping("/markets/special-sessions")
+  public List<MarketStatusDto> getSpecialSessions() {
+    log.info("Request to get all special trading sessions");
+    return marketHolidayService.getSpecialSessions();
   }
 }

@@ -1,7 +1,9 @@
 package com.alphaflow.engine.services;
 
 import com.alphaflow.persistence.entities.MarketHoliday;
+import com.alphaflow.persistence.entities.SpecialTradingSession;
 import com.alphaflow.persistence.repositories.MarketHolidayRepository;
+import com.alphaflow.persistence.repositories.SpecialTradingSessionRepository;
 import jakarta.annotation.PostConstruct;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -27,36 +29,34 @@ public class TradingCalendarService {
   private static final Lock HOLIDAY_LOCK = new ReentrantLock();
   private static final Set<LocalDate> HOLIDAYS = new HashSet<>();
   private static final Map<LocalDate, String> HOLIDAY_NAMES = new HashMap<>();
+  private static final Map<LocalDate, SpecialTradingSession> SPECIAL_SESSIONS = new HashMap<>();
   private static Boolean tradingDayOverride = null;
 
   private final MarketHolidayRepository marketHolidayRepository;
+  private final SpecialTradingSessionRepository specialTradingSessionRepository;
 
-  public TradingCalendarService(MarketHolidayRepository marketHolidayRepository) {
+  public TradingCalendarService(
+      MarketHolidayRepository marketHolidayRepository,
+      SpecialTradingSessionRepository specialTradingSessionRepository) {
     this.marketHolidayRepository = marketHolidayRepository;
-    if (marketHolidayRepository != null) {
-      loadHolidays();
-    } else {
-      clearHolidays();
-    }
+    this.specialTradingSessionRepository = specialTradingSessionRepository;
+    loadCalendarData();
   }
 
   @PostConstruct
   public void initializeHolidays() {
-    if (marketHolidayRepository != null) {
-      loadHolidays();
-    } else {
-      clearHolidays();
-    }
+    loadCalendarData();
   }
 
-  public final void loadHolidays() {
+  public final void loadCalendarData() {
     HOLIDAY_LOCK.lock();
     try {
+      HOLIDAYS.clear();
+      HOLIDAY_NAMES.clear();
+      SPECIAL_SESSIONS.clear();
+
       if (marketHolidayRepository != null) {
         List<MarketHoliday> holidayList = marketHolidayRepository.findAllByOrderByHolidayDateAsc();
-        HOLIDAYS.clear();
-        HOLIDAY_NAMES.clear();
-
         for (MarketHoliday holiday : holidayList) {
           HOLIDAYS.add(holiday.getHolidayDate());
           HOLIDAY_NAMES.put(holiday.getHolidayDate(), holiday.getName());
@@ -64,8 +64,20 @@ public class TradingCalendarService {
         log.info(
             "Loaded {} market holidays into TradingCalendarService cache.", holidayList.size());
       } else {
-        log.debug("MarketHolidayRepository is null; clearing cached holidays.");
-        clearHolidays();
+        log.debug("MarketHolidayRepository is null; skipping holiday cache load.");
+      }
+
+      if (specialTradingSessionRepository != null) {
+        List<SpecialTradingSession> sessionList =
+            specialTradingSessionRepository.findAllByOrderBySessionDateAsc();
+        for (SpecialTradingSession session : sessionList) {
+          SPECIAL_SESSIONS.put(session.getSessionDate(), session);
+        }
+        log.info(
+            "Loaded {} special trading sessions into TradingCalendarService cache.",
+            sessionList.size());
+      } else {
+        log.debug("SpecialTradingSessionRepository is null; skipping special session cache load.");
       }
     } finally {
       HOLIDAY_LOCK.unlock();
@@ -77,6 +89,7 @@ public class TradingCalendarService {
     try {
       HOLIDAYS.clear();
       HOLIDAY_NAMES.clear();
+      SPECIAL_SESSIONS.clear();
       tradingDayOverride = null;
     } finally {
       HOLIDAY_LOCK.unlock();
@@ -107,6 +120,21 @@ public class TradingCalendarService {
     }
   }
 
+  public static void setSpecialSessions(List<SpecialTradingSession> sessions) {
+    HOLIDAY_LOCK.lock();
+    try {
+      SPECIAL_SESSIONS.clear();
+      if (sessions != null) {
+        for (SpecialTradingSession session : sessions) {
+          SPECIAL_SESSIONS.put(session.getSessionDate(), session);
+        }
+        log.debug("Set {} custom special sessions in TradingCalendarService.", sessions.size());
+      }
+    } finally {
+      HOLIDAY_LOCK.unlock();
+    }
+  }
+
   public static Set<LocalDate> getHolidays() {
     return Set.copyOf(HOLIDAYS);
   }
@@ -115,9 +143,34 @@ public class TradingCalendarService {
     return Optional.ofNullable(HOLIDAY_NAMES.get(date));
   }
 
+  public static Optional<SpecialTradingSession> getSpecialSession(LocalDate date) {
+    return Optional.ofNullable(SPECIAL_SESSIONS.get(date));
+  }
+
+  public static LocalTime getSessionStartTime(LocalDate date, LocalTime defaultStartTime) {
+    SpecialTradingSession specialSession = SPECIAL_SESSIONS.get(date);
+    if (specialSession != null) {
+      return specialSession.getSessionStartTime();
+    } else {
+      return defaultStartTime;
+    }
+  }
+
+  public static LocalTime getSessionEndTime(LocalDate date, LocalTime defaultEndTime) {
+    SpecialTradingSession specialSession = SPECIAL_SESSIONS.get(date);
+    if (specialSession != null) {
+      return specialSession.getSessionEndTime();
+    } else {
+      return defaultEndTime;
+    }
+  }
+
   public static boolean isTradingDay(LocalDate date) {
     if (tradingDayOverride != null) {
       return tradingDayOverride;
+    }
+    if (SPECIAL_SESSIONS.containsKey(date)) {
+      return true;
     }
     DayOfWeek dayOfWeek = date.getDayOfWeek();
     if (dayOfWeek != DayOfWeek.SATURDAY && dayOfWeek != DayOfWeek.SUNDAY) {
@@ -128,9 +181,12 @@ public class TradingCalendarService {
   }
 
   public static boolean isMarketSessionOpen(
-      ZonedDateTime currentMarketTime, LocalTime sessionStartTime, LocalTime sessionEndTime) {
+      ZonedDateTime currentMarketTime, LocalTime defaultStartTime, LocalTime defaultEndTime) {
+    LocalDate currentDate = currentMarketTime.toLocalDate();
     LocalTime currentTime = currentMarketTime.toLocalTime();
-    return isTradingDay(currentMarketTime.toLocalDate())
+    LocalTime sessionStartTime = getSessionStartTime(currentDate, defaultStartTime);
+    LocalTime sessionEndTime = getSessionEndTime(currentDate, defaultEndTime);
+    return isTradingDay(currentDate)
         && !currentTime.isBefore(sessionStartTime)
         && !currentTime.isAfter(sessionEndTime);
   }
@@ -144,10 +200,14 @@ public class TradingCalendarService {
   }
 
   public static OffsetDateTime getExpectedLatestCompletedCandleTime(
-      ZonedDateTime nowInMarket, LocalTime sessionStart, LocalTime sessionEnd, int candleMinutes) {
-    LocalTime lastCandleStartTime = sessionEnd.minusMinutes(candleMinutes);
+      ZonedDateTime nowInMarket,
+      LocalTime defaultSessionStart,
+      LocalTime defaultSessionEnd,
+      int candleMinutes) {
     LocalDate currentDate = nowInMarket.toLocalDate();
     LocalTime currentTime = nowInMarket.toLocalTime();
+    LocalTime sessionStart = getSessionStartTime(currentDate, defaultSessionStart);
+    LocalTime sessionEnd = getSessionEndTime(currentDate, defaultSessionEnd);
     LocalTime firstCandleEndTime = sessionStart.plusMinutes(candleMinutes);
 
     if (isTradingDay(currentDate) && !currentTime.isBefore(firstCandleEndTime)) {
@@ -158,6 +218,7 @@ public class TradingCalendarService {
             sessionStart.plusMinutes((completedCandleCount - 1) * candleMinutes);
         return currentDate.atTime(candleStartTime).atZone(nowInMarket.getZone()).toOffsetDateTime();
       } else {
+        LocalTime lastCandleStartTime = sessionEnd.minusMinutes(candleMinutes);
         return currentDate
             .atTime(lastCandleStartTime)
             .atZone(nowInMarket.getZone())
@@ -165,8 +226,10 @@ public class TradingCalendarService {
       }
     } else {
       LocalDate previousTradingDay = getPreviousTradingDay(currentDate);
+      LocalTime previousSessionEnd = getSessionEndTime(previousTradingDay, defaultSessionEnd);
+      LocalTime previousLastCandleStartTime = previousSessionEnd.minusMinutes(candleMinutes);
       return previousTradingDay
-          .atTime(lastCandleStartTime)
+          .atTime(previousLastCandleStartTime)
           .atZone(nowInMarket.getZone())
           .toOffsetDateTime();
     }

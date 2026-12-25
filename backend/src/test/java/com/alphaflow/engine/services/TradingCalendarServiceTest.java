@@ -7,7 +7,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.persistence.entities.MarketHoliday;
+import com.alphaflow.persistence.entities.SpecialTradingSession;
 import com.alphaflow.persistence.repositories.MarketHolidayRepository;
+import com.alphaflow.persistence.repositories.SpecialTradingSessionRepository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -23,10 +25,12 @@ class TradingCalendarServiceTest {
 
   private final ZoneId istZone = ZoneId.of("Asia/Kolkata");
   private MarketHolidayRepository marketHolidayRepository;
+  private SpecialTradingSessionRepository specialTradingSessionRepository;
 
   @BeforeEach
   void setUp() {
     marketHolidayRepository = mock(MarketHolidayRepository.class);
+    specialTradingSessionRepository = mock(SpecialTradingSessionRepository.class);
 
     List<MarketHoliday> holidays =
         List.of(
@@ -46,17 +50,38 @@ class TradingCalendarServiceTest {
                 .name("Mahatma Gandhi Jayanti")
                 .build());
 
-    when(marketHolidayRepository.findAllByOrderByHolidayDateAsc()).thenReturn(holidays);
+    List<SpecialTradingSession> specialSessions =
+        List.of(
+            SpecialTradingSession.builder()
+                .country("IN")
+                .sessionDate(LocalDate.of(2024, 11, 1))
+                .sessionName("Diwali Muhurat Trading")
+                .sessionStartTime(LocalTime.of(18, 0))
+                .sessionEndTime(LocalTime.of(19, 0))
+                .build(),
+            SpecialTradingSession.builder()
+                .country("IN")
+                .sessionDate(LocalDate.of(2026, 11, 8))
+                .sessionName("Diwali Muhurat Trading")
+                .sessionStartTime(LocalTime.of(14, 20))
+                .sessionEndTime(LocalTime.of(15, 30))
+                .build());
 
-    TradingCalendarService calendar = new TradingCalendarService(marketHolidayRepository);
+    when(marketHolidayRepository.findAllByOrderByHolidayDateAsc()).thenReturn(holidays);
+    when(specialTradingSessionRepository.findAllByOrderBySessionDateAsc())
+        .thenReturn(specialSessions);
+
+    TradingCalendarService calendar =
+        new TradingCalendarService(marketHolidayRepository, specialTradingSessionRepository);
     calendar.initializeHolidays();
   }
 
   @Test
-  void testNullMarketConfig() {
-    TradingCalendarService calendar = new TradingCalendarService(null);
+  void testNullRepositories() {
+    TradingCalendarService calendar = new TradingCalendarService(null, null);
     calendar.initializeHolidays();
     assertTrue(TradingCalendarService.getHolidays().isEmpty());
+    assertTrue(TradingCalendarService.getSpecialSession(LocalDate.of(2024, 11, 1)).isEmpty());
     setUp();
   }
 
@@ -97,13 +122,49 @@ class TradingCalendarServiceTest {
   }
 
   @Test
+  void testSetSpecialSessionsAndGetters() {
+    SpecialTradingSession budgetSession =
+        SpecialTradingSession.builder()
+            .country("IN")
+            .sessionDate(LocalDate.of(2025, 2, 1))
+            .sessionName("Union Budget Special Session")
+            .sessionStartTime(LocalTime.of(9, 15))
+            .sessionEndTime(LocalTime.of(15, 30))
+            .build();
+    TradingCalendarService.setSpecialSessions(List.of(budgetSession));
+
+    assertEquals(
+        Optional.of(budgetSession),
+        TradingCalendarService.getSpecialSession(LocalDate.of(2025, 2, 1)));
+    assertEquals(
+        LocalTime.of(9, 15),
+        TradingCalendarService.getSessionStartTime(LocalDate.of(2025, 2, 1), LocalTime.of(10, 0)));
+    assertEquals(
+        LocalTime.of(15, 30),
+        TradingCalendarService.getSessionEndTime(LocalDate.of(2025, 2, 1), LocalTime.of(14, 0)));
+
+    TradingCalendarService.setSpecialSessions(null);
+    assertTrue(TradingCalendarService.getSpecialSession(LocalDate.of(2025, 2, 1)).isEmpty());
+    assertEquals(
+        LocalTime.of(9, 15),
+        TradingCalendarService.getSessionStartTime(LocalDate.of(2026, 10, 7), LocalTime.of(9, 15)));
+    assertEquals(
+        LocalTime.of(15, 30),
+        TradingCalendarService.getSessionEndTime(LocalDate.of(2026, 10, 7), LocalTime.of(15, 30)));
+    setUp();
+  }
+
+  @Test
   void testIsTradingDay() {
     // Normal Wednesday
     assertTrue(TradingCalendarService.isTradingDay(LocalDate.of(2026, 10, 7)));
 
-    // Saturday & Sunday
+    // Saturday & Sunday (without special session)
     assertFalse(TradingCalendarService.isTradingDay(LocalDate.of(2026, 10, 10)));
     assertFalse(TradingCalendarService.isTradingDay(LocalDate.of(2026, 10, 11)));
+
+    // Sunday with special session (2026-11-08 Diwali Muhurat Trading)
+    assertTrue(TradingCalendarService.isTradingDay(LocalDate.of(2026, 11, 8)));
 
     // Indian holiday (Republic Day)
     assertFalse(TradingCalendarService.isTradingDay(LocalDate.of(2026, 1, 26)));
@@ -138,6 +199,16 @@ class TradingCalendarServiceTest {
     ZonedDateTime holidayTime =
         ZonedDateTime.of(LocalDate.of(2026, 1, 26), LocalTime.of(11, 0), istZone);
     assertFalse(TradingCalendarService.isMarketSessionOpen(holidayTime, start, end));
+
+    // During evening Muhurat special session (2024-11-01 18:00 - 19:00 IST)
+    ZonedDateTime muhuratOpen =
+        ZonedDateTime.of(LocalDate.of(2024, 11, 1), LocalTime.of(18, 30), istZone);
+    assertTrue(TradingCalendarService.isMarketSessionOpen(muhuratOpen, start, end));
+
+    // Before evening Muhurat special session (during normal daytime hours -> closed)
+    ZonedDateTime muhuratDaytimeClosed =
+        ZonedDateTime.of(LocalDate.of(2024, 11, 1), LocalTime.of(11, 0), istZone);
+    assertFalse(TradingCalendarService.isMarketSessionOpen(muhuratDaytimeClosed, start, end));
   }
 
   @Test
@@ -157,6 +228,11 @@ class TradingCalendarServiceTest {
         LocalDate.of(2026, 10, 9),
         TradingCalendarService.getPreviousTradingDay(LocalDate.of(2026, 10, 12)));
 
+    // Monday 2026-11-09 -> Sunday 2026-11-08 (because Sunday has Muhurat special session)
+    assertEquals(
+        LocalDate.of(2026, 11, 8),
+        TradingCalendarService.getPreviousTradingDay(LocalDate.of(2026, 11, 9)));
+
     // Day after India holiday (Tuesday 2026-01-27 after Republic Day Monday 2026-01-26) -> Friday
     // 2026-01-23
     assertEquals(
@@ -169,6 +245,14 @@ class TradingCalendarServiceTest {
     LocalTime sessionStart = LocalTime.of(9, 15);
     LocalTime sessionEnd = LocalTime.of(15, 30);
     int candleMinutes = 15;
+
+    // Wednesday 09:20:00 (before first candle 09:30) -> previous Tuesday 15:15 candle
+    ZonedDateTime nowAt0920 =
+        ZonedDateTime.of(LocalDate.of(2026, 10, 7), LocalTime.of(9, 20), istZone);
+    assertEquals(
+        LocalDate.of(2026, 10, 6).atTime(15, 15).atZone(istZone).toOffsetDateTime(),
+        TradingCalendarService.getExpectedLatestCompletedCandleTime(
+            nowAt0920, sessionStart, sessionEnd, candleMinutes));
 
     // Wednesday 09:30:00 -> 09:15 candle completed
     ZonedDateTime nowAt0930 =
@@ -193,5 +277,29 @@ class TradingCalendarServiceTest {
         LocalDate.of(2026, 10, 9).atTime(15, 15).atZone(istZone).toOffsetDateTime(),
         TradingCalendarService.getExpectedLatestCompletedCandleTime(
             saturday, sessionStart, sessionEnd, candleMinutes));
+
+    // During Muhurat special session (2024-11-01 18:30 -> 18:15 candle)
+    ZonedDateTime muhurat1830 =
+        ZonedDateTime.of(LocalDate.of(2024, 11, 1), LocalTime.of(18, 30), istZone);
+    assertEquals(
+        LocalDate.of(2024, 11, 1).atTime(18, 15).atZone(istZone).toOffsetDateTime(),
+        TradingCalendarService.getExpectedLatestCompletedCandleTime(
+            muhurat1830, sessionStart, sessionEnd, candleMinutes));
+
+    // After Muhurat special session (2024-11-01 19:05 -> 18:45 candle)
+    ZonedDateTime muhurat1905 =
+        ZonedDateTime.of(LocalDate.of(2024, 11, 1), LocalTime.of(19, 5), istZone);
+    assertEquals(
+        LocalDate.of(2024, 11, 1).atTime(18, 45).atZone(istZone).toOffsetDateTime(),
+        TradingCalendarService.getExpectedLatestCompletedCandleTime(
+            muhurat1905, sessionStart, sessionEnd, candleMinutes));
+
+    // Day after Muhurat before market open (2024-11-02 09:00 -> previous day 18:45 candle)
+    ZonedDateTime dayAfterMuhurat =
+        ZonedDateTime.of(LocalDate.of(2024, 11, 2), LocalTime.of(9, 0), istZone);
+    assertEquals(
+        LocalDate.of(2024, 11, 1).atTime(18, 45).atZone(istZone).toOffsetDateTime(),
+        TradingCalendarService.getExpectedLatestCompletedCandleTime(
+            dayAfterMuhurat, sessionStart, sessionEnd, candleMinutes));
   }
 }

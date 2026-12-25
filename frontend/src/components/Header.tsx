@@ -1,11 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { TrendingUp, Clock, Calendar } from 'lucide-react';
-import { getCachedMarketHolidays, type MarketHoliday } from '../services/api';
+import {
+    getCachedMarketHolidays,
+    getCachedSpecialSessions,
+    type MarketHoliday,
+    type SpecialTradingSession,
+} from '../services/api';
 import { getMarketStatus } from '../utils/marketStatus';
 
 const Header: React.FC = () => {
     const [currentTime, setCurrentTime] = useState(new Date());
     const [holidays, setHolidays] = useState<MarketHoliday[]>([]);
+    const [specialSessions, setSpecialSessions] = useState<SpecialTradingSession[]>([]);
 
     useEffect(() => {
         const timer = setInterval(() => setCurrentTime(new Date()), 60_000);
@@ -23,12 +29,21 @@ const Header: React.FC = () => {
             .catch((error) => {
                 console.warn('Failed to load market holidays in header:', error);
             });
+        getCachedSpecialSessions()
+            .then((data) => {
+                if (isMounted) {
+                    setSpecialSessions(data);
+                }
+            })
+            .catch((error) => {
+                console.warn('Failed to load special trading sessions in header:', error);
+            });
         return () => {
             isMounted = false;
         };
     }, []);
 
-    const inStatus = getMarketStatus(currentTime, 'IN', holidays);
+    const inStatus = getMarketStatus(currentTime, 'IN', holidays, specialSessions);
 
     const formattedDate = currentTime.toLocaleDateString(undefined, {
         weekday: 'short',
@@ -43,6 +58,24 @@ const Header: React.FC = () => {
         hour12: true
     });
 
+    const badgeClasses = inStatus.isSpecialSession && inStatus.isOpen
+        ? 'bg-amber-950/40 border-amber-500/40 text-amber-300'
+        : inStatus.isOpen
+            ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+            : 'bg-rose-950/40 border-rose-500/40 text-rose-300';
+
+    const dotClasses = inStatus.isSpecialSession && inStatus.isOpen
+        ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)] animate-pulse'
+        : inStatus.isOpen
+            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse'
+            : 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]';
+
+    const badgeLabel = inStatus.isSpecialSession && inStatus.isOpen
+        ? `Special Session • ${inStatus.sessionName}`
+        : inStatus.isOpen
+            ? 'Market Open'
+            : 'Market Closed';
+
     return (
         <header className="bg-slate-900 text-white px-4 py-3 shadow-md flex items-center justify-between border-b border-slate-800 gap-3 flex-wrap">
             <div className="flex items-center gap-2">
@@ -52,22 +85,12 @@ const Header: React.FC = () => {
 
             <div className="flex items-center gap-3">
                 <div
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                        inStatus.isOpen
-                            ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
-                            : 'bg-rose-950/40 border-rose-500/40 text-rose-300'
-                    }`}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${badgeClasses}`}
                     id="market-status"
                     title={inStatus.holidayName ? `Holiday: ${inStatus.holidayName}` : inStatus.displayMessage}
                 >
-                    <span
-                        className={`w-2 h-2 rounded-full inline-block ${
-                            inStatus.isOpen
-                                ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse'
-                                : 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]'
-                        }`}
-                    />
-                    <span>{inStatus.isOpen ? 'Market Open' : 'Market Closed'}</span>
+                    <span className={`w-2 h-2 rounded-full inline-block ${dotClasses}`} />
+                    <span>{badgeLabel}</span>
                 </div>
 
                 <div className="flex items-center gap-3 bg-slate-950/70 border border-slate-800 px-3 py-1.5 rounded-lg shadow-inner">
