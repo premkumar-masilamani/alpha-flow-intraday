@@ -12,8 +12,6 @@ import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.engine.indicators.SuperTrendIndicator;
 import com.alphaflow.engine.indicators.utils.IndicatorRegistry;
-import com.alphaflow.persistence.dtos.DefinitionLatestPriceTime;
-import com.alphaflow.persistence.dtos.OhlcvProjection;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.Ticker;
@@ -41,30 +39,31 @@ class IntradayIndicatorCalculatorTest {
     IntradayIndicatorRepository indicatorRepository = mock(IntradayIndicatorRepository.class);
 
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
-    List<OhlcvProjection> rawBars = new ArrayList<>();
+    List<Object[]> rawBars = new ArrayList<>();
     OffsetDateTime start = OffsetDateTime.of(2026, 12, 17, 9, 15, 0, 0, IST);
     for (int i = 0; i < 10; i++) {
       BigDecimal base = BigDecimal.valueOf(24000 + i * 10L);
       rawBars.add(
-          new OhlcvProjection(
-              start.plusMinutes(i * 15L),
-              base,
-              base.add(BigDecimal.TEN),
-              base.subtract(BigDecimal.TEN),
-              base.add(BigDecimal.valueOf(5)),
-              BigDecimal.valueOf(100)));
+          new Object[] {
+            start.plusMinutes(i * 15L),
+            base,
+            base.add(BigDecimal.TEN),
+            base.subtract(BigDecimal.TEN),
+            base.add(BigDecimal.valueOf(5)),
+            BigDecimal.valueOf(100)
+          });
     }
 
-    OffsetDateTime latestPriceTime = rawBars.getLast().priceTime();
+    OffsetDateTime latestPriceTime = (OffsetDateTime) rawBars.getLast()[0];
     IntradayPrice latestPrice = IntradayPrice.builder().priceTime(latestPriceTime).build();
     when(priceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
             ticker, Timeframe._15M.getValue()))
         .thenReturn(Optional.of(latestPrice));
 
-    OffsetDateTime lastComputedTime = rawBars.get(6).priceTime();
+    OffsetDateTime lastComputedTime = (OffsetDateTime) rawBars.get(6)[0];
     when(indicatorRepository.findLatestPriceTimesByDefinition(
             eq(ticker), anyList(), eq(Timeframe._15M.getValue())))
-        .thenReturn(List.of(new DefinitionLatestPriceTime(1L, lastComputedTime)));
+        .thenReturn(List.<Object[]>of(new Object[] {1L, lastComputedTime}));
     when(priceRepository.findOhlcvSeries(ticker, Timeframe._15M.getValue())).thenReturn(rawBars);
 
     IndicatorDefinitionRepositoryHolder holder = new IndicatorDefinitionRepositoryHolder();
@@ -92,7 +91,7 @@ class IntradayIndicatorCalculatorTest {
         .thenReturn(Optional.of(IntradayPrice.builder().priceTime(latestTime).build()));
     when(indicatorRepository.findLatestPriceTimesByDefinition(
             eq(ticker), anyList(), eq(Timeframe._15M.getValue())))
-        .thenReturn(List.of(new DefinitionLatestPriceTime(1L, latestTime)));
+        .thenReturn(List.<Object[]>of(new Object[] {1L, latestTime}));
 
     IndicatorRegistry registry = new IndicatorRegistry(List.of(new SuperTrendIndicator()));
     TickerRepository tickerRepository = mock(TickerRepository.class);
