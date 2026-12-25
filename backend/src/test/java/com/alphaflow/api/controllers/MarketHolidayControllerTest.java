@@ -1,8 +1,6 @@
 package com.alphaflow.api.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -61,29 +59,5 @@ class MarketHolidayControllerTest {
     assertEquals(1, result.size());
     assertEquals("Diwali Muhurat Trading", result.getFirst().sessionName());
     verify(service).getSpecialSessions();
-  }
-
-  @Test
-  void testGetMarketStatus() {
-    MarketHolidayService service = mock(MarketHolidayService.class);
-    MarketStatusDto dto =
-        MarketStatusDto.builder()
-            .open(true)
-            .tradingDay(true)
-            .specialSession(true)
-            .sessionName("Diwali Muhurat Trading")
-            .sessionStartTime(LocalTime.of(18, 0))
-            .sessionEndTime(LocalTime.of(19, 0))
-            .build();
-
-    when(service.getMarketStatus(any())).thenReturn(dto);
-
-    MarketHolidayController controller = new MarketHolidayController(service);
-    MarketStatusDto result = controller.getMarketStatus();
-
-    assertTrue(result.open());
-    assertTrue(result.specialSession());
-    assertEquals("Diwali Muhurat Trading", result.sessionName());
-    verify(service).getMarketStatus(any());
   }
 }

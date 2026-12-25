@@ -3,8 +3,6 @@ package com.alphaflow.api.controllers;
 import com.alphaflow.api.dtos.MarketHolidayDto;
 import com.alphaflow.api.dtos.MarketStatusDto;
 import com.alphaflow.api.services.MarketHolidayService;
-import com.alphaflow.engine.configs.MarketConfig;
-import java.time.ZonedDateTime;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,11 +30,5 @@ public class MarketHolidayController {
   public List<MarketStatusDto> getSpecialSessions() {
     log.info("Request to get all special trading sessions");
     return marketHolidayService.getSpecialSessions();
-  }
-
-  @GetMapping("/markets/status")
-  public MarketStatusDto getMarketStatus() {
-    log.info("Request to get current market status");
-    return marketHolidayService.getMarketStatus(ZonedDateTime.now(MarketConfig.IST_ZONE));
   }
 }
