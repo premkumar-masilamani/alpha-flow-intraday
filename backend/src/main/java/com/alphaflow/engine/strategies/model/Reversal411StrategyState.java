@@ -23,12 +23,16 @@ public class Reversal411StrategyState {
   private int streakCount;
   private String matchedDirection;
   private String matchedPattern;
+  private String previousEntryDirection;
+  private String previousEntryPattern;
+  @Builder.Default private String exitSignal = "NONE";
   @Builder.Default private boolean notificationSent = false;
   private OffsetDateTime alertTimestamp;
 
   public Reversal411StrategyState(LocalDate sessionDate) {
     this.sessionDate = sessionDate;
     this.matchedDirection = "NONE";
+    this.exitSignal = "NONE";
     this.notificationSent = false;
   }
 
@@ -38,6 +42,7 @@ public class Reversal411StrategyState {
     this.dayOpen = dayOpen;
     this.priorDayColors = priorDayColors;
     this.matchedDirection = "NONE";
+    this.exitSignal = "NONE";
     this.notificationSent = false;
   }
 }
