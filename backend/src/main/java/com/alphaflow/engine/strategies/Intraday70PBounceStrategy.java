@@ -42,8 +42,6 @@ public class Intraday70PBounceStrategy implements Strategy {
   private static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
   private static final String DIRECTION_BEAR = "BEAR";
   private static final String DIRECTION_BULL = "BULL";
-  private static final String STATUS_OPEN = "OPEN";
-  private static final String STATUS_CLOSED = "CLOSED";
   private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
   private static final boolean REPLAY_ELIGIBLE = false;
   private static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
@@ -326,16 +324,13 @@ public class Intraday70PBounceStrategy implements Strategy {
                     .entryDate(sessionDate)
                     .direction(direction)
                     .entryPrice(entryPrice)
-                    .status(STATUS_OPEN)
                     .build());
 
     strategyRun.setEntryPrice(entryPrice);
     strategyRun.setExitDate(isClosed ? sessionDate : null);
     strategyRun.setExitPrice(exitPrice);
-    strategyRun.setStatus(isClosed ? STATUS_CLOSED : STATUS_OPEN);
     strategyRun.setNotification(notification);
     strategyRun.setState(serializedState);
-    strategyRun.setUpdatedAt(OffsetDateTime.now());
     strategyRunRepository.save(strategyRun);
   }
 

@@ -25,8 +25,8 @@ public interface StrategyRunRepository extends JpaRepository<StrategyRun, Long> 
       String strategyName, Ticker ticker);
 
   @EntityGraph(attributePaths = {"ticker"})
-  Optional<StrategyRun> findFirstByStrategyNameAndTickerAndStatusOrderByEntryDateDesc(
-      String strategyName, Ticker ticker, String status);
+  Optional<StrategyRun> findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+      String strategyName, Ticker ticker);
 
   @EntityGraph(attributePaths = {"ticker"})
   Optional<StrategyRun> findByStrategyNameAndTickerAndEntryDateAndDirection(

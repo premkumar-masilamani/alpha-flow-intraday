@@ -151,7 +151,7 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("LONG", runCaptor.getValue().getDirection());
     assertEquals("6R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
     assertEquals(
         List.of("G", "R", "R", "R", "R", "R", "R"),
@@ -177,7 +177,7 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("SHORT", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("SHORT", runCaptor.getValue().getDirection());
     assertEquals("4G -> 1R -> 1G", runCaptor.getValue().getState().get("matchedPattern"));
   }
 
@@ -223,7 +223,6 @@ class Reversal411StrategyTest {
             .entryDate(today)
             .direction("LONG")
             .entryPrice(new BigDecimal("98.00"))
-            .status("OPEN")
             .notification(true)
             .state(existingStateMap)
             .build();
@@ -248,7 +247,6 @@ class Reversal411StrategyTest {
             .direction("LONG")
             .entryPrice(new BigDecimal("98.00"))
             .exitPrice(new BigDecimal("102.00"))
-            .status("CLOSED")
             .notification(true)
             .state(existingStateMap)
             .build();
@@ -270,7 +268,6 @@ class Reversal411StrategyTest {
             .entryDate(nextDay)
             .direction("LONG")
             .entryPrice(new BigDecimal("98.00"))
-            .status("OPEN")
             .notification(false)
             .state(Map.of())
             .build();
@@ -389,7 +386,7 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertFalse(runCaptor.getValue().getNotification());
-    assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("LONG", runCaptor.getValue().getDirection());
     assertEquals("5R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
   }
 
@@ -562,12 +559,12 @@ class Reversal411StrategyTest {
             .entryDate(day6)
             .direction("LONG")
             .entryPrice(new BigDecimal("99.00"))
-            .status("OPEN")
             .notification(false)
             .state(new java.util.HashMap<>())
             .build();
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerAndStatusOrderByEntryDateDesc(
-            "REVERSAL_4_1_1", stockTicker, "OPEN"))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", stockTicker))
         .thenReturn(Optional.of(stockOpenRun));
 
     // Day 7: Red -> EXIT_LONG_SL
@@ -595,12 +592,12 @@ class Reversal411StrategyTest {
             .entryDate(day6)
             .direction("SHORT")
             .entryPrice(new BigDecimal("101.00"))
-            .status("OPEN")
             .notification(false)
             .state(new java.util.HashMap<>())
             .build();
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerAndStatusOrderByEntryDateDesc(
-            "REVERSAL_4_1_1", indexTicker, "OPEN"))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", indexTicker))
         .thenReturn(Optional.of(indexOpenRun));
     strategy.replaySession(
         indexTicker,
@@ -617,12 +614,11 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(4)).save(runCaptor.capture());
     assertEquals("LONG", runCaptor.getAllValues().get(0).getDirection());
-    assertEquals("OPEN", runCaptor.getAllValues().get(0).getStatus());
     assertEquals("EXIT_LONG_SL", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
-    assertEquals("CLOSED", runCaptor.getAllValues().get(1).getStatus());
+    assertEquals(day7, runCaptor.getAllValues().get(1).getExitDate());
     assertEquals("SHORT", runCaptor.getAllValues().get(2).getDirection());
     assertEquals("EXIT_SHORT_SL", runCaptor.getAllValues().get(3).getState().get("exitSignal"));
-    assertEquals("CLOSED", runCaptor.getAllValues().get(3).getStatus());
+    assertEquals(day7, runCaptor.getAllValues().get(3).getExitDate());
   }
 
   @Test
@@ -675,12 +671,12 @@ class Reversal411StrategyTest {
             .entryDate(day6)
             .direction("LONG")
             .entryPrice(new BigDecimal("99.00"))
-            .status("OPEN")
             .notification(false)
             .state(new java.util.HashMap<>())
             .build();
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerAndStatusOrderByEntryDateDesc(
-            "REVERSAL_4_1_1", stockTicker, "OPEN"))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", stockTicker))
         .thenReturn(Optional.of(openRun));
 
     // Day 7: Green -> stays open (no intermediate row saved)
@@ -700,10 +696,8 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(2)).save(runCaptor.capture());
     assertEquals("LONG", runCaptor.getAllValues().get(0).getDirection());
-    assertEquals("OPEN", runCaptor.getAllValues().get(0).getStatus());
     assertEquals(day6, runCaptor.getAllValues().get(1).getEntryDate());
     assertEquals(day8, runCaptor.getAllValues().get(1).getExitDate());
-    assertEquals("CLOSED", runCaptor.getAllValues().get(1).getStatus());
     assertEquals("EXIT_LONG_TP", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
   }
 
@@ -718,7 +712,6 @@ class Reversal411StrategyTest {
             .entryDate(day6)
             .direction("LONG")
             .entryPrice(new BigDecimal("99.00"))
-            .status("OPEN")
             .build();
     when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDateAndDirection(
             "REVERSAL_4_1_1", stockTicker, day6, "LONG"))
@@ -735,8 +728,9 @@ class Reversal411StrategyTest {
   private void mockPreviousRun(
       Ticker ticker, LocalDate previousDate, String matchedDirection, String matchedPattern) {
     if ("NONE".equals(matchedDirection)) {
-      when(strategyRunRepository.findFirstByStrategyNameAndTickerAndStatusOrderByEntryDateDesc(
-              "REVERSAL_4_1_1", ticker, "OPEN"))
+      when(strategyRunRepository
+              .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                  "REVERSAL_4_1_1", ticker))
           .thenReturn(Optional.empty());
       return;
     }
@@ -747,21 +741,12 @@ class Reversal411StrategyTest {
             .entryDate(previousDate)
             .direction(matchedDirection)
             .entryPrice(new BigDecimal("100.00"))
-            .status("OPEN")
             .notification(false)
-            .state(
-                Map.of(
-                    "sessionDate",
-                    previousDate.toString(),
-                    "matchedDirection",
-                    matchedDirection,
-                    "matchedPattern",
-                    matchedPattern != null ? matchedPattern : "",
-                    "exitSignal",
-                    "NONE"))
+            .state(Map.of("matchedPattern", matchedPattern != null ? matchedPattern : ""))
             .build();
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerAndStatusOrderByEntryDateDesc(
-            "REVERSAL_4_1_1", ticker, "OPEN"))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", ticker))
         .thenReturn(Optional.of(previousRun));
   }
 

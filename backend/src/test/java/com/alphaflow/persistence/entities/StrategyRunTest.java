@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +27,6 @@ class StrategyRunTest {
     LocalDate exitDate = LocalDate.of(2026, 11, 20);
     BigDecimal entryPrice = new BigDecimal("24750.0000");
     BigDecimal exitPrice = new BigDecimal("24820.0000");
-    OffsetDateTime now = OffsetDateTime.now();
     Map<String, Object> state =
         Map.of(
             "breachTime", "2026-11-20T10:00:00+05:30",
@@ -45,10 +43,8 @@ class StrategyRunTest {
             .direction("BEAR")
             .entryPrice(entryPrice)
             .exitPrice(exitPrice)
-            .status("CLOSED")
             .notification(true)
             .state(state)
-            .updatedAt(now)
             .build();
 
     assertEquals(100L, run.getStrategyRunId());
@@ -59,10 +55,8 @@ class StrategyRunTest {
     assertEquals("BEAR", run.getDirection());
     assertEquals(entryPrice, run.getEntryPrice());
     assertEquals(exitPrice, run.getExitPrice());
-    assertEquals("CLOSED", run.getStatus());
     assertTrue(run.getNotification());
     assertEquals(state, run.getState());
-    assertEquals(now, run.getUpdatedAt());
     assertNotNull(run.toString());
   }
 

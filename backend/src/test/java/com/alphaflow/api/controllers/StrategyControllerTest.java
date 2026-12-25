@@ -48,7 +48,6 @@ class StrategyControllerTest {
             .entryDate(LocalDate.of(2026, 12, 24))
             .direction("LONG")
             .entryPrice(new BigDecimal("1250.5000"))
-            .status("OPEN")
             .notification(true)
             .state(Map.of("matchedDirection", "LONG"))
             .build();

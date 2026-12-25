@@ -9,10 +9,8 @@ CREATE TABLE IF NOT EXISTS strategy_runs (
     direction VARCHAR(10) NOT NULL,
     entry_price NUMERIC(18, 4) NOT NULL,
     exit_price NUMERIC(18, 4) NULL,
-    status VARCHAR(10) NOT NULL,
     notification BOOLEAN NOT NULL DEFAULT false,
     state JSONB NOT NULL DEFAULT '{}'::jsonb,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uk_strategy_runs_trade UNIQUE (strategy_name, ticker_id, entry_date, direction)
 );
 
@@ -21,7 +19,7 @@ CREATE INDEX IF NOT EXISTS idx_strategy_runs_lookup
 
 CREATE INDEX IF NOT EXISTS idx_strategy_runs_open
     ON strategy_runs (strategy_name, ticker_id)
-    WHERE status = 'OPEN';
+    WHERE exit_date IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_strategy_runs_state
     ON strategy_runs USING gin (state);

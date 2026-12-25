@@ -62,14 +62,11 @@ describe('StrategiesView Component', () => {
           direction: 'LONG',
           entryPrice: 1250.5,
           exitPrice: null,
-          status: 'OPEN',
           notification: true,
           state: {
-            matchedDirection: 'LONG',
-            streakCount: 4,
+            matchedPattern: '4R -> 1G -> 1R',
             priorDayColors: ['R', 'R', 'R', 'R', 'G'],
           },
-          updatedAt: '2026-12-24T15:20:00+05:30',
         },
       ],
       page: 0,
@@ -88,9 +85,8 @@ describe('StrategiesView Component', () => {
     expect(screen.getByText('Entry Date')).toBeInTheDocument();
     expect(screen.getByText('Exit Date')).toBeInTheDocument();
     expect(screen.getByText('1250.50')).toBeInTheDocument();
-    expect(screen.getByText('OPEN')).toBeInTheDocument();
-    expect(screen.getByText('matchedDirection')).toBeInTheDocument();
-    expect(screen.getAllByText('LONG').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('matchedPattern')).toBeInTheDocument();
+    expect(screen.getByText('LONG')).toBeInTheDocument();
     expect(screen.getByText('R, R, R, R, G')).toBeInTheDocument();
     expect(screen.getByText('Sent')).toBeInTheDocument();
   });
@@ -135,10 +131,8 @@ describe('StrategiesView Component', () => {
             direction: 'BEAR',
             entryPrice: 24150.25,
             exitPrice: 24090.5,
-            status: 'CLOSED',
             notification: false,
             state: { entryTime: '2026-12-24T10:15:00+05:30' },
-            updatedAt: '2026-12-24T15:16:00+05:30',
           },
         ],
         page: 0,

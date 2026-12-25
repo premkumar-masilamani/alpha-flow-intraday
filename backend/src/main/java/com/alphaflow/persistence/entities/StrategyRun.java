@@ -11,7 +11,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.AllArgsConstructor;
@@ -63,9 +62,6 @@ public class StrategyRun {
   @Column(name = "exit_price", precision = 18, scale = 4)
   private BigDecimal exitPrice;
 
-  @Column(name = "status", nullable = false, length = 10)
-  private String status;
-
   @Column(name = "notification", nullable = false)
   @Builder.Default
   private Boolean notification = false;
@@ -74,8 +70,4 @@ public class StrategyRun {
   @Column(name = "state", columnDefinition = "jsonb", nullable = false)
   @Builder.Default
   private Map<String, Object> state = new HashMap<>();
-
-  @Column(name = "updated_at", nullable = false)
-  @Builder.Default
-  private OffsetDateTime updatedAt = OffsetDateTime.now();
 }

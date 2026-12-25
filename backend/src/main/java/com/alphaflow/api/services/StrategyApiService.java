@@ -133,10 +133,8 @@ public class StrategyApiService {
         .direction(strategyRun.getDirection())
         .entryPrice(strategyRun.getEntryPrice())
         .exitPrice(strategyRun.getExitPrice())
-        .status(strategyRun.getStatus())
         .notification(strategyRun.getNotification())
         .state(strategyRun.getState())
-        .updatedAt(strategyRun.getUpdatedAt())
         .build();
   }
 }

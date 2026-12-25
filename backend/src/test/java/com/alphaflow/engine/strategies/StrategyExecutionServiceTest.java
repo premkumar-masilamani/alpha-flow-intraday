@@ -159,8 +159,6 @@ class StrategyExecutionServiceTest {
             .direction("LONG")
             .entryPrice(new BigDecimal("24000"))
             .exitPrice(new BigDecimal("24150"))
-            .status("CLOSED")
-            .updatedAt(OffsetDateTime.now())
             .build();
 
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
@@ -203,8 +201,6 @@ class StrategyExecutionServiceTest {
             .entryDate(entryDate)
             .direction("LONG")
             .entryPrice(new BigDecimal("24000"))
-            .status("OPEN")
-            .updatedAt(OffsetDateTime.now())
             .build();
 
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));

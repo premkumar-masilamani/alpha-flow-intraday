@@ -26,20 +26,6 @@ const formatStateValue = (value: unknown): string => {
   return String(value);
 };
 
-const formatTimestamp = (isoString: string): string => {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
-  }
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
 const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
   const [strategies, setStrategies] = useState<StrategySummary[]>([]);
   const [selectedStrategy, setSelectedStrategy] = useState<{ ticker: string; name: string } | null>(
@@ -352,7 +338,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                 </h3>
                 {selectedRun && (
                   <span className="text-xs font-mono text-blue-400">
-                    {selectedRun.entryDate} → {selectedRun.exitDate ?? 'OPEN'}
+                    {selectedRun.entryDate} → {selectedRun.exitDate ?? 'Open'}
                   </span>
                 )}
               </div>
@@ -372,10 +358,6 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                     </thead>
                     <tbody className="divide-y divide-slate-800/70">
                       <tr className="hover:bg-slate-800/30">
-                        <td className="px-4 py-2 font-mono text-slate-300">status</td>
-                        <td className="px-4 py-2 font-mono text-white">{selectedRun.status}</td>
-                      </tr>
-                      <tr className="hover:bg-slate-800/30">
                         <td className="px-4 py-2 font-mono text-slate-300">notification</td>
                         <td className="px-4 py-2 font-mono text-white">
                           {selectedRun.notification ? (
@@ -386,12 +368,6 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                           ) : (
                             '—'
                           )}
-                        </td>
-                      </tr>
-                      <tr className="hover:bg-slate-800/30">
-                        <td className="px-4 py-2 font-mono text-slate-300">updatedAt</td>
-                        <td className="px-4 py-2 font-mono text-white">
-                          {formatTimestamp(selectedRun.updatedAt)}
                         </td>
                       </tr>
                       {stateEntries.map(([key, value]) => (

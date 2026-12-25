@@ -17,8 +17,6 @@ import com.alphaflow.persistence.enums.TickerType;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -79,7 +77,6 @@ class StrategyApiServiceTest {
             .entryDate(latestDate)
             .direction("LONG")
             .entryPrice(new BigDecimal("1200.0000"))
-            .status("OPEN")
             .build();
 
     when(strategyRunRepository.countByStrategyNameAndTicker("REVERSAL_4_1_1", relianceTicker))
@@ -121,7 +118,6 @@ class StrategyApiServiceTest {
     LocalDate exitDate = LocalDate.of(2026, 12, 24);
     BigDecimal entryPrice = new BigDecimal("1250.0000");
     BigDecimal exitPrice = new BigDecimal("1290.0000");
-    OffsetDateTime updatedAt = OffsetDateTime.of(2026, 12, 24, 15, 20, 0, 0, ZoneOffset.UTC);
     StrategyRun run =
         StrategyRun.builder()
             .strategyRunId(101L)
@@ -132,10 +128,8 @@ class StrategyApiServiceTest {
             .direction("LONG")
             .entryPrice(entryPrice)
             .exitPrice(exitPrice)
-            .status("CLOSED")
             .notification(true)
-            .state(Map.of("matchedDirection", "LONG", "streakCount", 4))
-            .updatedAt(updatedAt)
+            .state(Map.of("matchedPattern", "4R -> 1G -> 1R"))
             .build();
 
     PageRequest pageable = PageRequest.of(0, 50);
@@ -161,10 +155,8 @@ class StrategyApiServiceTest {
     assertEquals("LONG", result.content().getFirst().direction());
     assertEquals(entryPrice, result.content().getFirst().entryPrice());
     assertEquals(exitPrice, result.content().getFirst().exitPrice());
-    assertEquals("CLOSED", result.content().getFirst().status());
     assertTrue(result.content().getFirst().notification());
-    assertEquals("LONG", result.content().getFirst().state().get("matchedDirection"));
-    assertEquals(updatedAt, result.content().getFirst().updatedAt());
+    assertEquals("4R -> 1G -> 1R", result.content().getFirst().state().get("matchedPattern"));
   }
 
   @Test

@@ -30,7 +30,7 @@ public class Reversal411StrategyState {
   @Builder.Default private int positionAgeDays = 0;
   @Builder.Default private String exitSignal = "NONE";
   @Builder.Default private boolean notificationSent = false;
-  private OffsetDateTime alertTimestamp;
+  private OffsetDateTime notificationTimestamp;
 
   public Reversal411StrategyState(LocalDate sessionDate) {
     this.sessionDate = sessionDate;

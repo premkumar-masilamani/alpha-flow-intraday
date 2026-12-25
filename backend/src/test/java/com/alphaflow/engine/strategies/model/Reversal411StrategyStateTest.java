@@ -32,7 +32,7 @@ class Reversal411StrategyStateTest {
     state.setPositionAgeDays(2);
     state.setExitSignal("EXIT_LONG_SL");
     state.setNotificationSent(true);
-    state.setAlertTimestamp(timestamp);
+    state.setNotificationTimestamp(timestamp);
 
     assertEquals(date, state.getSessionDate());
     assertEquals(new BigDecimal("100.00"), state.getDayOpen());
@@ -45,7 +45,7 @@ class Reversal411StrategyStateTest {
     assertEquals(2, state.getPositionAgeDays());
     assertEquals("EXIT_LONG_SL", state.getExitSignal());
     assertTrue(state.isNotificationSent());
-    assertEquals(timestamp, state.getAlertTimestamp());
+    assertEquals(timestamp, state.getNotificationTimestamp());
   }
 
   @Test

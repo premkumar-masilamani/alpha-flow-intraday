@@ -371,10 +371,8 @@ export interface StrategyRun {
   direction: string;
   entryPrice: number;
   exitPrice: number | null;
-  status: string;
   notification: boolean;
   state: Record<string, unknown>;
-  updatedAt: string;
 }
 
 export interface StrategyRunPage {

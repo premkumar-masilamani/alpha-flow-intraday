@@ -714,7 +714,6 @@ class Intraday70PBounceStrategyTest {
     assertEquals(sessionDate, lastBullRun.getExitDate());
     assertEquals(new BigDecimal("24530.00"), lastBullRun.getEntryPrice());
     assertEquals(new BigDecimal("24400.00"), lastBullRun.getExitPrice());
-    assertEquals("CLOSED", lastBullRun.getStatus());
     assertNotNull(lastBullRun.getState().get("entryTime"));
     assertNotNull(lastBullRun.getState().get("exitTime"));
 
