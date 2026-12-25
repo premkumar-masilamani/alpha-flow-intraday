@@ -331,7 +331,15 @@ class Reversal411StrategyTest {
 
     strategy.replaySession(stockTicker, sessionDate, sessionCandles);
 
+    LocalDate nextSessionDate = sessionDate.plusDays(1);
+    List<IntradayPrice> nextSessionCandles =
+        List.of(buildCandle(stockTicker, nextSessionDate, LocalTime.of(9, 15), "98.00", "99.00"));
+    strategy.replaySession(stockTicker, nextSessionDate, nextSessionCandles);
+
     verifyNoInteractions(notificationService);
+    verify(intradayPriceRepository, times(1))
+        .findLatestByTickerAndTimeframeAndEndDate(
+            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any());
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertFalse(runCaptor.getValue().getNotification());
@@ -353,6 +361,14 @@ class Reversal411StrategyTest {
         stockTicker,
         sessionDate,
         List.of(buildCandle(stockTicker, sessionDate, LocalTime.of(9, 15), "100.00", "99.00")));
+
+    // Second replay when stateMap already has an entry with null priorDayColors
+    LocalDate nextDate = sessionDate.plusDays(1);
+    strategy.execute(stockTicker, buildQuote(stockTicker, nextDate, LocalTime.of(15, 20), "99.00"));
+    strategy.replaySession(
+        stockTicker,
+        nextDate,
+        List.of(buildCandle(stockTicker, nextDate, LocalTime.of(9, 15), "99.00", "98.00")));
 
     verifyNoInteractions(notificationService);
   }

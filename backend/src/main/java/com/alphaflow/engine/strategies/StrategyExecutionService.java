@@ -17,6 +17,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,8 @@ public class StrategyExecutionService {
   private final StrategyRunRepository strategyRunRepository;
   private final LiveQuoteRepository liveQuoteRepository;
   private final List<Strategy> strategies;
+
+  @Autowired @Lazy private StrategyExecutionService self;
 
   public StrategyExecutionService(
       TickerRepository tickerRepository,
@@ -60,18 +64,19 @@ public class StrategyExecutionService {
     }
   }
 
-  @Transactional
   public void runAllStrategiesOnStartup() {
     log.info("Starting startup execution of all trading strategies across active tickers...");
+    StrategyExecutionService proxy = (self != null) ? self : this;
     List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
     for (Strategy strategy : strategies) {
       for (Ticker ticker : activeTickers) {
-        runStrategyForTicker(strategy, ticker);
+        proxy.runStrategyForTicker(strategy, ticker);
       }
     }
     log.info("Startup strategy execution completed across all active tickers.");
   }
 
+  @Transactional
   public void runStrategyForTicker(Strategy strategy, Ticker ticker) {
     if (strategy.isReplayEligible() && strategy.getTickerScope().supports(ticker.getTickerType())) {
       String strategyName = strategy.getStrategyName();
@@ -127,6 +132,7 @@ public class StrategyExecutionService {
   private void executeHistoricalRange(
       Strategy strategy, Ticker ticker, LocalDate startDate, LocalDate endDate) {
     LocalDate currentDate = startDate;
+    int replayedSessions = 0;
 
     while (!currentDate.isAfter(endDate)) {
       if (TradingCalendarService.isTradingDay(currentDate)) {
@@ -141,6 +147,7 @@ public class StrategyExecutionService {
 
         if (!sessionCandles.isEmpty()) {
           strategy.replaySession(ticker, currentDate, sessionCandles);
+          replayedSessions++;
         } else {
           log.debug(
               "No 15M candles for ticker {} on session date {}",
@@ -150,5 +157,12 @@ public class StrategyExecutionService {
       }
       currentDate = currentDate.plusDays(1);
     }
+    log.info(
+        "Completed historical replay for strategy {} and ticker {} ({} sessions from {} to {}).",
+        strategy.getStrategyName(),
+        ticker.getTickerSymbol(),
+        replayedSessions,
+        startDate,
+        endDate);
   }
 }

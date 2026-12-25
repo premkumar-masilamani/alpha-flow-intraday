@@ -113,7 +113,8 @@ public class Reversal411Strategy implements Strategy {
 
         if (hasSufficientSessionData(state)) {
           if (!state.isNotificationSent()) {
-            evaluateAndPersist(ticker, state, liveQuote.getLtp(), liveQuote.getQuoteTime(), true);
+            evaluateAndPersist(
+                ticker, state, liveQuote.getLtp(), liveQuote.getQuoteTime(), true, true);
           } else {
             log.debug(
                 "Ticker {}: Alert already sent for session {}, skipping duplicate.",
@@ -141,21 +142,54 @@ public class Reversal411Strategy implements Strategy {
   public void replaySession(
       Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
     if (isEligibleTicker(ticker) && sessionCandles != null && !sessionCandles.isEmpty()) {
-      Reversal411StrategyState state = resolveStrategyState(ticker, sessionDate);
-      stateMap.put(ticker.getTickerId(), state);
-      if (hasSufficientSessionData(state)) {
-        IntradayPrice lastCandle = sessionCandles.getLast();
-        evaluateAndPersist(
-            ticker, state, lastCandle.getPriceClose(), lastCandle.getPriceTime(), false);
+      BigDecimal dayOpen = sessionCandles.getFirst().getPriceOpen();
+      IntradayPrice lastCandle = sessionCandles.getLast();
+      BigDecimal dayClose = lastCandle.getPriceClose();
+
+      List<String> priorDayColors = resolveReplayPriorColors(ticker, sessionDate);
+      Reversal411StrategyState sessionState =
+          new Reversal411StrategyState(sessionDate, dayOpen, priorDayColors);
+
+      if (priorDayColors.size() >= MIN_PRIOR_DAYS) {
+        evaluateAndPersist(ticker, sessionState, dayClose, lastCandle.getPriceTime(), false, false);
       } else {
         log.debug(
-            "Ticker {}: Insufficient prior 15M data during replay for session {}.",
+            "Ticker {}: Insufficient prior 15M data during replay for session {} (found {}).",
             ticker.getTickerSymbol(),
-            sessionDate);
+            sessionDate,
+            priorDayColors.size());
       }
+
+      List<String> nextPriorColors = rollPriorColors(dayOpen, dayClose, priorDayColors);
+      stateMap.put(
+          ticker.getTickerId(),
+          new Reversal411StrategyState(sessionDate, dayOpen, nextPriorColors));
     } else {
       log.debug("Skipping Reversal411Strategy replay for ineligible ticker or empty candles.");
     }
+  }
+
+  private List<String> resolveReplayPriorColors(Ticker ticker, LocalDate sessionDate) {
+    Reversal411StrategyState existingState = stateMap.get(ticker.getTickerId());
+    if (existingState != null && existingState.getPriorDayColors() != null) {
+      return existingState.getPriorDayColors();
+    } else {
+      Reversal411StrategyState initialState = buildInitialSessionState(ticker, sessionDate);
+      return initialState.getPriorDayColors() != null
+          ? initialState.getPriorDayColors()
+          : List.of();
+    }
+  }
+
+  private List<String> rollPriorColors(
+      BigDecimal dayOpen, BigDecimal dayClose, List<String> priorDayColors) {
+    List<String> nextPriorColors = new ArrayList<>();
+    nextPriorColors.add(classifyCandle(dayOpen, dayClose));
+    int limit = Math.min(priorDayColors.size(), PRIOR_TRADING_DAYS_LOOKBACK - 1);
+    for (int i = 0; i < limit; i++) {
+      nextPriorColors.add(priorDayColors.get(i));
+    }
+    return nextPriorColors;
   }
 
   private boolean isEligibleTicker(Ticker ticker) {
@@ -234,7 +268,8 @@ public class Reversal411Strategy implements Strategy {
       Reversal411StrategyState state,
       BigDecimal currentClose,
       OffsetDateTime quoteTime,
-      boolean sendLiveNotification) {
+      boolean sendLiveNotification,
+      boolean persistNonMatches) {
     state.setMatchedDirection(DIRECTION_NONE);
     state.setMatchedPattern(null);
     state.setStreakCount(0);
@@ -275,7 +310,9 @@ public class Reversal411Strategy implements Strategy {
       }
     }
 
-    persistStrategyRun(ticker, state);
+    if (persistNonMatches || !DIRECTION_NONE.equals(state.getMatchedDirection())) {
+      persistStrategyRun(ticker, state);
+    }
   }
 
   private void applyMatchAndNotify(
