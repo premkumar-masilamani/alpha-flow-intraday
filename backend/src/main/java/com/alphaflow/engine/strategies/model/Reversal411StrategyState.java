@@ -1,5 +1,6 @@
 package com.alphaflow.engine.strategies.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -15,6 +16,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Reversal411StrategyState {
 
   private LocalDate sessionDate;
@@ -23,12 +25,17 @@ public class Reversal411StrategyState {
   private int streakCount;
   private String matchedDirection;
   private String matchedPattern;
+  private String previousEntryDirection;
+  private String previousEntryPattern;
+  @Builder.Default private int positionAgeDays = 0;
+  @Builder.Default private String exitSignal = "NONE";
   @Builder.Default private boolean notificationSent = false;
   private OffsetDateTime alertTimestamp;
 
   public Reversal411StrategyState(LocalDate sessionDate) {
     this.sessionDate = sessionDate;
     this.matchedDirection = "NONE";
+    this.exitSignal = "NONE";
     this.notificationSent = false;
   }
 
@@ -38,6 +45,7 @@ public class Reversal411StrategyState {
     this.dayOpen = dayOpen;
     this.priorDayColors = priorDayColors;
     this.matchedDirection = "NONE";
+    this.exitSignal = "NONE";
     this.notificationSent = false;
   }
 }

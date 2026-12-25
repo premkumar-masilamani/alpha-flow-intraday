@@ -4,6 +4,7 @@ import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
+import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.engine.strategies.model.Reversal411StrategyState;
 import com.alphaflow.persistence.entities.IntradayPrice;
@@ -53,7 +54,13 @@ public class Reversal411Strategy implements Strategy {
   private static final String DIRECTION_LONG = "LONG";
   private static final String DIRECTION_SHORT = "SHORT";
   private static final String DIRECTION_NONE = "NONE";
-  private static final String TEMPLATE_PATH = "notifications/reversal_411.md";
+  private static final String EXIT_LONG_SL = "EXIT_LONG_SL";
+  private static final String EXIT_SHORT_SL = "EXIT_SHORT_SL";
+  private static final String EXIT_LONG_TP = "EXIT_LONG_TP";
+  private static final String EXIT_SHORT_TP = "EXIT_SHORT_TP";
+  private static final String TEMPLATE_PATH = "notifications/reversal_4_1_1/entry.md";
+  private static final String SL_EXIT_TEMPLATE_PATH = "notifications/reversal_4_1_1/sl_exit.md";
+  private static final String TP_EXIT_TEMPLATE_PATH = "notifications/reversal_4_1_1/tp_exit.md";
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -146,9 +153,9 @@ public class Reversal411Strategy implements Strategy {
       IntradayPrice lastCandle = sessionCandles.getLast();
       BigDecimal dayClose = lastCandle.getPriceClose();
 
-      List<String> priorDayColors = resolveReplayPriorColors(ticker, sessionDate);
       Reversal411StrategyState sessionState =
-          new Reversal411StrategyState(sessionDate, dayOpen, priorDayColors);
+          resolveReplaySessionState(ticker, sessionDate, dayOpen);
+      List<String> priorDayColors = sessionState.getPriorDayColors();
 
       if (priorDayColors.size() >= MIN_PRIOR_DAYS) {
         evaluateAndPersist(ticker, sessionState, dayClose, lastCandle.getPriceTime(), false, false);
@@ -161,23 +168,38 @@ public class Reversal411Strategy implements Strategy {
       }
 
       List<String> nextPriorColors = rollPriorColors(dayOpen, dayClose, priorDayColors);
-      stateMap.put(
-          ticker.getTickerId(),
-          new Reversal411StrategyState(sessionDate, dayOpen, nextPriorColors));
+      Reversal411StrategyState nextRollingState =
+          new Reversal411StrategyState(sessionDate, dayOpen, nextPriorColors);
+      nextRollingState.setMatchedDirection(sessionState.getMatchedDirection());
+      nextRollingState.setMatchedPattern(sessionState.getMatchedPattern());
+      nextRollingState.setPreviousEntryDirection(sessionState.getPreviousEntryDirection());
+      nextRollingState.setPreviousEntryPattern(sessionState.getPreviousEntryPattern());
+      nextRollingState.setPositionAgeDays(sessionState.getPositionAgeDays());
+      nextRollingState.setExitSignal(sessionState.getExitSignal());
+      stateMap.put(ticker.getTickerId(), nextRollingState);
     } else {
       log.debug("Skipping Reversal411Strategy replay for ineligible ticker or empty candles.");
     }
   }
 
-  private List<String> resolveReplayPriorColors(Ticker ticker, LocalDate sessionDate) {
+  private Reversal411StrategyState resolveReplaySessionState(
+      Ticker ticker, LocalDate sessionDate, BigDecimal dayOpen) {
     Reversal411StrategyState existingState = stateMap.get(ticker.getTickerId());
     if (existingState != null && existingState.getPriorDayColors() != null) {
-      return existingState.getPriorDayColors();
+      Reversal411StrategyState sessionState =
+          new Reversal411StrategyState(sessionDate, dayOpen, existingState.getPriorDayColors());
+      carryPositionForward(existingState, sessionState);
+      return sessionState;
     } else {
       Reversal411StrategyState initialState = buildInitialSessionState(ticker, sessionDate);
-      return initialState.getPriorDayColors() != null
-          ? initialState.getPriorDayColors()
-          : List.of();
+      List<String> priorDayColors =
+          initialState.getPriorDayColors() != null ? initialState.getPriorDayColors() : List.of();
+      Reversal411StrategyState sessionState =
+          new Reversal411StrategyState(sessionDate, dayOpen, priorDayColors);
+      sessionState.setPreviousEntryDirection(initialState.getPreviousEntryDirection());
+      sessionState.setPreviousEntryPattern(initialState.getPreviousEntryPattern());
+      sessionState.setPositionAgeDays(initialState.getPositionAgeDays());
+      return sessionState;
     }
   }
 
@@ -247,7 +269,10 @@ public class Reversal411Strategy implements Strategy {
             priorDayColors.add(classifyCandle(open, close));
           }
         }
-        return new Reversal411StrategyState(sessionDate, todayOpen, priorDayColors);
+        Reversal411StrategyState initialState =
+            new Reversal411StrategyState(sessionDate, todayOpen, priorDayColors);
+        populatePreviousEntryContext(ticker, sessionDate, initialState);
+        return initialState;
       } else {
         log.debug(
             "Ticker {}: No 15M candles found for session {}.",
@@ -263,6 +288,36 @@ public class Reversal411Strategy implements Strategy {
     return new Reversal411StrategyState(sessionDate);
   }
 
+  private void populatePreviousEntryContext(
+      Ticker ticker, LocalDate sessionDate, Reversal411StrategyState state) {
+    LocalDate previousTradingDay = TradingCalendarService.getPreviousTradingDay(sessionDate);
+    strategyRunRepository
+        .findByStrategyNameAndTickerAndSessionDate(STRATEGY_NAME, ticker, previousTradingDay)
+        .ifPresent(previousRun -> {
+          Reversal411StrategyState previousState =
+              objectMapper.convertValue(previousRun.getState(), Reversal411StrategyState.class);
+          carryPositionForward(previousState, state);
+        });
+  }
+
+  private void carryPositionForward(
+      Reversal411StrategyState fromState, Reversal411StrategyState toState) {
+    String matchedDir = fromState.getMatchedDirection();
+    if (DIRECTION_LONG.equals(matchedDir) || DIRECTION_SHORT.equals(matchedDir)) {
+      toState.setPreviousEntryDirection(matchedDir);
+      toState.setPreviousEntryPattern(fromState.getMatchedPattern());
+      toState.setPositionAgeDays(1);
+    } else {
+      String openDir = fromState.getPreviousEntryDirection();
+      if (DIRECTION_NONE.equals(fromState.getExitSignal())
+          && (DIRECTION_LONG.equals(openDir) || DIRECTION_SHORT.equals(openDir))) {
+        toState.setPreviousEntryDirection(openDir);
+        toState.setPreviousEntryPattern(fromState.getPreviousEntryPattern());
+        toState.setPositionAgeDays(fromState.getPositionAgeDays() + 1);
+      }
+    }
+  }
+
   private void evaluateAndPersist(
       Ticker ticker,
       Reversal411StrategyState state,
@@ -273,6 +328,7 @@ public class Reversal411Strategy implements Strategy {
     state.setMatchedDirection(DIRECTION_NONE);
     state.setMatchedPattern(null);
     state.setStreakCount(0);
+    state.setExitSignal(DIRECTION_NONE);
 
     String todayColor = classifyCandle(state.getDayOpen(), currentClose);
     List<String> priorDayColors = state.getPriorDayColors();
@@ -310,8 +366,84 @@ public class Reversal411Strategy implements Strategy {
       }
     }
 
-    if (persistNonMatches || !DIRECTION_NONE.equals(state.getMatchedDirection())) {
+    evaluatePositionExit(ticker, state, todayColor, currentClose, quoteTime, sendLiveNotification);
+
+    if (persistNonMatches
+        || !DIRECTION_NONE.equals(state.getMatchedDirection())
+        || !DIRECTION_NONE.equals(state.getExitSignal())
+        || state.getPreviousEntryDirection() != null) {
       persistStrategyRun(ticker, state);
+    }
+  }
+
+  private void evaluatePositionExit(
+      Ticker ticker,
+      Reversal411StrategyState state,
+      String todayColor,
+      BigDecimal currentClose,
+      OffsetDateTime quoteTime,
+      boolean sendLiveNotification) {
+    String prevEntryDirection = state.getPreviousEntryDirection();
+    if (DIRECTION_LONG.equals(prevEntryDirection) && COLOR_RED.equals(todayColor)) {
+      boolean isDay7 = state.getPositionAgeDays() <= 1;
+      String exitCode = isDay7 ? EXIT_LONG_SL : EXIT_LONG_TP;
+      applyExitAndNotify(
+          ticker,
+          state,
+          exitCode,
+          "LONG REVERSAL",
+          isDay7,
+          currentClose,
+          quoteTime,
+          sendLiveNotification);
+    } else if (DIRECTION_SHORT.equals(prevEntryDirection) && COLOR_GREEN.equals(todayColor)) {
+      boolean isDay7 = state.getPositionAgeDays() <= 1;
+      String exitCode = isDay7 ? EXIT_SHORT_SL : EXIT_SHORT_TP;
+      applyExitAndNotify(
+          ticker,
+          state,
+          exitCode,
+          "SHORT REVERSAL",
+          isDay7,
+          currentClose,
+          quoteTime,
+          sendLiveNotification);
+    }
+  }
+
+  private void applyExitAndNotify(
+      Ticker ticker,
+      Reversal411StrategyState state,
+      String exitCode,
+      String directionLabel,
+      boolean isStopLoss,
+      BigDecimal currentClose,
+      OffsetDateTime quoteTime,
+      boolean sendLiveNotification) {
+    state.setExitSignal(exitCode);
+    if (sendLiveNotification) {
+      String templatePath = isStopLoss ? SL_EXIT_TEMPLATE_PATH : TP_EXIT_TEMPLATE_PATH;
+      String message =
+          renderExitMessage(
+              templatePath,
+              ticker,
+              directionLabel,
+              state.getPreviousEntryPattern(),
+              state.getDayOpen(),
+              currentClose,
+              quoteTime);
+      boolean dispatched = dispatchNotification(message);
+      if (dispatched) {
+        state.setNotificationSent(true);
+        state.setAlertTimestamp(quoteTime);
+        log.info(
+            "Ticker {}: Sent {} {} exit alert (entry {}) for session {}.",
+            ticker.getTickerSymbol(),
+            directionLabel,
+            isStopLoss ? "Day 7 SL" : "Day 8+ Trailing TP",
+            state.getPreviousEntryPattern(),
+            state.getSessionDate());
+      }
     }
   }
 
@@ -401,6 +533,38 @@ public class Reversal411Strategy implements Strategy {
     return notificationTemplateEngine.render(TEMPLATE_PATH, variables);
   }
 
+  private String renderExitMessage(
+      String templatePath,
+      Ticker ticker,
+      String directionLabel,
+      String entryPattern,
+      BigDecimal dayOpen,
+      BigDecimal ltp,
+      OffsetDateTime quoteTime) {
+    BigDecimal changePct =
+        ltp.subtract(dayOpen).multiply(HUNDRED).divide(dayOpen, 2, RoundingMode.HALF_UP);
+    String formattedTime =
+        quoteTime.atZoneSameInstant(MarketConfig.IST_ZONE).format(DATE_TIME_FORMATTER);
+
+    Map<String, String> variables =
+        Map.ofEntries(
+            Map.entry("direction", TelegramNotificationService.escape(directionLabel)),
+            Map.entry("ticker", TelegramNotificationService.escape(ticker.getTickerSymbol())),
+            Map.entry("entryPattern", TelegramNotificationService.escape(entryPattern)),
+            Map.entry(
+                "dayOpen",
+                TelegramNotificationService.escape(
+                    dayOpen.setScale(2, RoundingMode.HALF_UP).toPlainString())),
+            Map.entry(
+                "ltp",
+                TelegramNotificationService.escape(
+                    ltp.setScale(2, RoundingMode.HALF_UP).toPlainString())),
+            Map.entry("changePct", TelegramNotificationService.escape(changePct.toPlainString())),
+            Map.entry("timestamp", TelegramNotificationService.escape(formattedTime)));
+
+    return notificationTemplateEngine.render(templatePath, variables);
+  }
+
   private boolean dispatchNotification(String message) {
     try {
       return notificationService.sendNotification(message);
@@ -423,6 +587,10 @@ public class Reversal411Strategy implements Strategy {
             .streakCount(state.getStreakCount())
             .matchedDirection(state.getMatchedDirection())
             .matchedPattern(state.getMatchedPattern())
+            .previousEntryDirection(state.getPreviousEntryDirection())
+            .previousEntryPattern(state.getPreviousEntryPattern())
+            .positionAgeDays(state.getPositionAgeDays())
+            .exitSignal(state.getExitSignal())
             .notificationSent(state.isNotificationSent())
             .alertTimestamp(state.getAlertTimestamp())
             .build();

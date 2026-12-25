@@ -23,34 +23,38 @@ class NotificationTemplateEngineTest {
   void testRenderValidTemplateWithVariables() {
     Map<String, String> vars =
         Map.of(
+            "direction", "BULLISH REVERSAL",
+            "headline", "70\\-Point Reversal from Low",
             "ticker", "NIFTY50\\.NS",
-            "spotPrice", "24770",
-            "previousDayLow", "24800",
+            "entryPrice", "24770",
+            "referenceLabel", "Previous Day Low",
+            "referencePrice", "24800",
             "timestamp", "2026-10-17 18:30:00");
 
-    String result = engine.render("notifications/bear_breach.md", vars);
+    String result = engine.render("notifications/intraday_70p_bounce/entry.md", vars);
     assertNotNull(result);
-    assertTrue(result.contains("BEARISH ALERT"));
+    assertTrue(result.contains("BULLISH REVERSAL"));
     assertTrue(result.contains("NIFTY50\\.NS"));
-    assertTrue(result.contains("*Spot Price:* 24770"));
+    assertTrue(result.contains("*Entry Price:* 24770"));
     assertTrue(result.contains("24800"));
   }
 
   @Test
   void testRenderNullOrEmptyVariables() {
-    String resultWithNull = engine.render("notifications/bear_breach.md", null);
+    String resultWithNull = engine.render("notifications/intraday_70p_bounce/entry.md", null);
     assertNotNull(resultWithNull);
-    assertTrue(resultWithNull.contains("BEARISH ALERT"));
+    assertTrue(resultWithNull.contains("*Ticker:*"));
 
-    String resultWithEmpty = engine.render("notifications/bear_breach.md", Collections.emptyMap());
+    String resultWithEmpty =
+        engine.render("notifications/intraday_70p_bounce/entry.md", Collections.emptyMap());
     assertNotNull(resultWithEmpty);
-    assertTrue(resultWithEmpty.contains("BEARISH ALERT"));
+    assertTrue(resultWithEmpty.contains("*Ticker:*"));
   }
 
   @Test
   void testRenderWithNullValueRendersEmptyString() {
     Map<String, String> vars = Collections.singletonMap("ticker", null);
-    String result = engine.render("notifications/bear_breach.md", vars);
+    String result = engine.render("notifications/intraday_70p_bounce/entry.md", vars);
     assertNotNull(result);
     assertTrue(result.contains("*Ticker:* \n"));
   }
@@ -65,10 +69,10 @@ class NotificationTemplateEngineTest {
 
   @Test
   void testClearCache() {
-    engine.render("notifications/bear_breach.md", Map.of("ticker", "NIFTY"));
+    engine.render("notifications/intraday_70p_bounce/entry.md", Map.of("ticker", "NIFTY"));
     assertDoesNotThrow(() -> engine.clearCache());
     String resultAfterClear =
-        engine.render("notifications/bear_breach.md", Map.of("ticker", "NIFTY"));
+        engine.render("notifications/intraday_70p_bounce/entry.md", Map.of("ticker", "NIFTY"));
     assertNotNull(resultAfterClear);
   }
 }

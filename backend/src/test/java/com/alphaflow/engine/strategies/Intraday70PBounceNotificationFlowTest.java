@@ -128,11 +128,11 @@ class Intraday70PBounceNotificationFlowTest {
             .build();
     strategy.execute(niftyTicker, reboundQuote);
 
-    // 5. Verify notifications sent (1 breach alert + 1 reversal alert)
+    // 5. Verify notification sent (1 reversal entry alert, no breach alert)
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(2)).sendNotification(captor.capture());
+    verify(notificationService, times(1)).sendNotification(captor.capture());
 
-    String reversalAlert = captor.getAllValues().get(1);
+    String reversalAlert = captor.getValue();
 
     // Print to stdout for developer visibility
     System.out.println("========== FULL BEAR REVERSAL NOTIFICATION ==========");
@@ -206,11 +206,11 @@ class Intraday70PBounceNotificationFlowTest {
             .build();
     strategy.execute(niftyTicker, pullbackQuote);
 
-    // 5. Verify notifications sent
+    // 5. Verify notification sent (1 reversal entry alert, no breach alert)
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-    verify(notificationService, times(2)).sendNotification(captor.capture());
+    verify(notificationService, times(1)).sendNotification(captor.capture());
 
-    String reversalAlert = captor.getAllValues().get(1);
+    String reversalAlert = captor.getValue();
 
     // Print to stdout for developer visibility
     System.out.println("========== FULL BULL REVERSAL NOTIFICATION ==========");
