@@ -58,9 +58,9 @@ public class Reversal411Strategy implements Strategy {
   private static final String EXIT_SHORT_SL = "EXIT_SHORT_SL";
   private static final String EXIT_LONG_TP = "EXIT_LONG_TP";
   private static final String EXIT_SHORT_TP = "EXIT_SHORT_TP";
-  private static final String TEMPLATE_PATH = "notifications/reversal_411.md";
-  private static final String SL_EXIT_TEMPLATE_PATH = "notifications/reversal_411_sl_exit.md";
-  private static final String TP_EXIT_TEMPLATE_PATH = "notifications/reversal_411_tp_exit.md";
+  private static final String TEMPLATE_PATH = "notifications/reversal_4_1_1/entry.md";
+  private static final String SL_EXIT_TEMPLATE_PATH = "notifications/reversal_4_1_1/sl_exit.md";
+  private static final String TP_EXIT_TEMPLATE_PATH = "notifications/reversal_4_1_1/tp_exit.md";
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 

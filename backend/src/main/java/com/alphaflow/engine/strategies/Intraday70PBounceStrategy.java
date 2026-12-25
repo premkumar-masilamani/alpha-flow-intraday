@@ -403,7 +403,8 @@ public class Intraday70PBounceStrategy implements Strategy {
             Map.entry(
                 "timestamp",
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))));
-    return notificationTemplateEngine.render("notifications/bear_breach.md", variables);
+    return notificationTemplateEngine.render(
+        "notifications/intraday_70p_bounce/bear_breach.md", variables);
   }
 
   public String buildBearReversalMessage(
@@ -429,7 +430,8 @@ public class Intraday70PBounceStrategy implements Strategy {
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))),
             Map.entry(
                 "optionDetails", buildOptionDetailsMessage(recommendedOption, OptionType.PUT)));
-    return notificationTemplateEngine.render("notifications/bear_reversal.md", variables);
+    return notificationTemplateEngine.render(
+        "notifications/intraday_70p_bounce/bear_reversal.md", variables);
   }
 
   public String buildBullBreachMessage(
@@ -446,7 +448,8 @@ public class Intraday70PBounceStrategy implements Strategy {
             Map.entry(
                 "timestamp",
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))));
-    return notificationTemplateEngine.render("notifications/bull_breach.md", variables);
+    return notificationTemplateEngine.render(
+        "notifications/intraday_70p_bounce/bull_breach.md", variables);
   }
 
   public String buildBullReversalMessage(
@@ -473,7 +476,8 @@ public class Intraday70PBounceStrategy implements Strategy {
                 TelegramNotificationService.escape(formatTimestamp(liveQuote.getQuoteTime()))),
             Map.entry(
                 "optionDetails", buildOptionDetailsMessage(recommendedOption, OptionType.CALL)));
-    return notificationTemplateEngine.render("notifications/bull_reversal.md", variables);
+    return notificationTemplateEngine.render(
+        "notifications/intraday_70p_bounce/bull_reversal.md", variables);
   }
 
   private String buildOptionDetailsMessage(
@@ -505,9 +509,11 @@ public class Intraday70PBounceStrategy implements Strategy {
                   "timeValue",
                   TelegramNotificationService.escape(formatPrice(option.timeValue()))));
 
-      return notificationTemplateEngine.render("notifications/option_details.md", variables);
+      return notificationTemplateEngine.render(
+          "notifications/intraday_70p_bounce/option_details.md", variables);
     } else {
-      return notificationTemplateEngine.render("notifications/option_fallback.md", Map.of());
+      return notificationTemplateEngine.render(
+          "notifications/intraday_70p_bounce/option_fallback.md", Map.of());
     }
   }
 
