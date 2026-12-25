@@ -8,6 +8,7 @@ import com.alphaflow.api.dtos.StrategyRunDto;
 import com.alphaflow.api.dtos.StrategyRunPageDto;
 import com.alphaflow.api.dtos.StrategySummaryDto;
 import com.alphaflow.api.services.StrategyApiService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +25,7 @@ class StrategyControllerTest {
             .tickerScope("BOTH")
             .replayEligible(true)
             .runCount(14L)
-            .latestSessionDate(LocalDate.of(2026, 12, 24))
+            .latestEntryDate(LocalDate.of(2026, 12, 24))
             .build();
 
     when(service.getStrategiesForTicker("RELIANCE.NS")).thenReturn(List.of(summary));
@@ -44,7 +45,10 @@ class StrategyControllerTest {
             .id(101L)
             .strategyName("REVERSAL_4_1_1")
             .tickerSymbol("RELIANCE.NS")
-            .sessionDate(LocalDate.of(2026, 12, 24))
+            .entryDate(LocalDate.of(2026, 12, 24))
+            .direction("LONG")
+            .entryPrice(new BigDecimal("1250.5000"))
+            .status("OPEN")
             .notification(true)
             .state(Map.of("matchedDirection", "LONG"))
             .build();

@@ -49,10 +49,11 @@ public class StrategyApiService {
       String strategyName = strategy.getStrategyName();
       long runCount = strategyRunRepository.countByStrategyNameAndTicker(strategyName, ticker);
       if (runCount > 0) {
-        LocalDate latestSessionDate =
+        LocalDate latestEntryDate =
             strategyRunRepository
-                .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(strategyName, ticker)
-                .map(StrategyRun::getSessionDate)
+                .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                    strategyName, ticker)
+                .map(StrategyRun::getEntryDate)
                 .orElse(null);
         summaries.add(
             StrategySummaryDto.builder()
@@ -60,7 +61,7 @@ public class StrategyApiService {
                 .tickerScope(strategy.getTickerScope().name())
                 .replayEligible(strategy.isReplayEligible())
                 .runCount(runCount)
-                .latestSessionDate(latestSessionDate)
+                .latestEntryDate(latestEntryDate)
                 .build());
       }
     }
@@ -83,7 +84,7 @@ public class StrategyApiService {
 
     Ticker ticker = tickerService.getTicker(tickerSymbol);
     Page<StrategyRun> runsPage =
-        strategyRunRepository.findByStrategyNameAndTickerOrderBySessionDateDesc(
+        strategyRunRepository.findByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
             matchedStrategy.getStrategyName(), ticker, PageRequest.of(page, size));
 
     List<StrategyRunDto> runDtos =
@@ -127,7 +128,12 @@ public class StrategyApiService {
         .id(strategyRun.getStrategyRunId())
         .strategyName(strategyRun.getStrategyName())
         .tickerSymbol(ticker.getTickerSymbol())
-        .sessionDate(strategyRun.getSessionDate())
+        .entryDate(strategyRun.getEntryDate())
+        .exitDate(strategyRun.getExitDate())
+        .direction(strategyRun.getDirection())
+        .entryPrice(strategyRun.getEntryPrice())
+        .exitPrice(strategyRun.getExitPrice())
+        .status(strategyRun.getStatus())
         .notification(strategyRun.getNotification())
         .state(strategyRun.getState())
         .updatedAt(strategyRun.getUpdatedAt())

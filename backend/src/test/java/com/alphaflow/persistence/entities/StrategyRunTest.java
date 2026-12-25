@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Map;
@@ -23,20 +24,28 @@ class StrategyRunTest {
             .isActive(true)
             .build();
 
-    LocalDate sessionDate = LocalDate.of(2026, 11, 20);
+    LocalDate entryDate = LocalDate.of(2026, 11, 20);
+    LocalDate exitDate = LocalDate.of(2026, 11, 20);
+    BigDecimal entryPrice = new BigDecimal("24750.0000");
+    BigDecimal exitPrice = new BigDecimal("24820.0000");
     OffsetDateTime now = OffsetDateTime.now();
     Map<String, Object> state =
         Map.of(
-            "bearBreachDetected", true,
-            "bearLowestPrice", "24750.0000",
-            "bearRecommendedOption", "NIFTY26NOV24800PE");
+            "breachTime", "2026-11-20T10:00:00+05:30",
+            "extremePrice", "24700.0000",
+            "recommendedOption", "NIFTY26NOV24800PE");
 
     StrategyRun run =
         StrategyRun.builder()
             .strategyRunId(100L)
             .strategyName("INTRADAY_70P_BOUNCE")
             .ticker(ticker)
-            .sessionDate(sessionDate)
+            .entryDate(entryDate)
+            .exitDate(exitDate)
+            .direction("BEAR")
+            .entryPrice(entryPrice)
+            .exitPrice(exitPrice)
+            .status("CLOSED")
             .notification(true)
             .state(state)
             .updatedAt(now)
@@ -45,7 +54,12 @@ class StrategyRunTest {
     assertEquals(100L, run.getStrategyRunId());
     assertEquals("INTRADAY_70P_BOUNCE", run.getStrategyName());
     assertEquals(ticker, run.getTicker());
-    assertEquals(sessionDate, run.getSessionDate());
+    assertEquals(entryDate, run.getEntryDate());
+    assertEquals(exitDate, run.getExitDate());
+    assertEquals("BEAR", run.getDirection());
+    assertEquals(entryPrice, run.getEntryPrice());
+    assertEquals(exitPrice, run.getExitPrice());
+    assertEquals("CLOSED", run.getStatus());
     assertTrue(run.getNotification());
     assertEquals(state, run.getState());
     assertEquals(now, run.getUpdatedAt());

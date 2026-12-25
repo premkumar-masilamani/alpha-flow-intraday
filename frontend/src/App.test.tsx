@@ -207,7 +207,7 @@ describe('App 15M Technical Chart View', () => {
         tickerScope: 'BOTH',
         replayEligible: true,
         runCount: 1,
-        latestSessionDate: '2026-12-24',
+        latestEntryDate: '2026-12-24',
       },
     ]);
     vi.mocked(api.getStrategyRuns).mockResolvedValueOnce({
@@ -216,7 +216,12 @@ describe('App 15M Technical Chart View', () => {
           id: 1,
           strategyName: 'REVERSAL_4_1_1',
           tickerSymbol: 'NIFTY50',
-          sessionDate: '2026-12-24',
+          entryDate: '2026-12-24',
+          exitDate: null,
+          direction: 'LONG',
+          entryPrice: 24100.0,
+          exitPrice: null,
+          status: 'OPEN',
           notification: true,
           state: { matchedDirection: 'LONG' },
           updatedAt: '2026-12-24T15:20:00+05:30',

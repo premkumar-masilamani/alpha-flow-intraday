@@ -226,8 +226,8 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                   <span className="text-xs font-bold font-mono truncate">{strategy.name}</span>
                   <div className="flex items-center justify-between text-[11px] text-slate-400">
                     <span>{strategy.runCount} runs</span>
-                    {strategy.latestSessionDate && (
-                      <span className="font-mono">{strategy.latestSessionDate}</span>
+                    {strategy.latestEntryDate && (
+                      <span className="font-mono">{strategy.latestEntryDate}</span>
                     )}
                   </div>
                 </button>
@@ -282,9 +282,11 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-slate-900 text-slate-400 uppercase tracking-wider sticky top-0 border-b border-slate-800">
                     <tr>
-                      <th className="px-3 py-2.5 font-semibold">Session Date</th>
-                      <th className="px-3 py-2.5 font-semibold">Notification</th>
-                      <th className="px-3 py-2.5 font-semibold">Updated</th>
+                      <th className="px-3 py-2.5 font-semibold">Entry Date</th>
+                      <th className="px-3 py-2.5 font-semibold">Exit Date</th>
+                      <th className="px-3 py-2.5 font-semibold">Direction</th>
+                      <th className="px-3 py-2.5 font-semibold">Entry Price</th>
+                      <th className="px-3 py-2.5 font-semibold">Exit Price</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
@@ -300,19 +302,14 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                               : 'text-slate-300 hover:bg-slate-800/50'
                           }`}
                         >
-                          <td className="px-3 py-2.5 font-mono font-semibold">{run.sessionDate}</td>
-                          <td className="px-3 py-2.5">
-                            {run.notification ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px] font-medium">
-                                <Bell size={10} />
-                                Sent
-                              </span>
-                            ) : (
-                              <span className="text-slate-500">—</span>
-                            )}
+                          <td className="px-3 py-2.5 font-mono font-semibold">{run.entryDate}</td>
+                          <td className="px-3 py-2.5 font-mono text-slate-300">
+                            {run.exitDate ?? '—'}
                           </td>
-                          <td className="px-3 py-2.5 text-slate-400">
-                            {formatTimestamp(run.updatedAt)}
+                          <td className="px-3 py-2.5 font-mono font-semibold">{run.direction}</td>
+                          <td className="px-3 py-2.5 font-mono">{run.entryPrice.toFixed(2)}</td>
+                          <td className="px-3 py-2.5 font-mono text-slate-300">
+                            {run.exitPrice !== null ? run.exitPrice.toFixed(2) : '—'}
                           </td>
                         </tr>
                       );
@@ -354,12 +351,14 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                   Run State Details
                 </h3>
                 {selectedRun && (
-                  <span className="text-xs font-mono text-blue-400">{selectedRun.sessionDate}</span>
+                  <span className="text-xs font-mono text-blue-400">
+                    {selectedRun.entryDate} → {selectedRun.exitDate ?? 'OPEN'}
+                  </span>
                 )}
               </div>
 
               <div className="overflow-y-auto flex-1">
-                {stateEntries.length === 0 ? (
+                {!selectedRun ? (
                   <div className="p-6 text-center text-xs text-slate-500">
                     No state fields recorded for this run.
                   </div>
@@ -372,6 +371,29 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/70">
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">status</td>
+                        <td className="px-4 py-2 font-mono text-white">{selectedRun.status}</td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">notification</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {selectedRun.notification ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px] font-medium">
+                              <Bell size={10} />
+                              Sent
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">updatedAt</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {formatTimestamp(selectedRun.updatedAt)}
+                        </td>
+                      </tr>
                       {stateEntries.map(([key, value]) => (
                         <tr key={key} className="hover:bg-slate-800/30">
                           <td className="px-4 py-2 font-mono text-slate-300">{key}</td>

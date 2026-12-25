@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -47,8 +48,23 @@ public class StrategyRun {
   @JoinColumn(name = "ticker_id", nullable = false)
   private Ticker ticker;
 
-  @Column(name = "session_date", nullable = false)
-  private LocalDate sessionDate;
+  @Column(name = "entry_date", nullable = false)
+  private LocalDate entryDate;
+
+  @Column(name = "exit_date")
+  private LocalDate exitDate;
+
+  @Column(name = "direction", nullable = false, length = 10)
+  private String direction;
+
+  @Column(name = "entry_price", precision = 18, scale = 4, nullable = false)
+  private BigDecimal entryPrice;
+
+  @Column(name = "exit_price", precision = 18, scale = 4)
+  private BigDecimal exitPrice;
+
+  @Column(name = "status", nullable = false, length = 10)
+  private String status;
 
   @Column(name = "notification", nullable = false)
   @Builder.Default
