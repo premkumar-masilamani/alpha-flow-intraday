@@ -163,6 +163,11 @@ public class NiftyOptionSelectorService {
         !corridorMatches.isEmpty() ? corridorMatches : expiryMatches;
 
     if (candidateList.size() > ANGEL_ONE_MAX_QUOTE_TOKENS_LIMIT) {
+      log.debug(
+          "Truncating {} option candidates to {} nearest strikes around spot {}",
+          candidateList.size(),
+          ANGEL_ONE_MAX_QUOTE_TOKENS_LIMIT,
+          spotPrice);
       candidateList.sort(
           Comparator.comparing(candidate -> candidate.strike().subtract(spotPrice).abs()));
       return candidateList.subList(0, ANGEL_ONE_MAX_QUOTE_TOKENS_LIMIT);
@@ -209,6 +214,14 @@ public class NiftyOptionSelectorService {
       }
 
       if (bestInstrument != null) {
+        log.info(
+            "Selected {} option {} (strike={}, ltp={}, timeValue={}) for expiry {}",
+            optionType,
+            bestInstrument.symbol(),
+            bestInstrument.strike(),
+            bestLtp,
+            bestTimeValue,
+            targetExpiry);
         return Optional.of(
             new RecommendedOptionDto(
                 bestInstrument.symbol(),

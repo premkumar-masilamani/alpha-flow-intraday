@@ -1,7 +1,6 @@
 package com.alphaflow.engine.downloaders;
 
 import com.alphaflow.common.enums.Timeframe;
-import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneClient;
@@ -24,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -38,7 +36,6 @@ public class AngelOneDownloader {
   private final IntradayPriceRepository intradayPriceRepository;
   private final TickerRepository tickerRepository;
   private final LiveQuoteRepository liveQuoteRepository;
-  private final IntradayIndicatorCalculator intradayIndicatorCalculator;
 
   public AngelOneDownloader(
       AngelOneConfig config,
@@ -46,23 +43,11 @@ public class AngelOneDownloader {
       IntradayPriceRepository intradayPriceRepository,
       TickerRepository tickerRepository,
       LiveQuoteRepository liveQuoteRepository) {
-    this(config, client, intradayPriceRepository, tickerRepository, liveQuoteRepository, null);
-  }
-
-  @Autowired
-  public AngelOneDownloader(
-      AngelOneConfig config,
-      AngelOneClient client,
-      IntradayPriceRepository intradayPriceRepository,
-      TickerRepository tickerRepository,
-      LiveQuoteRepository liveQuoteRepository,
-      IntradayIndicatorCalculator intradayIndicatorCalculator) {
     this.config = config;
     this.client = client;
     this.intradayPriceRepository = intradayPriceRepository;
     this.tickerRepository = tickerRepository;
     this.liveQuoteRepository = liveQuoteRepository;
-    this.intradayIndicatorCalculator = intradayIndicatorCalculator;
   }
 
   public synchronized int downloadAndPersistIntradayPrices() {
@@ -159,9 +144,6 @@ public class AngelOneDownloader {
             "Successfully synced {} new 15-minute candles for {}",
             toSave.size(),
             ticker.getTickerSymbol());
-        if (intradayIndicatorCalculator != null) {
-          intradayIndicatorCalculator.calculateForTicker(ticker);
-        }
       } else {
         log.info(
             "No new 15-minute data points to save for ticker {} from {} to {}.",

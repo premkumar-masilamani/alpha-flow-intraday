@@ -2,6 +2,7 @@ package com.alphaflow.persistence.repositories;
 
 import com.alphaflow.persistence.entities.IntradayIndicator;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.projections.DefinitionLatestPriceTimeProjection;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -30,6 +31,21 @@ public interface IntradayIndicatorRepository extends JpaRepository<IntradayIndic
       @Param("timeframe") String timeframe,
       @Param("startTime") OffsetDateTime startTime,
       @Param("endTime") OffsetDateTime endTime);
+
+  @Query(
+      """
+      SELECT new com.alphaflow.persistence.projections.DefinitionLatestPriceTimeProjection(
+        ii.indicatorDefinition.indicatorDefinitionId, MAX(ii.priceTime))
+      FROM IntradayIndicator ii
+      WHERE ii.ticker = :ticker
+        AND ii.indicatorDefinition.indicatorDefinitionId IN :indicatorIds
+        AND ii.timeframe = :timeframe
+      GROUP BY ii.indicatorDefinition.indicatorDefinitionId
+      """)
+  List<DefinitionLatestPriceTimeProjection> findLatestPriceTimesByDefinition(
+      @Param("ticker") Ticker ticker,
+      @Param("indicatorIds") List<Long> indicatorIds,
+      @Param("timeframe") String timeframe);
 
   @Modifying
   @Query(

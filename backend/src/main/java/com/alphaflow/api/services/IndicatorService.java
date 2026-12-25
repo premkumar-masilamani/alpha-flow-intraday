@@ -65,6 +65,9 @@ public class IndicatorService {
 
       List<IndicatorDefinition> definitions = indicatorDefinitions.getDefinitions();
       if (definitions.isEmpty()) {
+        log.warn(
+            "No indicator definitions cached; returning empty series for {}.",
+            ticker.getTickerSymbol());
         return List.of();
       }
 
@@ -74,6 +77,8 @@ public class IndicatorService {
           intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
               ticker, timeframe.getValue(), endDateTime, PageRequest.of(page, size));
       if (prices.isEmpty()) {
+        log.debug(
+            "No {} prices found for {} up to {}.", timeframe, ticker.getTickerSymbol(), endDate);
         return List.of();
       }
 
@@ -87,6 +92,10 @@ public class IndicatorService {
               ticker, indicatorIds, timeframe.getValue(), startTime, endTime);
 
       if (rows.isEmpty()) {
+        log.info(
+            "No persisted {} indicators found for {}; computing on demand.",
+            timeframe,
+            ticker.getTickerSymbol());
         intradayIndicatorCalculator.calculateForTicker(ticker);
         rows =
             intradayIndicatorRepository.findSeriesBetween(

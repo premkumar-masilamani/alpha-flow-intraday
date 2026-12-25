@@ -2,17 +2,19 @@ package com.alphaflow.engine.schedulers;
 
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
-import com.alphaflow.engine.downloaders.AngelOneDownloader;
+import com.alphaflow.engine.configs.PipelineConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
 import com.alphaflow.engine.services.TradingCalendarService;
-import com.alphaflow.engine.strategies.Strategy;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
 import com.alphaflow.engine.utils.SchedulerUtils;
-import com.alphaflow.persistence.entities.LiveQuote;
 import java.time.ZonedDateTime;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -24,24 +26,27 @@ import org.springframework.stereotype.Component;
 public class IntradayScheduler {
 
   private final AngelOneConfig angelOneConfig;
-  private final AngelOneDownloader angelOneDownloader;
-  private final List<Strategy> strategies;
   private final AngelOneScripMasterManager angelOneScripMasterManager;
   private final StrategyExecutionService strategyExecutionService;
+  private final JobOperator jobOperator;
+  private final Job intradayCandleJob;
+  private final Job liveQuoteJob;
   private final AtomicBoolean candleSyncRunning = new AtomicBoolean(false);
   private final AtomicBoolean liveQuoteRunning = new AtomicBoolean(false);
 
   public IntradayScheduler(
       AngelOneConfig angelOneConfig,
-      AngelOneDownloader angelOneDownloader,
-      List<Strategy> strategies,
       AngelOneScripMasterManager angelOneScripMasterManager,
-      StrategyExecutionService strategyExecutionService) {
+      StrategyExecutionService strategyExecutionService,
+      JobOperator jobOperator,
+      @Qualifier(PipelineConfig.INTRADAY_CANDLE_PIPELINE_JOB) Job intradayCandleJob,
+      @Qualifier(PipelineConfig.LIVE_QUOTE_PIPELINE_JOB) Job liveQuoteJob) {
     this.angelOneConfig = angelOneConfig;
-    this.angelOneDownloader = angelOneDownloader;
-    this.strategies = strategies;
     this.angelOneScripMasterManager = angelOneScripMasterManager;
     this.strategyExecutionService = strategyExecutionService;
+    this.jobOperator = jobOperator;
+    this.intradayCandleJob = intradayCandleJob;
+    this.liveQuoteJob = liveQuoteJob;
   }
 
   @Scheduled(cron = "0 0 9 * * MON-FRI", zone = MarketConfig.TIMEZONE_KOLKATA)
@@ -76,15 +81,14 @@ public class IntradayScheduler {
     if (candleSyncRunning.compareAndSet(false, true)) {
       long start = System.currentTimeMillis();
       try {
-        log.info("Syncing Angel One 15-minute intraday candles...");
-        int newlyIngestedCandles = angelOneDownloader.downloadAndPersistIntradayPrices();
+        log.info("Launching intradayCandleJob...");
+        jobOperator.start(intradayCandleJob, createUniqueJobParameters());
         log.info(
-            "Angel One 15-minute candle sync completed in {}. Newly ingested candles: {}",
-            SchedulerUtils.formatDuration(System.currentTimeMillis() - start),
-            newlyIngestedCandles);
+            "intradayCandleJob completed in {}.",
+            SchedulerUtils.formatDuration(System.currentTimeMillis() - start));
       } catch (Exception exception) {
         log.error(
-            "Error occurred during Angel One 15-minute candle sync after {}",
+            "Error occurred during intradayCandleJob after {}",
             SchedulerUtils.formatDuration(System.currentTimeMillis() - start),
             exception);
       } finally {
@@ -102,35 +106,16 @@ public class IntradayScheduler {
         angelOneConfig.getSessionStartTime(),
         angelOneConfig.getSessionEndTime())) {
       if (liveQuoteRunning.compareAndSet(false, true)) {
-        log.info("Starting scheduled Angel One 1-minute live quote update...");
         long cycleStart = System.currentTimeMillis();
         try {
-          log.info("Step 1/2: Fetching and persisting live quotes...");
-          long start = System.currentTimeMillis();
-          List<LiveQuote> liveQuotes =
-              angelOneDownloader.downloadLiveQuotes(currentMarketTime.toOffsetDateTime());
+          log.info("Launching liveQuoteJob...");
+          jobOperator.start(liveQuoteJob, createUniqueJobParameters());
           log.info(
-              "Step 1/2 completed in {}. Persisted quotes: {}",
-              SchedulerUtils.formatDuration(System.currentTimeMillis() - start),
-              liveQuotes.size());
-
-          log.info("Step 2/2: Evaluating intraday trading strategies...");
-          start = System.currentTimeMillis();
-          for (LiveQuote liveQuote : liveQuotes) {
-            for (Strategy strategy : strategies) {
-              strategy.execute(liveQuote.getTicker(), liveQuote);
-            }
-          }
-          log.info(
-              "Step 2/2 completed in {}.",
-              SchedulerUtils.formatDuration(System.currentTimeMillis() - start));
-
-          log.info(
-              "Scheduled 1-minute live quote update completed successfully in {}.",
+              "liveQuoteJob completed in {}.",
               SchedulerUtils.formatDuration(System.currentTimeMillis() - cycleStart));
         } catch (Exception exception) {
           log.error(
-              "Error occurred during scheduled 1-minute live quote update after {}",
+              "Error occurred during liveQuoteJob after {}",
               SchedulerUtils.formatDuration(System.currentTimeMillis() - cycleStart),
               exception);
         } finally {
@@ -143,5 +128,11 @@ public class IntradayScheduler {
       log.debug(
           "Skipping live quote update: Indian market session is closed at {}.", currentMarketTime);
     }
+  }
+
+  private JobParameters createUniqueJobParameters() {
+    return new JobParametersBuilder()
+        .addLong("timestamp", System.currentTimeMillis())
+        .toJobParameters();
   }
 }

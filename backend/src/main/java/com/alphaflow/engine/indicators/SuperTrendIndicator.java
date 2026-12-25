@@ -38,6 +38,7 @@ public class SuperTrendIndicator implements Indicator {
     int period = params.getInt(IndicatorParamKey.PERIOD);
     int multiplierInt = params.getInt(IndicatorParamKey.MULTIPLIER);
     if (period <= 0 || multiplierInt <= 0) {
+      log.error("Invalid SuperTrend parameters: period={}, multiplier={}", period, multiplierInt);
       throw new IllegalArgumentException(
           "SuperTrend period and multiplier must be positive: period="
               + period
@@ -45,6 +46,10 @@ public class SuperTrendIndicator implements Indicator {
               + multiplierInt);
     }
     if (bars == null || bars.size() < period) {
+      log.debug(
+          "Insufficient bars ({}) to compute SuperTrend with period={}",
+          bars != null ? bars.size() : 0,
+          period);
       return Map.of();
     }
 
@@ -57,6 +62,7 @@ public class SuperTrendIndicator implements Indicator {
 
     List<BigDecimal> atrSeries = IndicatorMath.calculateWilderAtrSeries(bars, period);
     if (atrSeries.isEmpty()) {
+      log.debug("Empty Wilder ATR series; skipping SuperTrend calculation.");
       return Map.of();
     }
 

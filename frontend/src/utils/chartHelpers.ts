@@ -15,8 +15,8 @@ export const sanitizeIndicatorPoints = (
     for (const point of points) {
         if (!point || !point.date || !point.values) continue;
         const time = toChartTime(point.date);
-        const value = Number(point.values.value);
-        const direction = Number(point.values.direction ?? 1);
+        const value = Number(point.values.v);
+        const direction = Number(point.values.d ?? 1);
         if (
             typeof time !== 'number' ||
             isNaN(time) ||

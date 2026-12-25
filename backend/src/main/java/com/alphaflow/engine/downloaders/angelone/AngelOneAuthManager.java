@@ -54,11 +54,13 @@ public class AngelOneAuthManager {
         && Duration.between(tokenGeneratedAt, Instant.now()).compareTo(config.getTokenTtl()) < 0) {
       return jwtToken;
     }
+    log.debug("Angel One JWT token missing or expired; initiating login.");
     login();
     return jwtToken;
   }
 
   public synchronized void invalidateSession() {
+    log.warn("Invalidating Angel One session tokens.");
     this.jwtToken = null;
     this.refreshToken = null;
     this.feedToken = null;

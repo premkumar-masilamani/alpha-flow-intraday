@@ -4,10 +4,11 @@ import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.valueOf;
 
+import com.alphaflow.api.dtos.ApiErrorResponse;
+import com.alphaflow.api.dtos.ApiInfoResponse;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
-import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpStatus;
@@ -20,16 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ApiController implements ErrorController {
 
   @RequestMapping("/")
-  public Map<String, Object> index() {
-    return Map.of(
-        "name", "Alpha Flow Application",
-        "version", "0.1.0",
-        "docs", "/swagger-ui/index.html",
-        "openapi", "/v3/api-docs");
+  public ApiInfoResponse index() {
+    return new ApiInfoResponse(
+        "Alpha Flow Application", "0.1.0", "/swagger-ui/index.html", "/v3/api-docs");
   }
 
   @RequestMapping("/error")
-  public Map<String, Object> handleError(HttpServletRequest request) {
+  public ApiErrorResponse handleError(HttpServletRequest request) {
     Integer status = (Integer) request.getAttribute("jakarta.servlet.error.status_code");
     Throwable exception = (Throwable) request.getAttribute("jakarta.servlet.error.exception");
     String path = (String) request.getAttribute("jakarta.servlet.error.request_uri");
@@ -41,11 +39,11 @@ public class ApiController implements ErrorController {
         exception != null ? exception.getMessage() : "None");
 
     HttpStatus httpStatus = valueOf(ofNullable(status).orElse(INTERNAL_SERVER_ERROR.value()));
-    return Map.of(
-        "status", httpStatus.value(),
-        "error", httpStatus.getReasonPhrase(),
-        "message", httpStatus.getReasonPhrase(),
-        "path", path != null ? path : "",
-        "timestamp", Instant.now().toString());
+    return new ApiErrorResponse(
+        httpStatus.value(),
+        httpStatus.getReasonPhrase(),
+        httpStatus.getReasonPhrase(),
+        path != null ? path : "",
+        Instant.now().toString());
   }
 }

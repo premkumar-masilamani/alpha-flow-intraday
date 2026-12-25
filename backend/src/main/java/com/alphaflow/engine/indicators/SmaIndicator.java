@@ -36,9 +36,14 @@ public class SmaIndicator implements Indicator {
       List<IndicatorPriceBar> bars, IndicatorParams params, PriceSource source) {
     int period = params.getInt(IndicatorParamKey.PERIOD);
     if (period < 1) {
+      log.error("Invalid SMA period: {}", period);
       throw new IllegalArgumentException("SMA period must be >= 1. Provided: " + period);
     }
     if (bars == null || bars.size() < period) {
+      log.debug(
+          "Insufficient bars ({}) to compute SMA with period={}",
+          bars != null ? bars.size() : 0,
+          period);
       return Map.of();
     }
 

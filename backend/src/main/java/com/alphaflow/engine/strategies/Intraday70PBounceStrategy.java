@@ -116,6 +116,12 @@ public class Intraday70PBounceStrategy implements Strategy {
         evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
 
         persistStrategyRun(ticker, sessionDate, state);
+      } else {
+        log.debug(
+            "Skipping {} evaluation for {} on {}: previous trading date unavailable.",
+            STRATEGY_NAME,
+            ticker.getTickerSymbol(),
+            sessionDate);
       }
     } else {
       log.debug(
@@ -146,11 +152,23 @@ public class Intraday70PBounceStrategy implements Strategy {
         strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
             STRATEGY_NAME, ticker, sessionDate);
     if (existing.isPresent()) {
+      log.debug(
+          "Resuming {} state from persisted StrategyRun for {} on {}.",
+          STRATEGY_NAME,
+          ticker.getTickerSymbol(),
+          sessionDate);
       return deserializeState(existing.get().getState());
     } else {
       Optional<PriceBar> previousDayData = fetchPreviousTradingDayData(ticker, sessionDate);
       if (previousDayData.isPresent()) {
         PriceBar priceBar = previousDayData.get();
+        log.info(
+            "Initialized {} state for {} on {}: PDH={}, PDL={}",
+            STRATEGY_NAME,
+            ticker.getTickerSymbol(),
+            sessionDate,
+            priceBar.high(),
+            priceBar.low());
         Intraday70PBounceStrategyState newState =
             new Intraday70PBounceStrategyState(
                 sessionDate, priceBar.date(), priceBar.high(), priceBar.low());
@@ -249,6 +267,12 @@ public class Intraday70PBounceStrategy implements Strategy {
       BigDecimal previousDayLow) {
     if (!Boolean.TRUE.equals(state.getBearBreachDetected())) {
       if (currentPrice.compareTo(previousDayLow) < 0) {
+        log.info(
+            "{} BEAR BREACH detected for {}: price={} < PDL={}",
+            STRATEGY_NAME,
+            ticker.getTickerSymbol(),
+            currentPrice,
+            previousDayLow);
         state.setBearBreachDetected(true);
         state.setBearBreachTime(liveQuote.getQuoteTime());
         state.setBearLowestPrice(currentPrice);
@@ -262,6 +286,13 @@ public class Intraday70PBounceStrategy implements Strategy {
       } else if (currentPrice.compareTo(state.getBearLowestPrice().add(REBOUND_THRESHOLD_POINTS))
           >= 0) {
         LocalDate sessionDate = state.getSessionDate();
+        log.info(
+            "{} BEAR REVERSAL triggered for {}: price={} rebounded >= {} from low={}",
+            STRATEGY_NAME,
+            ticker.getTickerSymbol(),
+            currentPrice,
+            REBOUND_THRESHOLD_POINTS,
+            state.getBearLowestPrice());
         Optional<RecommendedOptionDto> recommendedOption =
             fetchOptionRecommendation(ticker, currentPrice, OptionType.PUT, sessionDate);
         recommendedOption.ifPresent(opt -> state.setBearRecommendedOption(opt.tradingSymbol()));
@@ -289,6 +320,12 @@ public class Intraday70PBounceStrategy implements Strategy {
       BigDecimal previousDayHigh) {
     if (!Boolean.TRUE.equals(state.getBullBreachDetected())) {
       if (currentPrice.compareTo(previousDayHigh) > 0) {
+        log.info(
+            "{} BULL BREACH detected for {}: price={} > PDH={}",
+            STRATEGY_NAME,
+            ticker.getTickerSymbol(),
+            currentPrice,
+            previousDayHigh);
         state.setBullBreachDetected(true);
         state.setBullBreachTime(liveQuote.getQuoteTime());
         state.setBullHighestPrice(currentPrice);
@@ -303,6 +340,13 @@ public class Intraday70PBounceStrategy implements Strategy {
               state.getBullHighestPrice().subtract(REBOUND_THRESHOLD_POINTS))
           <= 0) {
         LocalDate sessionDate = state.getSessionDate();
+        log.info(
+            "{} BULL REVERSAL triggered for {}: price={} pulled back >= {} from high={}",
+            STRATEGY_NAME,
+            ticker.getTickerSymbol(),
+            currentPrice,
+            REBOUND_THRESHOLD_POINTS,
+            state.getBullHighestPrice());
         Optional<RecommendedOptionDto> recommendedOption =
             fetchOptionRecommendation(ticker, currentPrice, OptionType.CALL, sessionDate);
         recommendedOption.ifPresent(opt -> state.setBullRecommendedOption(opt.tradingSymbol()));

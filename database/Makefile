@@ -28,6 +28,7 @@ database:
 		--name $(POSTGRES_DB) \
 		--hostname $(POSTGRES_DB) \
 		--network $(DOCKER_NETWORK_NAME) \
+		--shm-size=1g \
 		-p $(POSTGRES_PORT):5432 \
 		-v $(abspath ./data):$(DOCKER_SEED_DATA_VOLUME) \
 		-v $(abspath ./scripts):$(DOCKER_SCRIPTS_VOLUME) \
@@ -40,7 +41,13 @@ database:
 		--health-timeout=5s \
 		--health-retries=10 \
 		$(DOCKER_IMAGE_POSTGRES) \
-		-c shared_preload_libraries=pg_stat_statements
+		-c shared_preload_libraries=pg_stat_statements \
+		-c shared_buffers=1GB \
+		-c effective_cache_size=3GB \
+		-c work_mem=32MB \
+		-c maintenance_work_mem=512MB \
+		-c random_page_cost=1.1 \
+		-c max_wal_size=2GB
 	@echo "Waiting for database to be healthy..."
 	@until [ "$$(docker inspect --format='{{json .State.Health.Status}}' $(POSTGRES_DB))" = "\"healthy\"" ]; do \
 		sleep 2; \

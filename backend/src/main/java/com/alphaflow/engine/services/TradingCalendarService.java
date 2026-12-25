@@ -15,12 +15,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class TradingCalendarService {
 
-  private static final Object HOLIDAY_LOCK = new Object();
+  private static final Lock HOLIDAY_LOCK = new ReentrantLock();
   private static final Set<LocalDate> HOLIDAYS = new HashSet<>();
   private static final Map<LocalDate, String> HOLIDAY_NAMES = new HashMap<>();
   private static Boolean tradingDayOverride = null;
@@ -46,7 +50,8 @@ public class TradingCalendarService {
   }
 
   public final void loadHolidays() {
-    synchronized (HOLIDAY_LOCK) {
+    HOLIDAY_LOCK.lock();
+    try {
       if (marketHolidayRepository != null) {
         List<MarketHoliday> holidayList = marketHolidayRepository.findAllByOrderByHolidayDateAsc();
         HOLIDAYS.clear();
@@ -56,33 +61,49 @@ public class TradingCalendarService {
           HOLIDAYS.add(holiday.getHolidayDate());
           HOLIDAY_NAMES.put(holiday.getHolidayDate(), holiday.getName());
         }
+        log.info(
+            "Loaded {} market holidays into TradingCalendarService cache.", holidayList.size());
       } else {
+        log.debug("MarketHolidayRepository is null; clearing cached holidays.");
         clearHolidays();
       }
+    } finally {
+      HOLIDAY_LOCK.unlock();
     }
   }
 
   public static void clearHolidays() {
-    synchronized (HOLIDAY_LOCK) {
+    HOLIDAY_LOCK.lock();
+    try {
       HOLIDAYS.clear();
       HOLIDAY_NAMES.clear();
       tradingDayOverride = null;
+    } finally {
+      HOLIDAY_LOCK.unlock();
     }
   }
 
   public static void setTradingDayOverride(Boolean override) {
-    synchronized (HOLIDAY_LOCK) {
+    HOLIDAY_LOCK.lock();
+    try {
       tradingDayOverride = override;
+      log.debug("TradingCalendarService tradingDayOverride set to {}", override);
+    } finally {
+      HOLIDAY_LOCK.unlock();
     }
   }
 
   public static void setHolidays(Map<LocalDate, String> holidays) {
-    synchronized (HOLIDAY_LOCK) {
+    HOLIDAY_LOCK.lock();
+    try {
       clearHolidays();
       if (holidays != null) {
         HOLIDAYS.addAll(holidays.keySet());
         HOLIDAY_NAMES.putAll(holidays);
+        log.debug("Set {} custom holidays in TradingCalendarService.", holidays.size());
       }
+    } finally {
+      HOLIDAY_LOCK.unlock();
     }
   }
 

@@ -2,6 +2,8 @@ package com.alphaflow.persistence.repositories;
 
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.projections.IntradayOhlcvProjection;
+import com.alphaflow.persistence.projections.TickerLatestPriceTimeProjection;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,18 +20,21 @@ public interface IntradayPriceRepository extends JpaRepository<IntradayPrice, Lo
 
   @Query(
       """
-        SELECT tk, MAX(ip.priceTime)
+        SELECT new com.alphaflow.persistence.projections.TickerLatestPriceTimeProjection(
+          tk, MAX(ip.priceTime))
         FROM Ticker tk
         LEFT JOIN IntradayPrice ip ON ip.ticker = tk AND ip.timeframe = :timeframe
         WHERE tk.isActive = true
         GROUP BY tk
       """)
-  List<Object[]> findLatestPriceTimesForActiveTickersQuery(@Param("timeframe") String timeframe);
+  List<TickerLatestPriceTimeProjection> findLatestPriceTimesForActiveTickersQuery(
+      @Param("timeframe") String timeframe);
 
   default Map<Ticker, OffsetDateTime> findLatestPriceTimesForActiveTickers(String timeframe) {
     Map<Ticker, OffsetDateTime> result = new LinkedHashMap<>();
-    for (Object[] row : findLatestPriceTimesForActiveTickersQuery(timeframe)) {
-      result.put((Ticker) row[0], (OffsetDateTime) row[1]);
+    for (TickerLatestPriceTimeProjection row :
+        findLatestPriceTimesForActiveTickersQuery(timeframe)) {
+      result.put(row.ticker(), row.latestPriceTime());
     }
     return result;
   }
@@ -59,4 +64,16 @@ public interface IntradayPriceRepository extends JpaRepository<IntradayPrice, Lo
 
   Optional<IntradayPrice> findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
       Ticker ticker, String timeframe);
+
+  @Query(
+      """
+        SELECT new com.alphaflow.persistence.projections.IntradayOhlcvProjection(
+          ip.priceTime, ip.priceOpen, ip.priceHigh, ip.priceLow, ip.priceClose, ip.volume)
+        FROM IntradayPrice ip
+        WHERE ip.ticker = :ticker
+          AND ip.timeframe = :timeframe
+        ORDER BY ip.priceTime ASC
+      """)
+  List<IntradayOhlcvProjection> findOhlcvSeries(
+      @Param("ticker") Ticker ticker, @Param("timeframe") String timeframe);
 }

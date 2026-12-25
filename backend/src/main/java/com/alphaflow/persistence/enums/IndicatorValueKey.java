@@ -5,8 +5,8 @@ import org.apache.commons.lang3.StringUtils;
 
 @Getter
 public enum IndicatorValueKey {
-  VALUE("value"),
-  DIRECTION("direction");
+  VALUE("v"),
+  DIRECTION("d");
 
   private final String value;
 
