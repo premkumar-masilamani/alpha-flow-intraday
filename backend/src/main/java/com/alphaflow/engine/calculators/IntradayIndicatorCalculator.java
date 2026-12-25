@@ -10,6 +10,8 @@ import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.IntradayIndicator;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.projections.DefinitionLatestPriceTimeProjection;
+import com.alphaflow.persistence.projections.IntradayOhlcvProjection;
 import com.alphaflow.persistence.repositories.IntradayIndicatorRepository;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
@@ -106,10 +108,10 @@ public class IntradayIndicatorCalculator {
     List<Long> definitionIds =
         definitions.stream().map(IndicatorDefinition::getIndicatorDefinitionId).toList();
     Map<Long, OffsetDateTime> lastComputedByDefId = new HashMap<>();
-    for (Object[] row :
+    for (DefinitionLatestPriceTimeProjection row :
         intradayIndicatorRepository.findLatestPriceTimesByDefinition(
             ticker, definitionIds, timeframeValue)) {
-      lastComputedByDefId.put((Long) row[0], (OffsetDateTime) row[1]);
+      lastComputedByDefId.put(row.indicatorDefinitionId(), row.latestPriceTime());
     }
 
     List<IndicatorDefinition> definitionsToCompute =
@@ -129,17 +131,18 @@ public class IntradayIndicatorCalculator {
       return 0;
     }
 
-    List<Object[]> rawBars = intradayPriceRepository.findOhlcvSeries(ticker, timeframeValue);
+    List<IntradayOhlcvProjection> rawBars =
+        intradayPriceRepository.findOhlcvSeries(ticker, timeframeValue);
     List<IndicatorPriceBar> bars =
         rawBars.stream()
             .map(row ->
                 new IndicatorPriceBar(
-                    (OffsetDateTime) row[0],
-                    (BigDecimal) row[1],
-                    (BigDecimal) row[2],
-                    (BigDecimal) row[3],
-                    (BigDecimal) row[4],
-                    (BigDecimal) row[5]))
+                    row.priceTime(),
+                    row.priceOpen(),
+                    row.priceHigh(),
+                    row.priceLow(),
+                    row.priceClose(),
+                    row.volume()))
             .toList();
 
     int totalPersisted = 0;
