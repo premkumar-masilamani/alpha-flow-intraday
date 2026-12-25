@@ -222,7 +222,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
   return (
     <div className="flex-1 flex overflow-hidden">
       <aside
-        className="w-64 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 select-none overflow-y-auto"
+        className="w-56 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 select-none overflow-y-auto shrink-0"
         aria-label="Strategies navigation"
       >
         <div className="p-3 border-b border-slate-800">
@@ -299,18 +299,18 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
             No runs found for {activeStrategy.name}.
           </div>
         ) : (
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-0 overflow-hidden">
-            <div className="flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
-              <div className="overflow-y-auto flex-1">
+          <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 overflow-hidden">
+            <div className="flex-1 flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden min-w-0">
+              <div className="overflow-auto flex-1">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-slate-900 text-slate-400 uppercase tracking-wider sticky top-0 border-b border-slate-800">
                     <tr>
-                      <th className="px-3 py-2.5 font-semibold">Entry Date</th>
-                      <th className="px-3 py-2.5 font-semibold">Exit Date</th>
-                      <th className="px-3 py-2.5 font-semibold">Direction</th>
-                      <th className="px-3 py-2.5 font-semibold">Exit Type</th>
-                      <th className="px-3 py-2.5 font-semibold">Entry Price</th>
-                      <th className="px-3 py-2.5 font-semibold">Exit Price</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Entry Date</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Date</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Direction</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Type</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Entry Price</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Price</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
@@ -327,20 +327,28 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                               : 'text-slate-300 hover:bg-slate-800/50'
                           }`}
                         >
-                          <td className="px-3 py-2.5 font-mono font-semibold">{run.entryDate}</td>
-                          <td className="px-3 py-2.5 font-mono text-slate-300">
+                          <td className="px-3 py-2.5 font-mono font-semibold whitespace-nowrap">
+                            {run.entryDate}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-slate-300 whitespace-nowrap">
                             {run.exitDate ?? '—'}
                           </td>
-                          <td className="px-3 py-2.5 font-mono font-semibold">{run.direction}</td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-3 py-2.5 font-mono font-semibold whitespace-nowrap">
+                            {run.direction}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
                             <span
                               className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-mono font-medium ${exitInfo.badgeClass}`}
                             >
                               {exitInfo.label}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 font-mono">{run.entryPrice.toFixed(2)}</td>
-                          <td className={`px-3 py-2.5 font-mono ${exitInfo.priceClass}`}>
+                          <td className="px-3 py-2.5 font-mono whitespace-nowrap">
+                            {run.entryPrice.toFixed(2)}
+                          </td>
+                          <td
+                            className={`px-3 py-2.5 font-mono whitespace-nowrap ${exitInfo.priceClass}`}
+                          >
                             {run.exitPrice !== null ? run.exitPrice.toFixed(2) : '—'}
                           </td>
                         </tr>
@@ -377,7 +385,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
               )}
             </div>
 
-            <div className="flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
+            <div className="lg:w-80 xl:w-96 shrink-0 flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
               <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   Run State Details
