@@ -26,6 +26,42 @@ const formatStateValue = (value: unknown): string => {
   return String(value);
 };
 
+type ExitTypeInfo = {
+  label: string;
+  badgeClass: string;
+  priceClass: string;
+};
+
+const getExitTypeInfo = (run: StrategyRun): ExitTypeInfo => {
+  if (run.exitDate === null) {
+    return {
+      label: 'Open',
+      badgeClass: 'bg-amber-950/60 border-amber-500/40 text-amber-300',
+      priceClass: 'text-slate-400',
+    };
+  }
+  const exitSignal = typeof run.state?.exitSignal === 'string' ? run.state.exitSignal : '';
+  if (exitSignal.endsWith('_SL')) {
+    return {
+      label: 'SL',
+      badgeClass: 'bg-rose-950/60 border-rose-500/40 text-rose-300',
+      priceClass: 'text-rose-300',
+    };
+  }
+  if (exitSignal.endsWith('_TP')) {
+    return {
+      label: 'TP',
+      badgeClass: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300',
+      priceClass: 'text-emerald-300',
+    };
+  }
+  return {
+    label: 'Regular',
+    badgeClass: 'bg-sky-950/60 border-sky-500/40 text-sky-300',
+    priceClass: 'text-slate-300',
+  };
+};
+
 const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
   const [strategies, setStrategies] = useState<StrategySummary[]>([]);
   const [selectedStrategy, setSelectedStrategy] = useState<{ ticker: string; name: string } | null>(
@@ -271,6 +307,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       <th className="px-3 py-2.5 font-semibold">Entry Date</th>
                       <th className="px-3 py-2.5 font-semibold">Exit Date</th>
                       <th className="px-3 py-2.5 font-semibold">Direction</th>
+                      <th className="px-3 py-2.5 font-semibold">Exit Type</th>
                       <th className="px-3 py-2.5 font-semibold">Entry Price</th>
                       <th className="px-3 py-2.5 font-semibold">Exit Price</th>
                     </tr>
@@ -278,6 +315,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                   <tbody className="divide-y divide-slate-800/70">
                     {runs.map((run) => {
                       const isRunSelected = selectedRun?.id === run.id;
+                      const exitInfo = getExitTypeInfo(run);
                       return (
                         <tr
                           key={run.id}
@@ -293,8 +331,15 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                             {run.exitDate ?? '—'}
                           </td>
                           <td className="px-3 py-2.5 font-mono font-semibold">{run.direction}</td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-mono font-medium ${exitInfo.badgeClass}`}
+                            >
+                              {exitInfo.label}
+                            </span>
+                          </td>
                           <td className="px-3 py-2.5 font-mono">{run.entryPrice.toFixed(2)}</td>
-                          <td className="px-3 py-2.5 font-mono text-slate-300">
+                          <td className={`px-3 py-2.5 font-mono ${exitInfo.priceClass}`}>
                             {run.exitPrice !== null ? run.exitPrice.toFixed(2) : '—'}
                           </td>
                         </tr>

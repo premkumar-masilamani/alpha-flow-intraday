@@ -84,6 +84,7 @@ describe('StrategiesView Component', () => {
 
     expect(screen.getByText('Entry Date')).toBeInTheDocument();
     expect(screen.getByText('Exit Date')).toBeInTheDocument();
+    expect(screen.getByText('Exit Type')).toBeInTheDocument();
     expect(screen.getByText('1250.50')).toBeInTheDocument();
     expect(screen.getByText('matchedPattern')).toBeInTheDocument();
     expect(screen.getByText('LONG')).toBeInTheDocument();
