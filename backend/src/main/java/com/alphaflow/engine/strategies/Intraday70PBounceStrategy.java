@@ -118,7 +118,9 @@ public class Intraday70PBounceStrategy implements Strategy {
         evaluateBullCaseLive(ticker, liveQuote, state, currentPrice, previousDayHigh);
         evaluateEndOfDayExits(ticker, liveQuote, state, currentPrice);
 
-        persistStrategyRun(ticker, sessionDate, state);
+        if (hasEntryOrExit(state)) {
+          persistStrategyRun(ticker, sessionDate, state);
+        }
       } else {
         log.debug(
             "Skipping {} evaluation for {} on {}: previous trading date unavailable.",
@@ -172,15 +174,19 @@ public class Intraday70PBounceStrategy implements Strategy {
             sessionDate,
             priceBar.high(),
             priceBar.low());
-        Intraday70PBounceStrategyState newState =
-            new Intraday70PBounceStrategyState(
-                sessionDate, priceBar.date(), priceBar.high(), priceBar.low());
-        persistStrategyRun(ticker, sessionDate, newState);
-        return newState;
+        return new Intraday70PBounceStrategyState(
+            sessionDate, priceBar.date(), priceBar.high(), priceBar.low());
       } else {
         return new Intraday70PBounceStrategyState(sessionDate);
       }
     }
+  }
+
+  private boolean hasEntryOrExit(Intraday70PBounceStrategyState state) {
+    return Boolean.TRUE.equals(state.getBearReversalDetected())
+        || Boolean.TRUE.equals(state.getBullReversalDetected())
+        || Boolean.TRUE.equals(state.getBearExitNotificationSent())
+        || Boolean.TRUE.equals(state.getBullExitNotificationSent());
   }
 
   private void persistStrategyRun(

@@ -262,10 +262,7 @@ class Reversal411StrategyTest {
     strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
 
     verifyNoInteractions(notificationService);
-    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
-    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
-    assertFalse(runCaptor.getValue().getNotification());
-    assertEquals("NONE", runCaptor.getValue().getState().get("matchedDirection"));
+    verify(strategyRunRepository, never()).save(any());
   }
 
   @Test
@@ -303,9 +300,7 @@ class Reversal411StrategyTest {
     strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "100.00"));
 
     verifyNoInteractions(notificationService);
-    ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
-    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
-    assertFalse(runCaptor.getValue().getNotification());
+    verify(strategyRunRepository, never()).save(any());
   }
 
   @Test
@@ -362,12 +357,10 @@ class Reversal411StrategyTest {
         .findLatestByTickerAndTimeframeAndEndDate(
             eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any());
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
-    verify(strategyRunRepository, times(2)).save(runCaptor.capture());
-    assertFalse(runCaptor.getAllValues().get(0).getNotification());
-    assertEquals("LONG", runCaptor.getAllValues().get(0).getState().get("matchedDirection"));
-    assertEquals(
-        "5R -> 1G -> 1R", runCaptor.getAllValues().get(0).getState().get("matchedPattern"));
-    assertEquals("LONG", runCaptor.getAllValues().get(1).getState().get("previousEntryDirection"));
+    verify(strategyRunRepository, times(1)).save(runCaptor.capture());
+    assertFalse(runCaptor.getValue().getNotification());
+    assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("5R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
   }
 
   @Test
@@ -572,12 +565,12 @@ class Reversal411StrategyTest {
 
   @Test
   void execute_day8TrailingTakeProfitLongAndShort_sendsTpAlertAndCloses() {
-    LocalDate day7 = LocalDate.of(2026, 12, 23);
+    LocalDate day6 = LocalDate.of(2026, 12, 22);
     LocalDate day8 = LocalDate.of(2026, 12, 24);
 
-    // Day 7 held LONG (previousEntryDirection=LONG, exitSignal=NONE, positionAgeDays=1)
+    // Day 6 entered LONG (2 trading days before Day 8 -> positionAgeDays=2 -> TP exit)
     mockPriorDaysAndTodayOpen(stockTicker, day8, List.of("G", "R", "G", "R", "R", "R"), "105.00");
-    mockHoldingDayRun(stockTicker, day7, "LONG", "4R -> 1G -> 1R", 1);
+    mockPreviousRun(stockTicker, day6, "LONG", "4R -> 1G -> 1R");
 
     strategy.execute(stockTicker, buildQuote(stockTicker, day8, LocalTime.of(15, 20), "104.00"));
 
@@ -587,9 +580,9 @@ class Reversal411StrategyTest {
     assertTrue(longMsg.getValue().contains("LONG REVERSAL"));
     assertTrue(longMsg.getValue().contains("Exit Price:"));
 
-    // Day 7 held SHORT -> Day 8 Green triggers EXIT_SHORT_TP
+    // Day 6 entered SHORT -> Day 8 Green triggers EXIT_SHORT_TP
     mockPriorDaysAndTodayOpen(indexTicker, day8, List.of("R", "G", "R", "G", "G", "G"), "95.00");
-    mockHoldingDayRun(indexTicker, day7, "SHORT", "4G -> 1R -> 1G", 1);
+    mockPreviousRun(indexTicker, day6, "SHORT", "4G -> 1R -> 1G");
 
     strategy.execute(indexTicker, buildQuote(indexTicker, day8, LocalTime.of(15, 20), "96.00"));
 
@@ -628,40 +621,9 @@ class Reversal411StrategyTest {
 
     verifyNoInteractions(notificationService);
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
-    verify(strategyRunRepository, times(3)).save(runCaptor.capture());
+    verify(strategyRunRepository, times(2)).save(runCaptor.capture());
     assertEquals("LONG", runCaptor.getAllValues().get(0).getState().get("matchedDirection"));
-    assertEquals("NONE", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
-    assertEquals("EXIT_LONG_TP", runCaptor.getAllValues().get(2).getState().get("exitSignal"));
-  }
-
-  private void mockHoldingDayRun(
-      Ticker ticker,
-      LocalDate previousDate,
-      String openDirection,
-      String entryPattern,
-      int ageDays) {
-    StrategyRun holdingRun =
-        StrategyRun.builder()
-            .strategyName("REVERSAL_4_1_1")
-            .ticker(ticker)
-            .sessionDate(previousDate)
-            .notification(false)
-            .state(
-                Map.of(
-                    "matchedDirection",
-                    "NONE",
-                    "previousEntryDirection",
-                    openDirection,
-                    "previousEntryPattern",
-                    entryPattern,
-                    "positionAgeDays",
-                    ageDays,
-                    "exitSignal",
-                    "NONE"))
-            .build();
-    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
-            "REVERSAL_4_1_1", ticker, previousDate))
-        .thenReturn(Optional.of(holdingRun));
+    assertEquals("EXIT_LONG_TP", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
   }
 
   private void mockPreviousRun(
@@ -674,6 +636,8 @@ class Reversal411StrategyTest {
             .notification(false)
             .state(
                 Map.of(
+                    "sessionDate",
+                    previousDate.toString(),
                     "matchedDirection",
                     matchedDirection,
                     "matchedPattern",
@@ -681,8 +645,9 @@ class Reversal411StrategyTest {
                     "exitSignal",
                     "NONE"))
             .build();
-    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
-            "REVERSAL_4_1_1", ticker, previousDate))
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndSessionDateLessThanOrderBySessionDateDesc(
+                eq("REVERSAL_4_1_1"), eq(ticker), any()))
         .thenReturn(Optional.of(previousRun));
   }
 
