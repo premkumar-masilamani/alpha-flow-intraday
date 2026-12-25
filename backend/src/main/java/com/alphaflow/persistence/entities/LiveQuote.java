@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -31,7 +32,11 @@ import lombok.ToString;
 public class LiveQuote {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "live_quotes_seq_gen")
+  @SequenceGenerator(
+      name = "live_quotes_seq_gen",
+      sequenceName = "live_quotes_live_quote_id_seq",
+      allocationSize = 50)
   @Column(name = "live_quote_id")
   @EqualsAndHashCode.Include
   private Long liveQuoteId;

@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
@@ -40,7 +41,11 @@ import lombok.ToString;
 public class AngelOneScrip {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "angel_one_scrips_seq_gen")
+  @SequenceGenerator(
+      name = "angel_one_scrips_seq_gen",
+      sequenceName = "angel_one_scrips_scrip_id_seq",
+      allocationSize = 50)
   @Column(name = "scrip_id")
   @EqualsAndHashCode.Include
   private Long scripId;

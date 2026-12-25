@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -34,7 +35,11 @@ import org.hibernate.type.SqlTypes;
 public class IntradayIndicator {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "intraday_indicators_seq_gen")
+  @SequenceGenerator(
+      name = "intraday_indicators_seq_gen",
+      sequenceName = "intraday_indicators_intraday_indicator_id_seq",
+      allocationSize = 50)
   @Column(name = "intraday_indicator_id")
   private Long intradayIndicatorId;
 
