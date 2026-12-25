@@ -64,7 +64,13 @@ public class IntradayIndicatorCalculator {
         activeTickers.size());
     IntradayIndicatorCalculator proxy = (self != null) ? self : this;
     int totalPersisted = 0;
-    for (Ticker ticker : activeTickers) {
+    for (int i = 0; i < activeTickers.size(); i++) {
+      Ticker ticker = activeTickers.get(i);
+      log.info(
+          "Processing intraday indicators for ticker {}/{}: {}",
+          i + 1,
+          activeTickers.size(),
+          ticker.getTickerSymbol());
       totalPersisted += proxy.calculateForTicker(ticker);
     }
     log.info(
@@ -116,7 +122,10 @@ public class IntradayIndicatorCalculator {
             .toList();
 
     if (definitionsToCompute.isEmpty()) {
-      log.debug("All intraday indicators are up to date for ticker {}.", ticker.getTickerSymbol());
+      log.info(
+          "Ticker {}: all {} intraday indicators are up to date.",
+          ticker.getTickerSymbol(),
+          definitions.size());
       return 0;
     }
 
@@ -136,6 +145,7 @@ public class IntradayIndicatorCalculator {
     int totalPersisted = 0;
     List<IntradayIndicator> batch = new ArrayList<>(SAVE_BATCH_SIZE);
     for (IndicatorDefinition definition : definitionsToCompute) {
+      int definitionPersisted = 0;
       OffsetDateTime lastComputed = lastComputedByDefId.get(definition.getIndicatorDefinitionId());
       Indicator indicator = indicatorRegistry.get(definition.getIndicatorType());
       IndicatorParams params = IndicatorParams.of(definition.getParams());
@@ -153,19 +163,25 @@ public class IntradayIndicatorCalculator {
                   .values(entry.getValue())
                   .build());
           if (batch.size() >= SAVE_BATCH_SIZE) {
-            totalPersisted += flushBatch(batch);
+            definitionPersisted += flushBatch(batch);
           }
         }
       }
-    }
-
-    if (!batch.isEmpty()) {
-      totalPersisted += flushBatch(batch);
+      if (!batch.isEmpty()) {
+        definitionPersisted += flushBatch(batch);
+      }
+      totalPersisted += definitionPersisted;
+      log.info(
+          "Ticker {} | Indicator {} {}: calculated {} points.",
+          ticker.getTickerSymbol(),
+          definition.getIndicatorType(),
+          definition.getParams(),
+          definitionPersisted);
     }
 
     if (totalPersisted > 0) {
       log.info(
-          "Persisted {} intraday indicator points for ticker {}",
+          "Persisted {} total intraday indicator points for ticker {}",
           totalPersisted,
           ticker.getTickerSymbol());
     }
