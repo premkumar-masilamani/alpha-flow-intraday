@@ -68,6 +68,7 @@ public class Reversal411Strategy implements Strategy {
   private final TelegramNotificationService notificationService;
   private final NotificationTemplateEngine notificationTemplateEngine;
   private final ObjectMapper objectMapper;
+  private final TradeReturnCalculator tradeReturnCalculator;
   private final ConcurrentMap<Long, Reversal411StrategyState> stateMap = new ConcurrentHashMap<>();
 
   public Reversal411Strategy(
@@ -75,12 +76,14 @@ public class Reversal411Strategy implements Strategy {
       StrategyRunRepository strategyRunRepository,
       TelegramNotificationService notificationService,
       NotificationTemplateEngine notificationTemplateEngine,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      TradeReturnCalculator tradeReturnCalculator) {
     this.intradayPriceRepository = intradayPriceRepository;
     this.strategyRunRepository = strategyRunRepository;
     this.notificationService = notificationService;
     this.notificationTemplateEngine = notificationTemplateEngine;
     this.objectMapper = objectMapper;
+    this.tradeReturnCalculator = tradeReturnCalculator;
   }
 
   @Override
@@ -608,6 +611,7 @@ public class Reversal411Strategy implements Strategy {
             STRATEGY_NAME, ticker, state.getSessionDate(), state.getMatchedDirection());
     if (existingEntry.isEmpty()) {
       Map<String, Object> serializedState = buildSerializedState(state);
+      BigDecimal investedAmount = tradeReturnCalculator.resolveEntryCapital(STRATEGY_NAME, ticker);
       StrategyRun strategyRun =
           StrategyRun.builder()
               .strategyName(STRATEGY_NAME)
@@ -615,6 +619,7 @@ public class Reversal411Strategy implements Strategy {
               .entryDate(state.getSessionDate())
               .direction(state.getMatchedDirection())
               .entryPrice(entryPrice)
+              .investedAmount(investedAmount)
               .notification(state.isNotificationSent())
               .state(serializedState)
               .build();
@@ -645,6 +650,17 @@ public class Reversal411Strategy implements Strategy {
       }
       openRun.setExitDate(state.getSessionDate());
       openRun.setExitPrice(exitPrice);
+      BigDecimal investedAmount =
+          openRun.getInvestedAmount() != null
+              ? openRun.getInvestedAmount()
+              : tradeReturnCalculator.resolveEntryCapital(STRATEGY_NAME, ticker);
+      BigDecimal finalAmount =
+          tradeReturnCalculator.calculateFinalAmount(
+              investedAmount, openRun.getEntryPrice(), exitPrice, openRun.getDirection());
+      BigDecimal returnPct = tradeReturnCalculator.calculateReturnPctFromInitial(finalAmount);
+      openRun.setInvestedAmount(investedAmount);
+      openRun.setFinalAmount(finalAmount);
+      openRun.setReturnPct(returnPct);
       openRun.setNotification(
           Boolean.TRUE.equals(openRun.getNotification()) || state.isNotificationSent());
       openRun.setState(updatedState);

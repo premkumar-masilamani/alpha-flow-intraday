@@ -16,5 +16,8 @@ public record StrategyRunDto(
     @JsonProperty("direction") String direction,
     @JsonProperty("entryPrice") BigDecimal entryPrice,
     @JsonProperty("exitPrice") BigDecimal exitPrice,
+    @JsonProperty("investedAmount") BigDecimal investedAmount,
+    @JsonProperty("finalAmount") BigDecimal finalAmount,
+    @JsonProperty("returnPct") BigDecimal returnPct,
     @JsonProperty("notification") Boolean notification,
     @JsonProperty("state") Map<String, Object> state) {}

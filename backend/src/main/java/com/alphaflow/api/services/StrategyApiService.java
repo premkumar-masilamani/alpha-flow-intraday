@@ -8,9 +8,11 @@ import com.alphaflow.engine.strategies.Strategy;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
@@ -55,6 +57,13 @@ public class StrategyApiService {
                     strategyName, ticker)
                 .map(StrategyRun::getEntryDate)
                 .orElse(null);
+        Optional<StrategyRun> latestClosedRun =
+            strategyRunRepository
+                .findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
+                    strategyName, ticker);
+        BigDecimal latestFinalAmount =
+            latestClosedRun.map(StrategyRun::getFinalAmount).orElse(null);
+        BigDecimal latestReturnPct = latestClosedRun.map(StrategyRun::getReturnPct).orElse(null);
         summaries.add(
             StrategySummaryDto.builder()
                 .name(strategyName)
@@ -62,6 +71,8 @@ public class StrategyApiService {
                 .replayEligible(strategy.isReplayEligible())
                 .runCount(runCount)
                 .latestEntryDate(latestEntryDate)
+                .latestFinalAmount(latestFinalAmount)
+                .latestReturnPct(latestReturnPct)
                 .build());
       }
     }
@@ -133,6 +144,9 @@ public class StrategyApiService {
         .direction(strategyRun.getDirection())
         .entryPrice(strategyRun.getEntryPrice())
         .exitPrice(strategyRun.getExitPrice())
+        .investedAmount(strategyRun.getInvestedAmount())
+        .finalAmount(strategyRun.getFinalAmount())
+        .returnPct(strategyRun.getReturnPct())
         .notification(strategyRun.getNotification())
         .state(strategyRun.getState())
         .build();

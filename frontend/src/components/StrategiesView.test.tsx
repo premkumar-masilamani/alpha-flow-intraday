@@ -41,6 +41,8 @@ describe('StrategiesView Component', () => {
         replayEligible: true,
         runCount: 2,
         latestEntryDate: '2026-12-24',
+        latestFinalAmount: null,
+        latestReturnPct: null,
       },
       {
         name: 'INTRADAY_70P_BOUNCE',
@@ -48,6 +50,8 @@ describe('StrategiesView Component', () => {
         replayEligible: false,
         runCount: 1,
         latestEntryDate: '2026-12-23',
+        latestFinalAmount: null,
+        latestReturnPct: null,
       },
     ]);
 
@@ -62,6 +66,9 @@ describe('StrategiesView Component', () => {
           direction: 'LONG',
           entryPrice: 1250.5,
           exitPrice: null,
+          investedAmount: 100000,
+          finalAmount: null,
+          returnPct: null,
           notification: true,
           state: {
             matchedPattern: '4R -> 1G -> 1R',
@@ -101,6 +108,8 @@ describe('StrategiesView Component', () => {
           replayEligible: true,
           runCount: 1,
           latestEntryDate: '2026-12-24',
+          latestFinalAmount: null,
+          latestReturnPct: null,
         },
       ])
       .mockResolvedValueOnce([
@@ -110,6 +119,8 @@ describe('StrategiesView Component', () => {
           replayEligible: false,
           runCount: 3,
           latestEntryDate: '2026-12-24',
+          latestFinalAmount: 100239,
+          latestReturnPct: 0.24,
         },
       ]);
 
@@ -132,6 +143,9 @@ describe('StrategiesView Component', () => {
             direction: 'BEAR',
             entryPrice: 24150.25,
             exitPrice: 24090.5,
+            investedAmount: 100000,
+            finalAmount: 100239,
+            returnPct: 0.24,
             notification: false,
             state: { entryTime: '2026-12-24T10:15:00+05:30' },
           },

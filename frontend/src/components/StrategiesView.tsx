@@ -26,6 +26,14 @@ const formatStateValue = (value: unknown): string => {
   return String(value);
 };
 
+const formatCurrency = (amount: number): string =>
+  `₹${amount.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+const formatReturnPct = (pct: number): string => `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+
 type ExitTypeInfo = {
   label: string;
   badgeClass: string;
@@ -269,6 +277,19 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
+            {activeStrategy.latestFinalAmount !== null &&
+              activeStrategy.latestReturnPct !== null && (
+                <span
+                  className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
+                    activeStrategy.latestReturnPct >= 0
+                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                      : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+                  }`}
+                >
+                  {formatCurrency(activeStrategy.latestFinalAmount)} (
+                  {formatReturnPct(activeStrategy.latestReturnPct)})
+                </span>
+              )}
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
               Scope: {activeStrategy.tickerScope}
             </span>
@@ -311,12 +332,20 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Type</th>
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Entry Price</th>
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Price</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Amount</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Return %</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
                     {runs.map((run) => {
                       const isRunSelected = selectedRun?.id === run.id;
                       const exitInfo = getExitTypeInfo(run);
+                      const returnColorClass =
+                        run.returnPct === null
+                          ? 'text-slate-400'
+                          : run.returnPct >= 0
+                            ? 'text-emerald-300'
+                            : 'text-rose-300';
                       return (
                         <tr
                           key={run.id}
@@ -350,6 +379,14 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                             className={`px-3 py-2.5 font-mono whitespace-nowrap ${exitInfo.priceClass}`}
                           >
                             {run.exitPrice !== null ? run.exitPrice.toFixed(2) : '—'}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono whitespace-nowrap text-slate-200">
+                            {run.finalAmount !== null ? formatCurrency(run.finalAmount) : '—'}
+                          </td>
+                          <td
+                            className={`px-3 py-2.5 font-mono font-semibold whitespace-nowrap ${returnColorClass}`}
+                          >
+                            {run.returnPct !== null ? formatReturnPct(run.returnPct) : '—'}
                           </td>
                         </tr>
                       );
@@ -411,6 +448,30 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/70">
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">investedAmount</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {selectedRun.investedAmount !== null
+                            ? formatCurrency(selectedRun.investedAmount)
+                            : '—'}
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">finalAmount</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {selectedRun.finalAmount !== null
+                            ? formatCurrency(selectedRun.finalAmount)
+                            : '—'}
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">returnPct</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {selectedRun.returnPct !== null
+                            ? formatReturnPct(selectedRun.returnPct)
+                            : '—'}
+                        </td>
+                      </tr>
                       <tr className="hover:bg-slate-800/30">
                         <td className="px-4 py-2 font-mono text-slate-300">notification</td>
                         <td className="px-4 py-2 font-mono text-white">

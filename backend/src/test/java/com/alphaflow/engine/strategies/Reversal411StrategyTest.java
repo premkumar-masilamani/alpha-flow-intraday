@@ -71,7 +71,8 @@ class Reversal411StrategyTest {
             strategyRunRepository,
             notificationService,
             templateEngine,
-            objectMapper);
+            objectMapper,
+            new TradeReturnCalculator(strategyRunRepository));
 
     stockTicker =
         Ticker.builder()

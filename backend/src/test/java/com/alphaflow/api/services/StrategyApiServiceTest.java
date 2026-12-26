@@ -77,12 +77,18 @@ class StrategyApiServiceTest {
             .entryDate(latestDate)
             .direction("LONG")
             .entryPrice(new BigDecimal("1200.0000"))
+            .finalAmount(new BigDecimal("104800.0000"))
+            .returnPct(new BigDecimal("4.80"))
             .build();
 
     when(strategyRunRepository.countByStrategyNameAndTicker("REVERSAL_4_1_1", relianceTicker))
         .thenReturn(14L);
     when(strategyRunRepository
             .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
+                "REVERSAL_4_1_1", relianceTicker))
+        .thenReturn(Optional.of(latestRun));
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
                 "REVERSAL_4_1_1", relianceTicker))
         .thenReturn(Optional.of(latestRun));
     when(strategyRunRepository.countByStrategyNameAndTicker("INTRADAY_70P_BOUNCE", relianceTicker))
@@ -97,6 +103,8 @@ class StrategyApiServiceTest {
     assertTrue(summary.replayEligible());
     assertEquals(14L, summary.runCount());
     assertEquals(latestDate, summary.latestEntryDate());
+    assertEquals(new BigDecimal("104800.0000"), summary.latestFinalAmount());
+    assertEquals(new BigDecimal("4.80"), summary.latestReturnPct());
   }
 
   @Test

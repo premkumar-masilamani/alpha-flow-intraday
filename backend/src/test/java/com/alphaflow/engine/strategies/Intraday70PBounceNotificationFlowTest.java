@@ -61,7 +61,8 @@ class Intraday70PBounceNotificationFlowTest {
             notificationService,
             niftyOptionSelectorService,
             notificationTemplateEngine,
-            objectMapper);
+            objectMapper,
+            new TradeReturnCalculator(strategyRunRepository));
 
     niftyTicker =
         Ticker.builder()

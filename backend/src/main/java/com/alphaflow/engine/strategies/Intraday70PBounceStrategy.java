@@ -58,6 +58,7 @@ public class Intraday70PBounceStrategy implements Strategy {
   private final NiftyOptionSelectorService niftyOptionSelectorService;
   private final NotificationTemplateEngine notificationTemplateEngine;
   private final ObjectMapper objectMapper;
+  private final TradeReturnCalculator tradeReturnCalculator;
   private final ConcurrentMap<Long, Intraday70PBounceStrategyState> stateMap =
       new ConcurrentHashMap<>();
 
@@ -67,13 +68,15 @@ public class Intraday70PBounceStrategy implements Strategy {
       TelegramNotificationService notificationService,
       NiftyOptionSelectorService niftyOptionSelectorService,
       NotificationTemplateEngine notificationTemplateEngine,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      TradeReturnCalculator tradeReturnCalculator) {
     this.intradayPriceRepository = intradayPriceRepository;
     this.strategyRunRepository = strategyRunRepository;
     this.notificationService = notificationService;
     this.niftyOptionSelectorService = niftyOptionSelectorService;
     this.notificationTemplateEngine = notificationTemplateEngine;
     this.objectMapper = objectMapper;
+    this.tradeReturnCalculator = tradeReturnCalculator;
   }
 
   @Override
@@ -324,11 +327,26 @@ public class Intraday70PBounceStrategy implements Strategy {
                     .entryDate(sessionDate)
                     .direction(direction)
                     .entryPrice(entryPrice)
+                    .investedAmount(
+                        tradeReturnCalculator.resolveEntryCapital(STRATEGY_NAME, ticker))
                     .build());
 
     strategyRun.setEntryPrice(entryPrice);
     strategyRun.setExitDate(isClosed ? sessionDate : null);
     strategyRun.setExitPrice(exitPrice);
+    if (isClosed) {
+      BigDecimal investedAmount =
+          strategyRun.getInvestedAmount() != null
+              ? strategyRun.getInvestedAmount()
+              : tradeReturnCalculator.resolveEntryCapital(STRATEGY_NAME, ticker);
+      BigDecimal finalAmount =
+          tradeReturnCalculator.calculateFinalAmount(
+              investedAmount, entryPrice, exitPrice, direction);
+      BigDecimal returnPct = tradeReturnCalculator.calculateReturnPctFromInitial(finalAmount);
+      strategyRun.setInvestedAmount(investedAmount);
+      strategyRun.setFinalAmount(finalAmount);
+      strategyRun.setReturnPct(returnPct);
+    }
     strategyRun.setNotification(notification);
     strategyRun.setState(serializedState);
     strategyRunRepository.save(strategyRun);

@@ -68,7 +68,8 @@ class Intraday70PBounceStrategyTest {
             notificationService,
             niftyOptionSelectorService,
             new NotificationTemplateEngine(),
-            new ObjectMapper().registerModule(new JavaTimeModule()));
+            new ObjectMapper().registerModule(new JavaTimeModule()),
+            new TradeReturnCalculator(strategyRunRepository));
 
     ticker =
         Ticker.builder()
@@ -725,7 +726,8 @@ class Intraday70PBounceStrategyTest {
             notificationService,
             niftyOptionSelectorService,
             new NotificationTemplateEngine(),
-            new ObjectMapper().registerModule(new JavaTimeModule()));
+            new ObjectMapper().registerModule(new JavaTimeModule()),
+            new TradeReturnCalculator(strategyRunRepository));
     when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "INTRADAY_70P_BOUNCE", ticker, sessionDate))
         .thenReturn(List.of(lastBearRun, lastBullRun));

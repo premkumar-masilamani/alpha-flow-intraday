@@ -62,6 +62,15 @@ public class StrategyRun {
   @Column(name = "exit_price", precision = 18, scale = 4)
   private BigDecimal exitPrice;
 
+  @Column(name = "invested_amount", precision = 18, scale = 4)
+  private BigDecimal investedAmount;
+
+  @Column(name = "final_amount", precision = 18, scale = 4)
+  private BigDecimal finalAmount;
+
+  @Column(name = "return_pct", precision = 10, scale = 2)
+  private BigDecimal returnPct;
+
   @Column(name = "notification", nullable = false)
   @Builder.Default
   private Boolean notification = false;

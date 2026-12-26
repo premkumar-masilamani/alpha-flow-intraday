@@ -1,6 +1,7 @@
 package com.alphaflow.api.dtos;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.Builder;
 
@@ -10,4 +11,6 @@ public record StrategySummaryDto(
     @JsonProperty("tickerScope") String tickerScope,
     @JsonProperty("replayEligible") boolean replayEligible,
     @JsonProperty("runCount") long runCount,
-    @JsonProperty("latestEntryDate") LocalDate latestEntryDate) {}
+    @JsonProperty("latestEntryDate") LocalDate latestEntryDate,
+    @JsonProperty("latestFinalAmount") BigDecimal latestFinalAmount,
+    @JsonProperty("latestReturnPct") BigDecimal latestReturnPct) {}
