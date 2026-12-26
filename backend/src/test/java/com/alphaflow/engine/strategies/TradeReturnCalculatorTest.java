@@ -8,6 +8,7 @@ import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,8 +64,6 @@ class TradeReturnCalculatorTest {
 
   @Test
   void testCalculateFinalAmount_LongAndShortWholeShares() {
-    // Invest 1,00,000 at 3000 -> floor(100000/3000) = 33 shares.
-    // LONG exit at 3100 -> profit = 33 * 100 = 3300 -> 103300.0000 (+3.30%)
     BigDecimal longFinal =
         calculator.calculateFinalAmount(
             new BigDecimal("100000.0000"),
@@ -72,9 +71,7 @@ class TradeReturnCalculatorTest {
             new BigDecimal("3100.00"),
             "LONG");
     assertEquals(new BigDecimal("103300.0000"), longFinal);
-    assertEquals(new BigDecimal("3.30"), calculator.calculateReturnPctFromInitial(longFinal));
 
-    // SHORT exit at 2900 -> profit = 33 * 100 = 3300 -> 103300.0000
     BigDecimal shortFinal =
         calculator.calculateFinalAmount(
             new BigDecimal("100000.0000"),
@@ -83,7 +80,6 @@ class TradeReturnCalculatorTest {
             "SHORT");
     assertEquals(new BigDecimal("103300.0000"), shortFinal);
 
-    // BEAR exit at 3100 -> loss = 33 * (-100) = -3300 -> 96700.0000 (-3.30%)
     BigDecimal bearLossFinal =
         calculator.calculateFinalAmount(
             new BigDecimal("100000.0000"),
@@ -91,6 +87,40 @@ class TradeReturnCalculatorTest {
             new BigDecimal("3100.00"),
             "BEAR");
     assertEquals(new BigDecimal("96700.0000"), bearLossFinal);
-    assertEquals(new BigDecimal("-3.30"), calculator.calculateReturnPctFromInitial(bearLossFinal));
+  }
+
+  @Test
+  void testCalculateCagrPct_AnnualizesOverElapsedDaysAndHandlesZeroFinalAmount() {
+    LocalDate firstEntry = LocalDate.of(2025, 1, 1);
+    LocalDate oneYearLater = LocalDate.of(2026, 1, 1);
+    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderByEntryDateAscStrategyRunIdAsc(
+            "REVERSAL_4_1_1", ticker))
+        .thenReturn(Optional.of(StrategyRun.builder().entryDate(firstEntry).build()));
+
+    // 1,21,000 over exactly 365 days -> 21.00% CAGR
+    BigDecimal oneYearCagr =
+        calculator.calculateCagrPct(
+            "REVERSAL_4_1_1", ticker, oneYearLater, new BigDecimal("121000.0000"));
+    assertEquals(new BigDecimal("21.00"), oneYearCagr);
+
+    // 1,21,000 over 730 days (2 years) -> 10.00% CAGR
+    BigDecimal twoYearCagr =
+        calculator.calculateCagrPct(
+            "REVERSAL_4_1_1", ticker, firstEntry.plusDays(730), new BigDecimal("121000.0000"));
+    assertEquals(new BigDecimal("10.00"), twoYearCagr);
+
+    // Non-positive final amount -> -100.00%
+    assertEquals(
+        new BigDecimal("-100.00"),
+        calculator.calculateCagrPct("REVERSAL_4_1_1", ticker, oneYearLater, BigDecimal.ZERO));
+
+    // No prior entry -> defaults to 1 day elapsed
+    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderByEntryDateAscStrategyRunIdAsc(
+            "INTRADAY_70P_BOUNCE", ticker))
+        .thenReturn(Optional.empty());
+    BigDecimal sameDayCagr =
+        calculator.calculateCagrPct(
+            "INTRADAY_70P_BOUNCE", ticker, firstEntry, new BigDecimal("100000.0000"));
+    assertEquals(new BigDecimal("0.00"), sameDayCagr);
   }
 }

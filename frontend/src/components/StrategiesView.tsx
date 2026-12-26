@@ -286,7 +286,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
                   }`}
                 >
-                  {formatCurrency(activeStrategy.latestFinalAmount)} (
+                  {formatCurrency(activeStrategy.latestFinalAmount)} (CAGR{' '}
                   {formatReturnPct(activeStrategy.latestReturnPct)})
                 </span>
               )}
@@ -333,7 +333,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Entry Price</th>
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Price</th>
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Amount</th>
-                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Return %</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">CAGR %</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
@@ -465,7 +465,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                         </td>
                       </tr>
                       <tr className="hover:bg-slate-800/30">
-                        <td className="px-4 py-2 font-mono text-slate-300">returnPct</td>
+                        <td className="px-4 py-2 font-mono text-slate-300">cagrPct</td>
                         <td className="px-4 py-2 font-mono text-white">
                           {selectedRun.returnPct !== null
                             ? formatReturnPct(selectedRun.returnPct)

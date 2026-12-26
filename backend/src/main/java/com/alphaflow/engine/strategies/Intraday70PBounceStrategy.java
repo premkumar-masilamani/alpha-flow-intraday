@@ -342,7 +342,8 @@ public class Intraday70PBounceStrategy implements Strategy {
       BigDecimal finalAmount =
           tradeReturnCalculator.calculateFinalAmount(
               investedAmount, entryPrice, exitPrice, direction);
-      BigDecimal returnPct = tradeReturnCalculator.calculateReturnPctFromInitial(finalAmount);
+      BigDecimal returnPct =
+          tradeReturnCalculator.calculateCagrPct(STRATEGY_NAME, ticker, sessionDate, finalAmount);
       strategyRun.setInvestedAmount(investedAmount);
       strategyRun.setFinalAmount(finalAmount);
       strategyRun.setReturnPct(returnPct);
