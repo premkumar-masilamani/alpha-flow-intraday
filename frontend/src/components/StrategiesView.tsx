@@ -277,19 +277,18 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            {activeStrategy.latestFinalAmount !== null &&
-              activeStrategy.latestReturnPct !== null && (
-                <span
-                  className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
-                    activeStrategy.latestReturnPct >= 0
-                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
-                      : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
-                  }`}
-                >
-                  {formatCurrency(activeStrategy.latestFinalAmount)} (CAGR{' '}
-                  {formatReturnPct(activeStrategy.latestReturnPct)})
-                </span>
-              )}
+            {activeStrategy.latestFinalAmount !== null && activeStrategy.cagrPct !== null && (
+              <span
+                className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
+                  activeStrategy.cagrPct >= 0
+                    ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                    : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+                }`}
+              >
+                {formatCurrency(activeStrategy.latestFinalAmount)} (CAGR{' '}
+                {formatReturnPct(activeStrategy.cagrPct)})
+              </span>
+            )}
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
               Scope: {activeStrategy.tickerScope}
             </span>
@@ -333,19 +332,12 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Entry Price</th>
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Price</th>
                       <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Amount</th>
-                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">CAGR %</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
                     {runs.map((run) => {
                       const isRunSelected = selectedRun?.id === run.id;
                       const exitInfo = getExitTypeInfo(run);
-                      const returnColorClass =
-                        run.returnPct === null
-                          ? 'text-slate-400'
-                          : run.returnPct >= 0
-                            ? 'text-emerald-300'
-                            : 'text-rose-300';
                       return (
                         <tr
                           key={run.id}
@@ -382,11 +374,6 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                           </td>
                           <td className="px-3 py-2.5 font-mono whitespace-nowrap text-slate-200">
                             {run.finalAmount !== null ? formatCurrency(run.finalAmount) : '—'}
-                          </td>
-                          <td
-                            className={`px-3 py-2.5 font-mono font-semibold whitespace-nowrap ${returnColorClass}`}
-                          >
-                            {run.returnPct !== null ? formatReturnPct(run.returnPct) : '—'}
                           </td>
                         </tr>
                       );
@@ -461,14 +448,6 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                         <td className="px-4 py-2 font-mono text-white">
                           {selectedRun.finalAmount !== null
                             ? formatCurrency(selectedRun.finalAmount)
-                            : '—'}
-                        </td>
-                      </tr>
-                      <tr className="hover:bg-slate-800/30">
-                        <td className="px-4 py-2 font-mono text-slate-300">cagrPct</td>
-                        <td className="px-4 py-2 font-mono text-white">
-                          {selectedRun.returnPct !== null
-                            ? formatReturnPct(selectedRun.returnPct)
                             : '—'}
                         </td>
                       </tr>

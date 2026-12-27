@@ -209,7 +209,7 @@ describe('App 15M Technical Chart View', () => {
         runCount: 1,
         latestEntryDate: '2026-12-24',
         latestFinalAmount: null,
-        latestReturnPct: null,
+        cagrPct: null,
       },
     ]);
     vi.mocked(api.getStrategyRuns).mockResolvedValueOnce({
@@ -225,7 +225,6 @@ describe('App 15M Technical Chart View', () => {
           exitPrice: null,
           investedAmount: 100000,
           finalAmount: null,
-          returnPct: null,
           notification: true,
           state: { matchedPattern: '4R -> 1G -> 1R' },
         },

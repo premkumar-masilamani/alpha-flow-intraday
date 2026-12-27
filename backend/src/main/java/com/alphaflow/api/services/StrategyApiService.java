@@ -5,6 +5,7 @@ import com.alphaflow.api.dtos.StrategyRunPageDto;
 import com.alphaflow.api.dtos.StrategySummaryDto;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.engine.strategies.Strategy;
+import com.alphaflow.engine.strategies.TradeReturnCalculator;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
@@ -30,14 +31,17 @@ public class StrategyApiService {
   private final List<Strategy> strategies;
   private final StrategyRunRepository strategyRunRepository;
   private final TickerService tickerService;
+  private final TradeReturnCalculator tradeReturnCalculator;
 
   public StrategyApiService(
       List<Strategy> strategies,
       StrategyRunRepository strategyRunRepository,
-      TickerService tickerService) {
+      TickerService tickerService,
+      TradeReturnCalculator tradeReturnCalculator) {
     this.strategies = strategies;
     this.strategyRunRepository = strategyRunRepository;
     this.tickerService = tickerService;
+    this.tradeReturnCalculator = tradeReturnCalculator;
   }
 
   public List<StrategySummaryDto> getStrategiesForTicker(String tickerSymbol) {
@@ -63,7 +67,13 @@ public class StrategyApiService {
                     strategyName, ticker);
         BigDecimal latestFinalAmount =
             latestClosedRun.map(StrategyRun::getFinalAmount).orElse(null);
-        BigDecimal latestReturnPct = latestClosedRun.map(StrategyRun::getReturnPct).orElse(null);
+        BigDecimal cagrPct =
+            latestClosedRun
+                .filter(run -> run.getFinalAmount() != null && run.getExitDate() != null)
+                .map(run ->
+                    tradeReturnCalculator.calculateCagrPct(
+                        strategyName, ticker, run.getExitDate(), run.getFinalAmount()))
+                .orElse(null);
         summaries.add(
             StrategySummaryDto.builder()
                 .name(strategyName)
@@ -72,7 +82,7 @@ public class StrategyApiService {
                 .runCount(runCount)
                 .latestEntryDate(latestEntryDate)
                 .latestFinalAmount(latestFinalAmount)
-                .latestReturnPct(latestReturnPct)
+                .cagrPct(cagrPct)
                 .build());
       }
     }
@@ -146,7 +156,6 @@ public class StrategyApiService {
         .exitPrice(strategyRun.getExitPrice())
         .investedAmount(strategyRun.getInvestedAmount())
         .finalAmount(strategyRun.getFinalAmount())
-        .returnPct(strategyRun.getReturnPct())
         .notification(strategyRun.getNotification())
         .state(strategyRun.getState())
         .build();

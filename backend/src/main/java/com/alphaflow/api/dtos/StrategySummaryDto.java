@@ -13,4 +13,4 @@ public record StrategySummaryDto(
     @JsonProperty("runCount") long runCount,
     @JsonProperty("latestEntryDate") LocalDate latestEntryDate,
     @JsonProperty("latestFinalAmount") BigDecimal latestFinalAmount,
-    @JsonProperty("latestReturnPct") BigDecimal latestReturnPct) {}
+    @JsonProperty("cagrPct") BigDecimal cagrPct) {}

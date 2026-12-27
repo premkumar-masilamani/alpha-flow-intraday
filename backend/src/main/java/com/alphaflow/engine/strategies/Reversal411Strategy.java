@@ -657,12 +657,8 @@ public class Reversal411Strategy implements Strategy {
       BigDecimal finalAmount =
           tradeReturnCalculator.calculateFinalAmount(
               investedAmount, openRun.getEntryPrice(), exitPrice, openRun.getDirection());
-      BigDecimal returnPct =
-          tradeReturnCalculator.calculateCagrPct(
-              STRATEGY_NAME, ticker, state.getSessionDate(), finalAmount);
       openRun.setInvestedAmount(investedAmount);
       openRun.setFinalAmount(finalAmount);
-      openRun.setReturnPct(returnPct);
       openRun.setNotification(
           Boolean.TRUE.equals(openRun.getNotification()) || state.isNotificationSent());
       openRun.setState(updatedState);

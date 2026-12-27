@@ -361,7 +361,7 @@ export interface StrategySummary {
   runCount: number;
   latestEntryDate: string | null;
   latestFinalAmount: number | null;
-  latestReturnPct: number | null;
+  cagrPct: number | null;
 }
 
 export interface StrategyRun {
@@ -375,7 +375,6 @@ export interface StrategyRun {
   exitPrice: number | null;
   investedAmount: number | null;
   finalAmount: number | null;
-  returnPct: number | null;
   notification: boolean;
   state: Record<string, unknown>;
 }

@@ -10,6 +10,7 @@ import com.alphaflow.api.dtos.StrategyRunPageDto;
 import com.alphaflow.api.dtos.StrategySummaryDto;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.engine.strategies.Strategy;
+import com.alphaflow.engine.strategies.TradeReturnCalculator;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
@@ -34,11 +35,13 @@ class StrategyApiServiceTest {
   private Strategy bounceStrategy;
   private Ticker relianceTicker;
   private StrategyApiService service;
+  private TradeReturnCalculator tradeReturnCalculator;
 
   @BeforeEach
   void setUp() {
     strategyRunRepository = mock(StrategyRunRepository.class);
     tickerService = mock(TickerService.class);
+    tradeReturnCalculator = mock(TradeReturnCalculator.class);
     reversalStrategy = mock(Strategy.class);
     bounceStrategy = mock(Strategy.class);
 
@@ -63,7 +66,10 @@ class StrategyApiServiceTest {
 
     service =
         new StrategyApiService(
-            List.of(reversalStrategy, bounceStrategy), strategyRunRepository, tickerService);
+            List.of(reversalStrategy, bounceStrategy),
+            strategyRunRepository,
+            tickerService,
+            tradeReturnCalculator);
   }
 
   @Test
@@ -75,10 +81,10 @@ class StrategyApiServiceTest {
             .strategyName("REVERSAL_4_1_1")
             .ticker(relianceTicker)
             .entryDate(latestDate)
+            .exitDate(latestDate)
             .direction("LONG")
             .entryPrice(new BigDecimal("1200.0000"))
             .finalAmount(new BigDecimal("104800.0000"))
-            .returnPct(new BigDecimal("4.80"))
             .build();
 
     when(strategyRunRepository.countByStrategyNameAndTicker("REVERSAL_4_1_1", relianceTicker))
@@ -91,6 +97,9 @@ class StrategyApiServiceTest {
             .findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
                 "REVERSAL_4_1_1", relianceTicker))
         .thenReturn(Optional.of(latestRun));
+    when(tradeReturnCalculator.calculateCagrPct(
+            "REVERSAL_4_1_1", relianceTicker, latestDate, new BigDecimal("104800.0000")))
+        .thenReturn(new BigDecimal("14.80"));
     when(strategyRunRepository.countByStrategyNameAndTicker("INTRADAY_70P_BOUNCE", relianceTicker))
         .thenReturn(0L);
 
@@ -104,7 +113,7 @@ class StrategyApiServiceTest {
     assertEquals(14L, summary.runCount());
     assertEquals(latestDate, summary.latestEntryDate());
     assertEquals(new BigDecimal("104800.0000"), summary.latestFinalAmount());
-    assertEquals(new BigDecimal("4.80"), summary.latestReturnPct());
+    assertEquals(new BigDecimal("14.80"), summary.cagrPct());
   }
 
   @Test
