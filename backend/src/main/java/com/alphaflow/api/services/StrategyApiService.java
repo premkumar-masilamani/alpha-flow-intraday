@@ -5,12 +5,17 @@ import com.alphaflow.api.dtos.StrategyRunPageDto;
 import com.alphaflow.api.dtos.StrategySummaryDto;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.engine.strategies.Strategy;
+import com.alphaflow.engine.strategies.TradeReturnCalculator;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.projections.StrategySummaryProjection;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
-import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
@@ -28,14 +33,17 @@ public class StrategyApiService {
   private final List<Strategy> strategies;
   private final StrategyRunRepository strategyRunRepository;
   private final TickerService tickerService;
+  private final TradeReturnCalculator tradeReturnCalculator;
 
   public StrategyApiService(
       List<Strategy> strategies,
       StrategyRunRepository strategyRunRepository,
-      TickerService tickerService) {
+      TickerService tickerService,
+      TradeReturnCalculator tradeReturnCalculator) {
     this.strategies = strategies;
     this.strategyRunRepository = strategyRunRepository;
     this.tickerService = tickerService;
+    this.tradeReturnCalculator = tradeReturnCalculator;
   }
 
   public List<StrategySummaryDto> getStrategiesForTicker(String tickerSymbol) {
@@ -43,24 +51,31 @@ public class StrategyApiService {
       throw new IllegalArgumentException("Ticker symbol must not be blank");
     }
     Ticker ticker = tickerService.getTicker(tickerSymbol);
+    Map<String, StrategySummaryProjection> summaryByStrategy =
+        strategyRunRepository.findStrategySummariesByTickerId(ticker.getTickerId()).stream()
+            .collect(
+                Collectors.toMap(StrategySummaryProjection::getStrategyName, Function.identity()));
     List<StrategySummaryDto> summaries = new ArrayList<>();
 
     for (Strategy strategy : strategies) {
       String strategyName = strategy.getStrategyName();
-      long runCount = strategyRunRepository.countByStrategyNameAndTicker(strategyName, ticker);
-      if (runCount > 0) {
-        LocalDate latestSessionDate =
-            strategyRunRepository
-                .findFirstByStrategyNameAndTickerOrderBySessionDateDesc(strategyName, ticker)
-                .map(StrategyRun::getSessionDate)
-                .orElse(null);
+      StrategySummaryProjection summary = summaryByStrategy.get(strategyName);
+      if (summary != null && summary.getRunCount() > 0) {
+        BigDecimal latestFinalAmount = summary.getLatestFinalAmount();
+        BigDecimal cagrPct =
+            (latestFinalAmount != null && summary.getLatestExitDate() != null)
+                ? tradeReturnCalculator.calculateCagrPct(
+                    summary.getFirstEntryDate(), summary.getLatestExitDate(), latestFinalAmount)
+                : null;
         summaries.add(
             StrategySummaryDto.builder()
                 .name(strategyName)
                 .tickerScope(strategy.getTickerScope().name())
                 .replayEligible(strategy.isReplayEligible())
-                .runCount(runCount)
-                .latestSessionDate(latestSessionDate)
+                .runCount(summary.getRunCount())
+                .latestEntryDate(summary.getLatestEntryDate())
+                .latestFinalAmount(latestFinalAmount)
+                .cagrPct(cagrPct)
                 .build());
       }
     }
@@ -83,7 +98,7 @@ public class StrategyApiService {
 
     Ticker ticker = tickerService.getTicker(tickerSymbol);
     Page<StrategyRun> runsPage =
-        strategyRunRepository.findByStrategyNameAndTickerOrderBySessionDateDesc(
+        strategyRunRepository.findByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
             matchedStrategy.getStrategyName(), ticker, PageRequest.of(page, size));
 
     List<StrategyRunDto> runDtos =
@@ -127,10 +142,15 @@ public class StrategyApiService {
         .id(strategyRun.getStrategyRunId())
         .strategyName(strategyRun.getStrategyName())
         .tickerSymbol(ticker.getTickerSymbol())
-        .sessionDate(strategyRun.getSessionDate())
+        .entryDate(strategyRun.getEntryDate())
+        .exitDate(strategyRun.getExitDate())
+        .direction(strategyRun.getDirection())
+        .entryPrice(strategyRun.getEntryPrice())
+        .exitPrice(strategyRun.getExitPrice())
+        .investedAmount(strategyRun.getInvestedAmount())
+        .finalAmount(strategyRun.getFinalAmount())
         .notification(strategyRun.getNotification())
         .state(strategyRun.getState())
-        .updatedAt(strategyRun.getUpdatedAt())
         .build();
   }
 }

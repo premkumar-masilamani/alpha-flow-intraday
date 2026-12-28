@@ -71,7 +71,8 @@ class Reversal411StrategyTest {
             strategyRunRepository,
             notificationService,
             templateEngine,
-            objectMapper);
+            objectMapper,
+            new TradeReturnCalculator(strategyRunRepository));
 
     stockTicker =
         Ticker.builder()
@@ -151,7 +152,7 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("LONG", runCaptor.getValue().getDirection());
     assertEquals("6R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
     assertEquals(
         List.of("G", "R", "R", "R", "R", "R", "R"),
@@ -177,7 +178,7 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("SHORT", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("SHORT", runCaptor.getValue().getDirection());
     assertEquals("4G -> 1R -> 1G", runCaptor.getValue().getState().get("matchedPattern"));
   }
 
@@ -220,19 +221,44 @@ class Reversal411StrategyTest {
         StrategyRun.builder()
             .strategyName("REVERSAL_4_1_1")
             .ticker(stockTicker)
-            .sessionDate(today)
+            .entryDate(today)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("98.00"))
             .notification(true)
             .state(existingStateMap)
             .build();
 
-    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", stockTicker, today))
-        .thenReturn(Optional.of(existingRun));
+        .thenReturn(List.of(existingRun));
 
     strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.00"));
 
     verifyNoInteractions(notificationService);
     verify(strategyRunRepository, never()).save(any());
+
+    // When existing exit run has notification=true, it also skips alert on restart
+    LocalDate exitDay = today.plusDays(2);
+    StrategyRun existingExitRun =
+        StrategyRun.builder()
+            .strategyName("REVERSAL_4_1_1")
+            .ticker(stockTicker)
+            .entryDate(today)
+            .exitDate(exitDay)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("98.00"))
+            .exitPrice(new BigDecimal("102.00"))
+            .notification(true)
+            .state(existingStateMap)
+            .build();
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
+            "REVERSAL_4_1_1", stockTicker, exitDay))
+        .thenReturn(List.of());
+    when(strategyRunRepository.findFirstByStrategyNameAndTickerAndExitDate(
+            "REVERSAL_4_1_1", stockTicker, exitDay))
+        .thenReturn(Optional.of(existingExitRun));
+    strategy.execute(stockTicker, buildQuote(stockTicker, exitDay, LocalTime.of(15, 20), "102.00"));
+    verifyNoInteractions(notificationService);
 
     // When existing run has notification=false, it falls back to buildInitialSessionState
     LocalDate nextDay = today.plusDays(1);
@@ -240,13 +266,15 @@ class Reversal411StrategyTest {
         StrategyRun.builder()
             .strategyName("REVERSAL_4_1_1")
             .ticker(stockTicker)
-            .sessionDate(nextDay)
+            .entryDate(nextDay)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("98.00"))
             .notification(false)
             .state(Map.of())
             .build();
-    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", stockTicker, nextDay))
-        .thenReturn(Optional.of(unnotifiedRun));
+        .thenReturn(List.of(unnotifiedRun));
     when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
             eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
         .thenReturn(Collections.emptyList());
@@ -279,9 +307,9 @@ class Reversal411StrategyTest {
   @Test
   void execute_missingTodayCandles_noAlert() {
     LocalDate today = LocalDate.of(2026, 12, 24);
-    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", stockTicker, today))
-        .thenReturn(Optional.empty());
+        .thenReturn(List.of());
     when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
             eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
         .thenReturn(Collections.emptyList());
@@ -359,7 +387,7 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertFalse(runCaptor.getValue().getNotification());
-    assertEquals("LONG", runCaptor.getValue().getState().get("matchedDirection"));
+    assertEquals("LONG", runCaptor.getValue().getDirection());
     assertEquals("5R -> 1G -> 1R", runCaptor.getValue().getState().get("matchedPattern"));
   }
 
@@ -392,9 +420,9 @@ class Reversal411StrategyTest {
   @Test
   void execute_priorDaysWithoutTodayCandles_noAlert() {
     LocalDate today = LocalDate.of(2026, 12, 24);
-    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", stockTicker, today))
-        .thenReturn(Optional.empty());
+        .thenReturn(List.of());
     List<IntradayPrice> onlyPriorDayCandles =
         List.of(
             buildCandle(stockTicker, today.minusDays(1), LocalTime.of(15, 15), "100.00", "99.00"));
@@ -431,7 +459,7 @@ class Reversal411StrategyTest {
   @Test
   void execute_day7LongStopLossExit_whenDay7Red_sendsExitAlertAndDeduplicates() {
     LocalDate day6 = LocalDate.of(2026, 12, 23);
-    LocalDate day7 = LocalDate.of(2026, 12, 24);
+    final LocalDate day7 = LocalDate.of(2026, 12, 24);
     mockPriorDaysAndTodayOpen(stockTicker, day7, List.of("R", "G", "R", "R", "R", "R"), "98.00");
     mockPreviousRun(stockTicker, day6, "LONG", "4R -> 1G -> 1R");
 
@@ -448,13 +476,14 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("EXIT_LONG_SL", runCaptor.getValue().getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getValue().getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getValue().getState().get("exitType"));
   }
 
   @Test
   void execute_day7ShortStopLossExit_whenDay7Green_sendsExitAlert() {
     LocalDate day6 = LocalDate.of(2026, 12, 23);
-    LocalDate day7 = LocalDate.of(2026, 12, 24);
+    final LocalDate day7 = LocalDate.of(2026, 12, 24);
     mockPriorDaysAndTodayOpen(indexTicker, day7, List.of("G", "R", "G", "G", "G", "G"), "101.00");
     mockPreviousRun(indexTicker, day6, "SHORT", "4G -> 1R -> 1G");
 
@@ -469,13 +498,14 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertTrue(runCaptor.getValue().getNotification());
-    assertEquals("EXIT_SHORT_SL", runCaptor.getValue().getState().get("exitSignal"));
+    assertEquals("SHORT", runCaptor.getValue().getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getValue().getState().get("exitType"));
   }
 
   @Test
   void execute_day7NonExitConditions_noStopLossAlert() {
     LocalDate day6 = LocalDate.of(2026, 12, 23);
-    LocalDate day7 = LocalDate.of(2026, 12, 24);
+    final LocalDate day7 = LocalDate.of(2026, 12, 24);
     mockPriorDaysAndTodayOpen(stockTicker, day7, List.of("R", "G", "R", "R", "R", "R"), "98.00");
     mockPreviousRun(stockTicker, day6, "LONG", "4R -> 1G -> 1R");
     // Day 7 is Green -> no SL exit for LONG
@@ -498,7 +528,7 @@ class Reversal411StrategyTest {
   @Test
   void execute_day7ExitTelegramThrows_keepsNotificationFalse() {
     LocalDate day6 = LocalDate.of(2026, 12, 23);
-    LocalDate day7 = LocalDate.of(2026, 12, 24);
+    final LocalDate day7 = LocalDate.of(2026, 12, 24);
     mockPriorDaysAndTodayOpen(stockTicker, day7, List.of("R", "G", "R", "R", "R", "R"), "98.00");
     mockPreviousRun(stockTicker, day6, "LONG", "4R -> 1G -> 1R");
 
@@ -511,13 +541,14 @@ class Reversal411StrategyTest {
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertFalse(runCaptor.getValue().getNotification());
-    assertEquals("EXIT_LONG_SL", runCaptor.getValue().getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getValue().getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getValue().getState().get("exitType"));
   }
 
   @Test
   void replaySession_day7StopLossExit_recordsExitWithoutTelegram() {
     LocalDate day6 = LocalDate.of(2026, 12, 23);
-    LocalDate day7 = LocalDate.of(2026, 12, 24);
+    final LocalDate day7 = LocalDate.of(2026, 12, 24);
     mockPriorDaysAndTodayOpen(stockTicker, day6, List.of("G", "R", "R", "R", "R"), "100.00");
 
     // Day 6: LONG entry
@@ -525,6 +556,21 @@ class Reversal411StrategyTest {
         stockTicker,
         day6,
         List.of(buildCandle(stockTicker, day6, LocalTime.of(9, 15), "100.00", "99.00")));
+    StrategyRun stockOpenRun =
+        StrategyRun.builder()
+            .strategyName("REVERSAL_4_1_1")
+            .ticker(stockTicker)
+            .entryDate(day6)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("99.00"))
+            .notification(false)
+            .state(new java.util.HashMap<>())
+            .build();
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", stockTicker))
+        .thenReturn(Optional.of(stockOpenRun));
+
     // Day 7: Red -> EXIT_LONG_SL
     strategy.replaySession(
         stockTicker,
@@ -543,6 +589,20 @@ class Reversal411StrategyTest {
         indexTicker,
         day6,
         List.of(buildCandle(indexTicker, day6, LocalTime.of(9, 15), "100.00", "101.00")));
+    StrategyRun indexOpenRun =
+        StrategyRun.builder()
+            .strategyName("REVERSAL_4_1_1")
+            .ticker(indexTicker)
+            .entryDate(day6)
+            .direction("SHORT")
+            .entryPrice(new BigDecimal("101.00"))
+            .notification(false)
+            .state(new java.util.HashMap<>())
+            .build();
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", indexTicker))
+        .thenReturn(Optional.of(indexOpenRun));
     strategy.replaySession(
         indexTicker,
         day7,
@@ -557,10 +617,14 @@ class Reversal411StrategyTest {
     verifyNoInteractions(notificationService);
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(4)).save(runCaptor.capture());
-    assertEquals("LONG", runCaptor.getAllValues().get(0).getState().get("matchedDirection"));
-    assertEquals("EXIT_LONG_SL", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
-    assertEquals("SHORT", runCaptor.getAllValues().get(2).getState().get("matchedDirection"));
-    assertEquals("EXIT_SHORT_SL", runCaptor.getAllValues().get(3).getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getAllValues().get(0).getDirection());
+    assertEquals("LONG", runCaptor.getAllValues().get(1).getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getAllValues().get(1).getState().get("exitType"));
+    assertEquals(day7, runCaptor.getAllValues().get(1).getExitDate());
+    assertEquals("SHORT", runCaptor.getAllValues().get(2).getDirection());
+    assertEquals("SHORT", runCaptor.getAllValues().get(3).getState().get("exitDirection"));
+    assertEquals("SL", runCaptor.getAllValues().get(3).getState().get("exitType"));
+    assertEquals(day7, runCaptor.getAllValues().get(3).getExitDate());
   }
 
   @Test
@@ -593,8 +657,10 @@ class Reversal411StrategyTest {
 
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(2)).save(runCaptor.capture());
-    assertEquals("EXIT_LONG_TP", runCaptor.getAllValues().get(0).getState().get("exitSignal"));
-    assertEquals("EXIT_SHORT_TP", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getAllValues().get(0).getState().get("exitDirection"));
+    assertEquals("TP", runCaptor.getAllValues().get(0).getState().get("exitType"));
+    assertEquals("SHORT", runCaptor.getAllValues().get(1).getState().get("exitDirection"));
+    assertEquals("TP", runCaptor.getAllValues().get(1).getState().get("exitType"));
   }
 
   @Test
@@ -606,13 +672,28 @@ class Reversal411StrategyTest {
         stockTicker,
         day6,
         List.of(buildCandle(stockTicker, day6, LocalTime.of(9, 15), "100.00", "99.00")));
-    // Day 7: Green -> stays open (exitSignal=NONE, positionAgeDays=1)
+    StrategyRun openRun =
+        StrategyRun.builder()
+            .strategyName("REVERSAL_4_1_1")
+            .ticker(stockTicker)
+            .entryDate(day6)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("99.00"))
+            .notification(false)
+            .state(new java.util.HashMap<>())
+            .build();
+    when(strategyRunRepository
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", stockTicker))
+        .thenReturn(Optional.of(openRun));
+
+    // Day 7: Green -> stays open (no intermediate row saved)
     LocalDate day7 = LocalDate.of(2026, 12, 23);
     strategy.replaySession(
         stockTicker,
         day7,
         List.of(buildCandle(stockTicker, day7, LocalTime.of(9, 15), "99.00", "103.00")));
-    // Day 8: Red -> EXIT_LONG_TP
+    // Day 8: Red -> EXIT_LONG_TP updates the same row
     LocalDate day8 = LocalDate.of(2026, 12, 24);
     strategy.replaySession(
         stockTicker,
@@ -622,40 +703,67 @@ class Reversal411StrategyTest {
     verifyNoInteractions(notificationService);
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(2)).save(runCaptor.capture());
-    assertEquals("LONG", runCaptor.getAllValues().get(0).getState().get("matchedDirection"));
-    assertEquals("EXIT_LONG_TP", runCaptor.getAllValues().get(1).getState().get("exitSignal"));
+    assertEquals("LONG", runCaptor.getAllValues().get(0).getDirection());
+    assertEquals(day6, runCaptor.getAllValues().get(1).getEntryDate());
+    assertEquals(day8, runCaptor.getAllValues().get(1).getExitDate());
+    assertEquals("LONG", runCaptor.getAllValues().get(1).getState().get("exitDirection"));
+    assertEquals("TP", runCaptor.getAllValues().get(1).getState().get("exitType"));
+  }
+
+  @Test
+  void replaySession_duplicateEntryAlreadyPersisted_skipsSave() {
+    LocalDate day6 = LocalDate.of(2026, 12, 22);
+    mockPriorDaysAndTodayOpen(stockTicker, day6, List.of("G", "R", "R", "R", "R"), "100.00");
+    StrategyRun existingEntry =
+        StrategyRun.builder()
+            .strategyName("REVERSAL_4_1_1")
+            .ticker(stockTicker)
+            .entryDate(day6)
+            .direction("LONG")
+            .entryPrice(new BigDecimal("99.00"))
+            .build();
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDateAndDirection(
+            "REVERSAL_4_1_1", stockTicker, day6, "LONG"))
+        .thenReturn(Optional.of(existingEntry));
+
+    strategy.replaySession(
+        stockTicker,
+        day6,
+        List.of(buildCandle(stockTicker, day6, LocalTime.of(9, 15), "100.00", "99.00")));
+
+    verify(strategyRunRepository, never()).save(any());
   }
 
   private void mockPreviousRun(
       Ticker ticker, LocalDate previousDate, String matchedDirection, String matchedPattern) {
+    if ("NONE".equals(matchedDirection)) {
+      when(strategyRunRepository
+              .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                  "REVERSAL_4_1_1", ticker))
+          .thenReturn(Optional.empty());
+      return;
+    }
     StrategyRun previousRun =
         StrategyRun.builder()
             .strategyName("REVERSAL_4_1_1")
             .ticker(ticker)
-            .sessionDate(previousDate)
+            .entryDate(previousDate)
+            .direction(matchedDirection)
+            .entryPrice(new BigDecimal("100.00"))
             .notification(false)
-            .state(
-                Map.of(
-                    "sessionDate",
-                    previousDate.toString(),
-                    "matchedDirection",
-                    matchedDirection,
-                    "matchedPattern",
-                    matchedPattern != null ? matchedPattern : "",
-                    "exitSignal",
-                    "NONE"))
+            .state(Map.of("matchedPattern", matchedPattern != null ? matchedPattern : ""))
             .build();
     when(strategyRunRepository
-            .findFirstByStrategyNameAndTickerAndSessionDateLessThanOrderBySessionDateDesc(
-                eq("REVERSAL_4_1_1"), eq(ticker), any()))
+            .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+                "REVERSAL_4_1_1", ticker))
         .thenReturn(Optional.of(previousRun));
   }
 
   private void mockPriorDaysAndTodayOpen(
       Ticker ticker, LocalDate today, List<String> priorColorsMostRecentFirst, String todayOpen) {
-    when(strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+    when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", ticker, today))
-        .thenReturn(Optional.empty());
+        .thenReturn(List.of());
 
     List<IntradayPrice> candlesDesc = new ArrayList<>();
     candlesDesc.add(buildCandle(ticker, today, LocalTime.of(9, 15), todayOpen, todayOpen));

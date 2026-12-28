@@ -207,7 +207,9 @@ describe('App 15M Technical Chart View', () => {
         tickerScope: 'BOTH',
         replayEligible: true,
         runCount: 1,
-        latestSessionDate: '2026-12-24',
+        latestEntryDate: '2026-12-24',
+        latestFinalAmount: null,
+        cagrPct: null,
       },
     ]);
     vi.mocked(api.getStrategyRuns).mockResolvedValueOnce({
@@ -216,10 +218,15 @@ describe('App 15M Technical Chart View', () => {
           id: 1,
           strategyName: 'REVERSAL_4_1_1',
           tickerSymbol: 'NIFTY50',
-          sessionDate: '2026-12-24',
+          entryDate: '2026-12-24',
+          exitDate: null,
+          direction: 'LONG',
+          entryPrice: 24100.0,
+          exitPrice: null,
+          investedAmount: 100000,
+          finalAmount: null,
           notification: true,
-          state: { matchedDirection: 'LONG' },
-          updatedAt: '2026-12-24T15:20:00+05:30',
+          state: { matchedPattern: '4R -> 1G -> 1R' },
         },
       ],
       page: 0,
@@ -239,7 +246,7 @@ describe('App 15M Technical Chart View', () => {
     await waitFor(() => {
       expect(api.getStrategies).toHaveBeenCalledWith('NIFTY50');
       expect(screen.getByRole('heading', { name: 'REVERSAL_4_1_1' })).toBeInTheDocument();
-      expect(screen.getByText('matchedDirection')).toBeInTheDocument();
+      expect(screen.getByText('matchedPattern')).toBeInTheDocument();
     });
 
     expect(screen.getByText('NIFTY 50')).toBeInTheDocument();

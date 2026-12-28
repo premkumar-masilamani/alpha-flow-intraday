@@ -13,7 +13,6 @@ import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -69,6 +68,7 @@ public class Reversal411Strategy implements Strategy {
   private final TelegramNotificationService notificationService;
   private final NotificationTemplateEngine notificationTemplateEngine;
   private final ObjectMapper objectMapper;
+  private final TradeReturnCalculator tradeReturnCalculator;
   private final ConcurrentMap<Long, Reversal411StrategyState> stateMap = new ConcurrentHashMap<>();
 
   public Reversal411Strategy(
@@ -76,12 +76,14 @@ public class Reversal411Strategy implements Strategy {
       StrategyRunRepository strategyRunRepository,
       TelegramNotificationService notificationService,
       NotificationTemplateEngine notificationTemplateEngine,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      TradeReturnCalculator tradeReturnCalculator) {
     this.intradayPriceRepository = intradayPriceRepository;
     this.strategyRunRepository = strategyRunRepository;
     this.notificationService = notificationService;
     this.notificationTemplateEngine = notificationTemplateEngine;
     this.objectMapper = objectMapper;
+    this.tradeReturnCalculator = tradeReturnCalculator;
   }
 
   @Override
@@ -226,15 +228,29 @@ public class Reversal411Strategy implements Strategy {
   }
 
   private Reversal411StrategyState resolveStrategyState(Ticker ticker, LocalDate sessionDate) {
-    Optional<StrategyRun> existingRun =
-        strategyRunRepository.findByStrategyNameAndTickerAndSessionDate(
+    List<StrategyRun> todayEntries =
+        strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             STRATEGY_NAME, ticker, sessionDate);
-    if (existingRun.isPresent() && Boolean.TRUE.equals(existingRun.get().getNotification())) {
-      return objectMapper.convertValue(
-          existingRun.get().getState(), Reversal411StrategyState.class);
-    } else {
-      return buildInitialSessionState(ticker, sessionDate);
+    for (StrategyRun entryRun : todayEntries) {
+      if (Boolean.TRUE.equals(entryRun.getNotification())) {
+        Reversal411StrategyState restored =
+            objectMapper.convertValue(entryRun.getState(), Reversal411StrategyState.class);
+        restored.setNotificationSent(true);
+        restored.setSessionDate(sessionDate);
+        return restored;
+      }
     }
+    Optional<StrategyRun> todayExit =
+        strategyRunRepository.findFirstByStrategyNameAndTickerAndExitDate(
+            STRATEGY_NAME, ticker, sessionDate);
+    if (todayExit.isPresent() && Boolean.TRUE.equals(todayExit.get().getNotification())) {
+      Reversal411StrategyState restored =
+          objectMapper.convertValue(todayExit.get().getState(), Reversal411StrategyState.class);
+      restored.setNotificationSent(true);
+      restored.setSessionDate(sessionDate);
+      return restored;
+    }
+    return buildInitialSessionState(ticker, sessionDate);
   }
 
   private Reversal411StrategyState buildInitialSessionState(Ticker ticker, LocalDate sessionDate) {
@@ -290,23 +306,17 @@ public class Reversal411Strategy implements Strategy {
   private void populatePreviousEntryContext(
       Ticker ticker, LocalDate sessionDate, Reversal411StrategyState state) {
     strategyRunRepository
-        .findFirstByStrategyNameAndTickerAndSessionDateLessThanOrderBySessionDateDesc(
-            STRATEGY_NAME, ticker, sessionDate)
-        .ifPresent(previousRun -> {
-          Reversal411StrategyState previousState =
-              objectMapper.convertValue(previousRun.getState(), Reversal411StrategyState.class);
-          carryPositionForwardFromPersistedRun(previousState, sessionDate, state);
+        .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+            STRATEGY_NAME, ticker)
+        .ifPresent(openRun -> {
+          if (openRun.getEntryDate().isBefore(sessionDate)) {
+            Reversal411StrategyState openState =
+                objectMapper.convertValue(openRun.getState(), Reversal411StrategyState.class);
+            state.setPreviousEntryDirection(openRun.getDirection());
+            state.setPreviousEntryPattern(openState.getMatchedPattern());
+            state.setPositionAgeDays(countTradingDaysAfter(openRun.getEntryDate(), sessionDate));
+          }
         });
-  }
-
-  private void carryPositionForwardFromPersistedRun(
-      Reversal411StrategyState fromState, LocalDate sessionDate, Reversal411StrategyState toState) {
-    String matchedDir = fromState.getMatchedDirection();
-    if (DIRECTION_LONG.equals(matchedDir) || DIRECTION_SHORT.equals(matchedDir)) {
-      toState.setPreviousEntryDirection(matchedDir);
-      toState.setPreviousEntryPattern(fromState.getMatchedPattern());
-      toState.setPositionAgeDays(countTradingDaysAfter(fromState.getSessionDate(), sessionDate));
-    }
   }
 
   private int countTradingDaysAfter(LocalDate fromDate, LocalDate toDate) {
@@ -388,9 +398,11 @@ public class Reversal411Strategy implements Strategy {
 
     evaluatePositionExit(ticker, state, todayColor, currentClose, quoteTime, sendLiveNotification);
 
-    if (!DIRECTION_NONE.equals(state.getMatchedDirection())
-        || !DIRECTION_NONE.equals(state.getExitSignal())) {
-      persistStrategyRun(ticker, state);
+    if (!DIRECTION_NONE.equals(state.getExitSignal())) {
+      persistTradeExit(ticker, state, currentClose);
+    }
+    if (!DIRECTION_NONE.equals(state.getMatchedDirection())) {
+      persistTradeEntry(ticker, state, currentClose);
     }
   }
 
@@ -453,7 +465,7 @@ public class Reversal411Strategy implements Strategy {
       boolean dispatched = dispatchNotification(message);
       if (dispatched) {
         state.setNotificationSent(true);
-        state.setAlertTimestamp(quoteTime);
+        state.setNotificationTimestamp(quoteTime);
         log.info(
             "Ticker {}: Sent {} {} exit alert (entry {}) for session {}.",
             ticker.getTickerSymbol(),
@@ -486,7 +498,7 @@ public class Reversal411Strategy implements Strategy {
       boolean dispatched = dispatchNotification(message);
       if (dispatched) {
         state.setNotificationSent(true);
-        state.setAlertTimestamp(quoteTime);
+        state.setNotificationTimestamp(quoteTime);
         log.info(
             "Ticker {}: Sent {} alert ({}) for session {}.",
             ticker.getTickerSymbol(),
@@ -592,42 +604,90 @@ public class Reversal411Strategy implements Strategy {
     }
   }
 
-  private void persistStrategyRun(Ticker ticker, Reversal411StrategyState state) {
-    List<String> streakColors =
-        DIRECTION_NONE.equals(state.getMatchedDirection())
-            ? List.of()
-            : List.copyOf(state.getPriorDayColors().subList(0, state.getStreakCount() + 1));
-    Reversal411StrategyState persistedState =
-        Reversal411StrategyState.builder()
-            .sessionDate(state.getSessionDate())
-            .dayOpen(state.getDayOpen())
-            .priorDayColors(streakColors)
-            .streakCount(state.getStreakCount())
-            .matchedDirection(state.getMatchedDirection())
-            .matchedPattern(state.getMatchedPattern())
-            .previousEntryDirection(state.getPreviousEntryDirection())
-            .previousEntryPattern(state.getPreviousEntryPattern())
-            .positionAgeDays(state.getPositionAgeDays())
-            .exitSignal(state.getExitSignal())
-            .notificationSent(state.isNotificationSent())
-            .alertTimestamp(state.getAlertTimestamp())
-            .build();
-    Map<String, Object> serializedState =
-        objectMapper.convertValue(persistedState, new TypeReference<Map<String, Object>>() {});
-    StrategyRun strategyRun =
-        strategyRunRepository
-            .findByStrategyNameAndTickerAndSessionDate(
-                STRATEGY_NAME, ticker, state.getSessionDate())
-            .orElseGet(() ->
-                StrategyRun.builder()
-                    .strategyName(STRATEGY_NAME)
-                    .ticker(ticker)
-                    .sessionDate(state.getSessionDate())
-                    .build());
+  private void persistTradeEntry(
+      Ticker ticker, Reversal411StrategyState state, BigDecimal entryPrice) {
+    Optional<StrategyRun> existingEntry =
+        strategyRunRepository.findByStrategyNameAndTickerAndEntryDateAndDirection(
+            STRATEGY_NAME, ticker, state.getSessionDate(), state.getMatchedDirection());
+    if (existingEntry.isEmpty()) {
+      Map<String, Object> serializedState = buildSerializedState(state);
+      BigDecimal investedAmount = tradeReturnCalculator.resolveEntryCapital(STRATEGY_NAME, ticker);
+      StrategyRun strategyRun =
+          StrategyRun.builder()
+              .strategyName(STRATEGY_NAME)
+              .ticker(ticker)
+              .entryDate(state.getSessionDate())
+              .direction(state.getMatchedDirection())
+              .entryPrice(entryPrice)
+              .investedAmount(investedAmount)
+              .notification(state.isNotificationSent())
+              .state(serializedState)
+              .build();
+      strategyRunRepository.save(strategyRun);
+      log.info(
+          "Ticker {}: Opened {} trade for {} on {}.",
+          ticker.getTickerSymbol(),
+          state.getMatchedDirection(),
+          STRATEGY_NAME,
+          state.getSessionDate());
+    }
+  }
 
-    strategyRun.setNotification(state.isNotificationSent());
-    strategyRun.setState(serializedState);
-    strategyRun.setUpdatedAt(OffsetDateTime.now());
-    strategyRunRepository.save(strategyRun);
+  private void persistTradeExit(
+      Ticker ticker, Reversal411StrategyState state, BigDecimal exitPrice) {
+    Optional<StrategyRun> openRunOpt =
+        strategyRunRepository.findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
+            STRATEGY_NAME, ticker);
+    if (openRunOpt.isPresent()) {
+      StrategyRun openRun = openRunOpt.get();
+      Map<String, Object> updatedState = new LinkedHashMap<>(openRun.getState());
+      String exitType = state.getExitSignal().endsWith("_SL") ? "SL" : "TP";
+      updatedState.put("exitDirection", openRun.getDirection());
+      updatedState.put("exitType", exitType);
+      updatedState.put("positionAgeDays", state.getPositionAgeDays());
+      if (state.getNotificationTimestamp() != null) {
+        updatedState.put("notificationTimestamp", state.getNotificationTimestamp().toString());
+      }
+      openRun.setExitDate(state.getSessionDate());
+      openRun.setExitPrice(exitPrice);
+      BigDecimal investedAmount =
+          openRun.getInvestedAmount() != null
+              ? openRun.getInvestedAmount()
+              : tradeReturnCalculator.resolveEntryCapital(STRATEGY_NAME, ticker);
+      BigDecimal finalAmount =
+          tradeReturnCalculator.calculateFinalAmount(
+              ticker,
+              state.getSessionDate(),
+              investedAmount,
+              openRun.getEntryPrice(),
+              exitPrice,
+              openRun.getDirection());
+      openRun.setInvestedAmount(investedAmount);
+      openRun.setFinalAmount(finalAmount);
+      openRun.setNotification(
+          Boolean.TRUE.equals(openRun.getNotification()) || state.isNotificationSent());
+      openRun.setState(updatedState);
+      strategyRunRepository.save(openRun);
+      log.info(
+          "Ticker {}: Closed {} trade ({}) for {} on {}.",
+          ticker.getTickerSymbol(),
+          openRun.getDirection(),
+          state.getExitSignal(),
+          STRATEGY_NAME,
+          state.getSessionDate());
+    }
+  }
+
+  private Map<String, Object> buildSerializedState(Reversal411StrategyState state) {
+    List<String> streakColors =
+        List.copyOf(state.getPriorDayColors().subList(0, state.getStreakCount() + 1));
+    Map<String, Object> serialized = new LinkedHashMap<>();
+    serialized.put("dayOpen", state.getDayOpen());
+    serialized.put("matchedPattern", state.getMatchedPattern());
+    serialized.put("priorDayColors", streakColors);
+    if (state.getNotificationTimestamp() != null) {
+      serialized.put("notificationTimestamp", state.getNotificationTimestamp().toString());
+    }
+    return serialized;
   }
 }

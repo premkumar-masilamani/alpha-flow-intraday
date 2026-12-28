@@ -10,17 +10,17 @@ import com.alphaflow.api.dtos.StrategyRunPageDto;
 import com.alphaflow.api.dtos.StrategySummaryDto;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.engine.strategies.Strategy;
+import com.alphaflow.engine.strategies.TradeReturnCalculator;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.TickerType;
+import com.alphaflow.persistence.projections.StrategySummaryProjection;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -35,11 +35,13 @@ class StrategyApiServiceTest {
   private Strategy bounceStrategy;
   private Ticker relianceTicker;
   private StrategyApiService service;
+  private TradeReturnCalculator tradeReturnCalculator;
 
   @BeforeEach
   void setUp() {
     strategyRunRepository = mock(StrategyRunRepository.class);
     tickerService = mock(TickerService.class);
+    tradeReturnCalculator = mock(TradeReturnCalculator.class);
     reversalStrategy = mock(Strategy.class);
     bounceStrategy = mock(Strategy.class);
 
@@ -64,27 +66,29 @@ class StrategyApiServiceTest {
 
     service =
         new StrategyApiService(
-            List.of(reversalStrategy, bounceStrategy), strategyRunRepository, tickerService);
+            List.of(reversalStrategy, bounceStrategy),
+            strategyRunRepository,
+            tickerService,
+            tradeReturnCalculator);
   }
 
   @Test
   void testGetStrategiesForTickerSkipsZeroRunStrategies() {
+    LocalDate firstDate = LocalDate.of(2025, 12, 24);
     LocalDate latestDate = LocalDate.of(2026, 12, 24);
-    StrategyRun latestRun =
-        StrategyRun.builder()
-            .strategyRunId(1L)
-            .strategyName("REVERSAL_4_1_1")
-            .ticker(relianceTicker)
-            .sessionDate(latestDate)
-            .build();
+    StrategySummaryProjection reversalProjection = mock(StrategySummaryProjection.class);
+    when(reversalProjection.getStrategyName()).thenReturn("REVERSAL_4_1_1");
+    when(reversalProjection.getRunCount()).thenReturn(14L);
+    when(reversalProjection.getLatestEntryDate()).thenReturn(latestDate);
+    when(reversalProjection.getFirstEntryDate()).thenReturn(firstDate);
+    when(reversalProjection.getLatestExitDate()).thenReturn(latestDate);
+    when(reversalProjection.getLatestFinalAmount()).thenReturn(new BigDecimal("104800.0000"));
 
-    when(strategyRunRepository.countByStrategyNameAndTicker("REVERSAL_4_1_1", relianceTicker))
-        .thenReturn(14L);
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderBySessionDateDesc(
-            "REVERSAL_4_1_1", relianceTicker))
-        .thenReturn(Optional.of(latestRun));
-    when(strategyRunRepository.countByStrategyNameAndTicker("INTRADAY_70P_BOUNCE", relianceTicker))
-        .thenReturn(0L);
+    when(strategyRunRepository.findStrategySummariesByTickerId(10L))
+        .thenReturn(List.of(reversalProjection));
+    when(tradeReturnCalculator.calculateCagrPct(
+            firstDate, latestDate, new BigDecimal("104800.0000")))
+        .thenReturn(new BigDecimal("4.80"));
 
     List<StrategySummaryDto> result = service.getStrategiesForTicker("RELIANCE.NS");
 
@@ -94,7 +98,9 @@ class StrategyApiServiceTest {
     assertEquals("BOTH", summary.tickerScope());
     assertTrue(summary.replayEligible());
     assertEquals(14L, summary.runCount());
-    assertEquals(latestDate, summary.latestSessionDate());
+    assertEquals(latestDate, summary.latestEntryDate());
+    assertEquals(new BigDecimal("104800.0000"), summary.latestFinalAmount());
+    assertEquals(new BigDecimal("4.80"), summary.cagrPct());
   }
 
   @Test
@@ -112,23 +118,28 @@ class StrategyApiServiceTest {
 
   @Test
   void testGetStrategyRunsReturnsPaginatedRuns() {
-    LocalDate sessionDate = LocalDate.of(2026, 12, 24);
-    OffsetDateTime updatedAt = OffsetDateTime.of(2026, 12, 24, 15, 20, 0, 0, ZoneOffset.UTC);
+    LocalDate entryDate = LocalDate.of(2026, 12, 22);
+    LocalDate exitDate = LocalDate.of(2026, 12, 24);
+    BigDecimal entryPrice = new BigDecimal("1250.0000");
+    BigDecimal exitPrice = new BigDecimal("1290.0000");
     StrategyRun run =
         StrategyRun.builder()
             .strategyRunId(101L)
             .strategyName("REVERSAL_4_1_1")
             .ticker(relianceTicker)
-            .sessionDate(sessionDate)
+            .entryDate(entryDate)
+            .exitDate(exitDate)
+            .direction("LONG")
+            .entryPrice(entryPrice)
+            .exitPrice(exitPrice)
             .notification(true)
-            .state(Map.of("matchedDirection", "LONG", "streakCount", 4))
-            .updatedAt(updatedAt)
+            .state(Map.of("matchedPattern", "4R -> 1G -> 1R"))
             .build();
 
     PageRequest pageable = PageRequest.of(0, 50);
     Page<StrategyRun> runPage = new PageImpl<>(List.of(run), pageable, 1);
 
-    when(strategyRunRepository.findByStrategyNameAndTickerOrderBySessionDateDesc(
+    when(strategyRunRepository.findByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
             "REVERSAL_4_1_1", relianceTicker, pageable))
         .thenReturn(runPage);
 
@@ -143,10 +154,13 @@ class StrategyApiServiceTest {
     assertEquals(101L, result.content().getFirst().id());
     assertEquals("REVERSAL_4_1_1", result.content().getFirst().strategyName());
     assertEquals("RELIANCE.NS", result.content().getFirst().tickerSymbol());
-    assertEquals(sessionDate, result.content().getFirst().sessionDate());
+    assertEquals(entryDate, result.content().getFirst().entryDate());
+    assertEquals(exitDate, result.content().getFirst().exitDate());
+    assertEquals("LONG", result.content().getFirst().direction());
+    assertEquals(entryPrice, result.content().getFirst().entryPrice());
+    assertEquals(exitPrice, result.content().getFirst().exitPrice());
     assertTrue(result.content().getFirst().notification());
-    assertEquals("LONG", result.content().getFirst().state().get("matchedDirection"));
-    assertEquals(updatedAt, result.content().getFirst().updatedAt());
+    assertEquals("4R -> 1G -> 1R", result.content().getFirst().state().get("matchedPattern"));
   }
 
   @Test

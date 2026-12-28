@@ -40,14 +40,18 @@ describe('StrategiesView Component', () => {
         tickerScope: 'BOTH',
         replayEligible: true,
         runCount: 2,
-        latestSessionDate: '2026-12-24',
+        latestEntryDate: '2026-12-24',
+        latestFinalAmount: null,
+        cagrPct: null,
       },
       {
         name: 'INTRADAY_70P_BOUNCE',
         tickerScope: 'INDICES',
         replayEligible: false,
         runCount: 1,
-        latestSessionDate: '2026-12-23',
+        latestEntryDate: '2026-12-23',
+        latestFinalAmount: null,
+        cagrPct: null,
       },
     ]);
 
@@ -57,14 +61,18 @@ describe('StrategiesView Component', () => {
           id: 101,
           strategyName: 'REVERSAL_4_1_1',
           tickerSymbol: 'RELIANCE.NS',
-          sessionDate: '2026-12-24',
+          entryDate: '2026-12-24',
+          exitDate: null,
+          direction: 'LONG',
+          entryPrice: 1250.5,
+          exitPrice: null,
+          investedAmount: 100000,
+          finalAmount: null,
           notification: true,
           state: {
-            matchedDirection: 'LONG',
-            streakCount: 4,
+            matchedPattern: '4R -> 1G -> 1R',
             priorDayColors: ['R', 'R', 'R', 'R', 'G'],
           },
-          updatedAt: '2026-12-24T15:20:00+05:30',
         },
       ],
       page: 0,
@@ -80,7 +88,13 @@ describe('StrategiesView Component', () => {
       expect(api.getStrategyRuns).toHaveBeenCalledWith('REVERSAL_4_1_1', 'RELIANCE.NS', 0, 25);
     });
 
-    expect(screen.getByText('matchedDirection')).toBeInTheDocument();
+    expect(screen.getByText('Scope: STOCKS, INDICES')).toBeInTheDocument();
+    expect(screen.getByText('Backtest: Yes')).toBeInTheDocument();
+    expect(screen.getByText('Entry Date')).toBeInTheDocument();
+    expect(screen.getByText('Exit Date')).toBeInTheDocument();
+    expect(screen.getByText('Exit Type')).toBeInTheDocument();
+    expect(screen.getByText('1250.50')).toBeInTheDocument();
+    expect(screen.getByText('matchedPattern')).toBeInTheDocument();
     expect(screen.getByText('LONG')).toBeInTheDocument();
     expect(screen.getByText('R, R, R, R, G')).toBeInTheDocument();
     expect(screen.getByText('Sent')).toBeInTheDocument();
@@ -94,7 +108,9 @@ describe('StrategiesView Component', () => {
           tickerScope: 'BOTH',
           replayEligible: true,
           runCount: 1,
-          latestSessionDate: '2026-12-24',
+          latestEntryDate: '2026-12-24',
+          latestFinalAmount: null,
+          cagrPct: null,
         },
       ])
       .mockResolvedValueOnce([
@@ -103,7 +119,9 @@ describe('StrategiesView Component', () => {
           tickerScope: 'INDICES',
           replayEligible: false,
           runCount: 3,
-          latestSessionDate: '2026-12-24',
+          latestEntryDate: '2026-12-24',
+          latestFinalAmount: 100239,
+          cagrPct: 12.4,
         },
       ]);
 
@@ -121,10 +139,15 @@ describe('StrategiesView Component', () => {
             id: 202,
             strategyName: 'INTRADAY_70P_BOUNCE',
             tickerSymbol: 'NIFTY50',
-            sessionDate: '2026-12-24',
+            entryDate: '2026-12-24',
+            exitDate: '2026-12-24',
+            direction: 'BEAR',
+            entryPrice: 24150.25,
+            exitPrice: 24090.5,
+            investedAmount: 100000,
+            finalAmount: 100239,
             notification: false,
-            state: { bearBreachDetected: true },
-            updatedAt: '2026-12-24T10:15:00+05:30',
+            state: { entryTime: '2026-12-24T10:15:00+05:30' },
           },
         ],
         page: 0,
@@ -145,7 +168,8 @@ describe('StrategiesView Component', () => {
     await waitFor(() => {
       expect(api.getStrategies).toHaveBeenCalledWith('NIFTY50');
       expect(api.getStrategyRuns).toHaveBeenCalledWith('INTRADAY_70P_BOUNCE', 'NIFTY50', 0, 25);
-      expect(screen.getByText('bearBreachDetected')).toBeInTheDocument();
+      expect(screen.getByText('entryTime')).toBeInTheDocument();
+      expect(screen.getByText('24090.50')).toBeInTheDocument();
     });
   });
 

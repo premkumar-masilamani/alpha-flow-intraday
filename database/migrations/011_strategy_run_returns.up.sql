@@ -1,0 +1,3 @@
+ALTER TABLE IF EXISTS strategy_runs
+    ADD COLUMN IF NOT EXISTS invested_amount NUMERIC(18, 4) NULL,
+    ADD COLUMN IF NOT EXISTS final_amount NUMERIC(18, 4) NULL;

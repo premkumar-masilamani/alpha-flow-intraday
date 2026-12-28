@@ -26,18 +26,58 @@ const formatStateValue = (value: unknown): string => {
   return String(value);
 };
 
-const formatTimestamp = (isoString: string): string => {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
+const formatCurrency = (amount: number): string =>
+  `₹${amount.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+const formatReturnPct = (pct: number): string => `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+
+const formatTickerScope = (scope: string): string =>
+  scope === 'BOTH' ? 'STOCKS, INDICES' : scope;
+
+type ExitTypeInfo = {
+  label: string;
+  badgeClass: string;
+  priceClass: string;
+};
+
+const isTradeProfitable = (run: StrategyRun): boolean => {
+  if (run.finalAmount !== null && run.investedAmount !== null) {
+    return run.finalAmount >= run.investedAmount;
   }
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  if (run.exitPrice !== null) {
+    const isShort = run.direction === 'SHORT' || run.direction === 'BEAR';
+    return isShort ? run.exitPrice <= run.entryPrice : run.exitPrice >= run.entryPrice;
+  }
+  return false;
+};
+
+const getExitTypeInfo = (run: StrategyRun): ExitTypeInfo => {
+  if (run.exitDate === null) {
+    return {
+      label: 'Open',
+      badgeClass: 'bg-amber-950/60 border-amber-500/40 text-amber-300',
+      priceClass: 'text-slate-400',
+    };
+  }
+  const exitType = typeof run.state?.exitType === 'string' ? run.state.exitType : '';
+  const exitSignal = typeof run.state?.exitSignal === 'string' ? run.state.exitSignal : '';
+  let label = 'Regular';
+  if (exitType === 'SL' || exitSignal.endsWith('_SL')) {
+    label = 'SL';
+  } else if (exitType === 'TP' || exitSignal.endsWith('_TP')) {
+    label = 'TP';
+  }
+  const profitable = isTradeProfitable(run);
+  return {
+    label,
+    badgeClass: profitable
+      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+      : 'bg-rose-950/60 border-rose-500/40 text-rose-300',
+    priceClass: profitable ? 'text-emerald-300' : 'text-rose-300',
+  };
 };
 
 const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
@@ -199,7 +239,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
   return (
     <div className="flex-1 flex overflow-hidden">
       <aside
-        className="w-64 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 select-none overflow-y-auto"
+        className="w-56 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 select-none overflow-y-auto shrink-0"
         aria-label="Strategies navigation"
       >
         <div className="p-3 border-b border-slate-800">
@@ -226,8 +266,8 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                   <span className="text-xs font-bold font-mono truncate">{strategy.name}</span>
                   <div className="flex items-center justify-between text-[11px] text-slate-400">
                     <span>{strategy.runCount} runs</span>
-                    {strategy.latestSessionDate && (
-                      <span className="font-mono">{strategy.latestSessionDate}</span>
+                    {strategy.latestEntryDate && (
+                      <span className="font-mono">{strategy.latestEntryDate}</span>
                     )}
                   </div>
                 </button>
@@ -246,11 +286,23 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
+            {activeStrategy.latestFinalAmount !== null && activeStrategy.cagrPct !== null && (
+              <span
+                className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
+                  activeStrategy.cagrPct >= 0
+                    ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                    : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+                }`}
+              >
+                {formatCurrency(activeStrategy.latestFinalAmount)} (CAGR{' '}
+                {formatReturnPct(activeStrategy.cagrPct)})
+              </span>
+            )}
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
-              Scope: {activeStrategy.tickerScope}
+              Scope: {formatTickerScope(activeStrategy.tickerScope)}
             </span>
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
-              Replay: {activeStrategy.replayEligible ? 'Yes' : 'No'}
+              Backtest: {activeStrategy.replayEligible ? 'Yes' : 'No'}
             </span>
           </div>
         </div>
@@ -276,20 +328,25 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
             No runs found for {activeStrategy.name}.
           </div>
         ) : (
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-0 overflow-hidden">
-            <div className="flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
-              <div className="overflow-y-auto flex-1">
+          <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 overflow-hidden">
+            <div className="flex-1 flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden min-w-0">
+              <div className="overflow-auto flex-1">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-slate-900 text-slate-400 uppercase tracking-wider sticky top-0 border-b border-slate-800">
                     <tr>
-                      <th className="px-3 py-2.5 font-semibold">Session Date</th>
-                      <th className="px-3 py-2.5 font-semibold">Notification</th>
-                      <th className="px-3 py-2.5 font-semibold">Updated</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Entry Date</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Date</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Direction</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Type</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Entry Price</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Exit Price</th>
+                      <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Amount</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
                     {runs.map((run) => {
                       const isRunSelected = selectedRun?.id === run.id;
+                      const exitInfo = getExitTypeInfo(run);
                       return (
                         <tr
                           key={run.id}
@@ -300,19 +357,34 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                               : 'text-slate-300 hover:bg-slate-800/50'
                           }`}
                         >
-                          <td className="px-3 py-2.5 font-mono font-semibold">{run.sessionDate}</td>
-                          <td className="px-3 py-2.5">
-                            {run.notification ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px] font-medium">
-                                <Bell size={10} />
-                                Sent
-                              </span>
-                            ) : (
-                              <span className="text-slate-500">—</span>
-                            )}
+                          <td className="px-3 py-2.5 font-mono font-semibold whitespace-nowrap">
+                            {run.entryDate}
                           </td>
-                          <td className="px-3 py-2.5 text-slate-400">
-                            {formatTimestamp(run.updatedAt)}
+                          <td className="px-3 py-2.5 font-mono text-slate-300 whitespace-nowrap">
+                            {run.exitDate ?? '—'}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono font-semibold whitespace-nowrap">
+                            {run.direction}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-mono font-medium ${exitInfo.badgeClass}`}
+                            >
+                              {exitInfo.label}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 font-mono whitespace-nowrap">
+                            {run.entryPrice.toFixed(2)}
+                          </td>
+                          <td
+                            className={`px-3 py-2.5 font-mono whitespace-nowrap ${exitInfo.priceClass}`}
+                          >
+                            {run.exitPrice !== null ? run.exitPrice.toFixed(2) : '—'}
+                          </td>
+                          <td
+                            className={`px-3 py-2.5 font-mono whitespace-nowrap ${exitInfo.priceClass}`}
+                          >
+                            {run.finalAmount !== null ? formatCurrency(run.finalAmount) : '—'}
                           </td>
                         </tr>
                       );
@@ -348,18 +420,20 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
               )}
             </div>
 
-            <div className="flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
+            <div className="lg:w-80 xl:w-96 shrink-0 flex flex-col bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden">
               <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   Run State Details
                 </h3>
                 {selectedRun && (
-                  <span className="text-xs font-mono text-blue-400">{selectedRun.sessionDate}</span>
+                  <span className="text-xs font-mono text-blue-400">
+                    {selectedRun.entryDate} → {selectedRun.exitDate ?? 'Open'}
+                  </span>
                 )}
               </div>
 
               <div className="overflow-y-auto flex-1">
-                {stateEntries.length === 0 ? (
+                {!selectedRun ? (
                   <div className="p-6 text-center text-xs text-slate-500">
                     No state fields recorded for this run.
                   </div>
@@ -372,6 +446,35 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/70">
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">investedAmount</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {selectedRun.investedAmount !== null
+                            ? formatCurrency(selectedRun.investedAmount)
+                            : '—'}
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">finalAmount</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {selectedRun.finalAmount !== null
+                            ? formatCurrency(selectedRun.finalAmount)
+                            : '—'}
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2 font-mono text-slate-300">notification</td>
+                        <td className="px-4 py-2 font-mono text-white">
+                          {selectedRun.notification ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px] font-medium">
+                              <Bell size={10} />
+                              Sent
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
                       {stateEntries.map(([key, value]) => (
                         <tr key={key} className="hover:bg-slate-800/30">
                           <td className="px-4 py-2 font-mono text-slate-300">{key}</td>

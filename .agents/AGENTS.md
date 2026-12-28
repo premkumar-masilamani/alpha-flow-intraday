@@ -56,4 +56,5 @@ database/          # Postgres 16 / Docker / migrate
   - PostgreSQL Database: `5433` (Database name: `alphaflow_intraday`)
 - **Single-Screen Intraday UI**: The root screen directly displays the 15-minute trading dashboard with session traversal (`<` and `>`), 15M candlestick chart, PriceSummaryBanner, and market status badge. Tab switchers and swing/positional modals are removed.
 - **Sleep Prevention (`make run`)**: On macOS, `make` and `make run` wrap `mprocs` with `caffeinate -is` to prevent system sleep while allowing display sleep.
+- **Trade-Based `strategy_runs` Persistence**: `strategy_runs` stores one row per trade (`entry_date`, `exit_date`, `direction`, `entry_price`, `exit_price`, `status`), keyed by `(strategy_name, ticker_id, entry_date, direction)`. Insert rows on entry (`OPEN`), update the same row on exit (`CLOSED`), and store intraday timestamps in `state` JSONB.
 

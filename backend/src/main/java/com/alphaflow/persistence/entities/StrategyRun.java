@@ -9,8 +9,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.AllArgsConstructor;
@@ -47,8 +47,26 @@ public class StrategyRun {
   @JoinColumn(name = "ticker_id", nullable = false)
   private Ticker ticker;
 
-  @Column(name = "session_date", nullable = false)
-  private LocalDate sessionDate;
+  @Column(name = "entry_date", nullable = false)
+  private LocalDate entryDate;
+
+  @Column(name = "exit_date")
+  private LocalDate exitDate;
+
+  @Column(name = "direction", nullable = false, length = 10)
+  private String direction;
+
+  @Column(name = "entry_price", precision = 18, scale = 4, nullable = false)
+  private BigDecimal entryPrice;
+
+  @Column(name = "exit_price", precision = 18, scale = 4)
+  private BigDecimal exitPrice;
+
+  @Column(name = "invested_amount", precision = 18, scale = 4)
+  private BigDecimal investedAmount;
+
+  @Column(name = "final_amount", precision = 18, scale = 4)
+  private BigDecimal finalAmount;
 
   @Column(name = "notification", nullable = false)
   @Builder.Default
@@ -58,8 +76,4 @@ public class StrategyRun {
   @Column(name = "state", columnDefinition = "jsonb", nullable = false)
   @Builder.Default
   private Map<String, Object> state = new HashMap<>();
-
-  @Column(name = "updated_at", nullable = false)
-  @Builder.Default
-  private OffsetDateTime updatedAt = OffsetDateTime.now();
 }
