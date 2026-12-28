@@ -15,12 +15,12 @@ import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.TickerType;
+import com.alphaflow.persistence.projections.StrategySummaryProjection;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -74,34 +74,21 @@ class StrategyApiServiceTest {
 
   @Test
   void testGetStrategiesForTickerSkipsZeroRunStrategies() {
+    LocalDate firstDate = LocalDate.of(2025, 12, 24);
     LocalDate latestDate = LocalDate.of(2026, 12, 24);
-    StrategyRun latestRun =
-        StrategyRun.builder()
-            .strategyRunId(1L)
-            .strategyName("REVERSAL_4_1_1")
-            .ticker(relianceTicker)
-            .entryDate(latestDate)
-            .exitDate(latestDate)
-            .direction("LONG")
-            .entryPrice(new BigDecimal("1200.0000"))
-            .finalAmount(new BigDecimal("104800.0000"))
-            .build();
+    StrategySummaryProjection reversalProjection = mock(StrategySummaryProjection.class);
+    when(reversalProjection.getStrategyName()).thenReturn("REVERSAL_4_1_1");
+    when(reversalProjection.getRunCount()).thenReturn(14L);
+    when(reversalProjection.getLatestEntryDate()).thenReturn(latestDate);
+    when(reversalProjection.getFirstEntryDate()).thenReturn(firstDate);
+    when(reversalProjection.getLatestExitDate()).thenReturn(latestDate);
+    when(reversalProjection.getLatestFinalAmount()).thenReturn(new BigDecimal("104800.0000"));
 
-    when(strategyRunRepository.countByStrategyNameAndTicker("REVERSAL_4_1_1", relianceTicker))
-        .thenReturn(14L);
-    when(strategyRunRepository
-            .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
-                "REVERSAL_4_1_1", relianceTicker))
-        .thenReturn(Optional.of(latestRun));
-    when(strategyRunRepository
-            .findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
-                "REVERSAL_4_1_1", relianceTicker))
-        .thenReturn(Optional.of(latestRun));
+    when(strategyRunRepository.findStrategySummariesByTickerId(10L))
+        .thenReturn(List.of(reversalProjection));
     when(tradeReturnCalculator.calculateCagrPct(
-            "REVERSAL_4_1_1", relianceTicker, latestDate, new BigDecimal("104800.0000")))
-        .thenReturn(new BigDecimal("14.80"));
-    when(strategyRunRepository.countByStrategyNameAndTicker("INTRADAY_70P_BOUNCE", relianceTicker))
-        .thenReturn(0L);
+            firstDate, latestDate, new BigDecimal("104800.0000")))
+        .thenReturn(new BigDecimal("4.80"));
 
     List<StrategySummaryDto> result = service.getStrategiesForTicker("RELIANCE.NS");
 
@@ -113,7 +100,7 @@ class StrategyApiServiceTest {
     assertEquals(14L, summary.runCount());
     assertEquals(latestDate, summary.latestEntryDate());
     assertEquals(new BigDecimal("104800.0000"), summary.latestFinalAmount());
-    assertEquals(new BigDecimal("14.80"), summary.cagrPct());
+    assertEquals(new BigDecimal("4.80"), summary.cagrPct());
   }
 
   @Test

@@ -8,12 +8,14 @@ import com.alphaflow.engine.strategies.Strategy;
 import com.alphaflow.engine.strategies.TradeReturnCalculator;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.projections.StrategySummaryProjection;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
@@ -49,38 +51,29 @@ public class StrategyApiService {
       throw new IllegalArgumentException("Ticker symbol must not be blank");
     }
     Ticker ticker = tickerService.getTicker(tickerSymbol);
+    Map<String, StrategySummaryProjection> summaryByStrategy =
+        strategyRunRepository.findStrategySummariesByTickerId(ticker.getTickerId()).stream()
+            .collect(
+                Collectors.toMap(StrategySummaryProjection::getStrategyName, Function.identity()));
     List<StrategySummaryDto> summaries = new ArrayList<>();
 
     for (Strategy strategy : strategies) {
       String strategyName = strategy.getStrategyName();
-      long runCount = strategyRunRepository.countByStrategyNameAndTicker(strategyName, ticker);
-      if (runCount > 0) {
-        LocalDate latestEntryDate =
-            strategyRunRepository
-                .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
-                    strategyName, ticker)
-                .map(StrategyRun::getEntryDate)
-                .orElse(null);
-        Optional<StrategyRun> latestClosedRun =
-            strategyRunRepository
-                .findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
-                    strategyName, ticker);
-        BigDecimal latestFinalAmount =
-            latestClosedRun.map(StrategyRun::getFinalAmount).orElse(null);
+      StrategySummaryProjection summary = summaryByStrategy.get(strategyName);
+      if (summary != null && summary.getRunCount() > 0) {
+        BigDecimal latestFinalAmount = summary.getLatestFinalAmount();
         BigDecimal cagrPct =
-            latestClosedRun
-                .filter(run -> run.getFinalAmount() != null && run.getExitDate() != null)
-                .map(run ->
-                    tradeReturnCalculator.calculateCagrPct(
-                        strategyName, ticker, run.getExitDate(), run.getFinalAmount()))
-                .orElse(null);
+            (latestFinalAmount != null && summary.getLatestExitDate() != null)
+                ? tradeReturnCalculator.calculateCagrPct(
+                    summary.getFirstEntryDate(), summary.getLatestExitDate(), latestFinalAmount)
+                : null;
         summaries.add(
             StrategySummaryDto.builder()
                 .name(strategyName)
                 .tickerScope(strategy.getTickerScope().name())
                 .replayEligible(strategy.isReplayEligible())
-                .runCount(runCount)
-                .latestEntryDate(latestEntryDate)
+                .runCount(summary.getRunCount())
+                .latestEntryDate(summary.getLatestEntryDate())
                 .latestFinalAmount(latestFinalAmount)
                 .cagrPct(cagrPct)
                 .build());

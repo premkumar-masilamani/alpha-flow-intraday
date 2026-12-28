@@ -48,16 +48,10 @@ public class TradeReturnCalculator {
   }
 
   public BigDecimal calculateCagrPct(
-      String strategyName, Ticker ticker, LocalDate exitDate, BigDecimal finalAmount) {
+      LocalDate firstEntryDate, LocalDate exitDate, BigDecimal finalAmount) {
     if (finalAmount.signum() <= 0) {
       return new BigDecimal("-100.00");
     }
-    LocalDate firstEntryDate =
-        strategyRunRepository
-            .findFirstByStrategyNameAndTickerOrderByEntryDateAscStrategyRunIdAsc(
-                strategyName, ticker)
-            .map(StrategyRun::getEntryDate)
-            .orElse(exitDate);
     long elapsedDays = Math.max(1L, ChronoUnit.DAYS.between(firstEntryDate, exitDate));
     double ratio =
         finalAmount.divide(INITIAL_CAPITAL, RATIO_SCALE, RoundingMode.HALF_UP).doubleValue();

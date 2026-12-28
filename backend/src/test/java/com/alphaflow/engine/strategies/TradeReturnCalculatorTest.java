@@ -93,34 +93,26 @@ class TradeReturnCalculatorTest {
   void testCalculateCagrPct_AnnualizesOverElapsedDaysAndHandlesZeroFinalAmount() {
     LocalDate firstEntry = LocalDate.of(2025, 1, 1);
     LocalDate oneYearLater = LocalDate.of(2026, 1, 1);
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderByEntryDateAscStrategyRunIdAsc(
-            "REVERSAL_4_1_1", ticker))
-        .thenReturn(Optional.of(StrategyRun.builder().entryDate(firstEntry).build()));
 
     // 1,21,000 over exactly 365 days -> 21.00% CAGR
     BigDecimal oneYearCagr =
-        calculator.calculateCagrPct(
-            "REVERSAL_4_1_1", ticker, oneYearLater, new BigDecimal("121000.0000"));
+        calculator.calculateCagrPct(firstEntry, oneYearLater, new BigDecimal("121000.0000"));
     assertEquals(new BigDecimal("21.00"), oneYearCagr);
 
     // 1,21,000 over 730 days (2 years) -> 10.00% CAGR
     BigDecimal twoYearCagr =
         calculator.calculateCagrPct(
-            "REVERSAL_4_1_1", ticker, firstEntry.plusDays(730), new BigDecimal("121000.0000"));
+            firstEntry, firstEntry.plusDays(730), new BigDecimal("121000.0000"));
     assertEquals(new BigDecimal("10.00"), twoYearCagr);
 
     // Non-positive final amount -> -100.00%
     assertEquals(
         new BigDecimal("-100.00"),
-        calculator.calculateCagrPct("REVERSAL_4_1_1", ticker, oneYearLater, BigDecimal.ZERO));
+        calculator.calculateCagrPct(firstEntry, oneYearLater, BigDecimal.ZERO));
 
-    // No prior entry -> defaults to 1 day elapsed
-    when(strategyRunRepository.findFirstByStrategyNameAndTickerOrderByEntryDateAscStrategyRunIdAsc(
-            "INTRADAY_70P_BOUNCE", ticker))
-        .thenReturn(Optional.empty());
+    // Same day -> defaults to 1 day elapsed
     BigDecimal sameDayCagr =
-        calculator.calculateCagrPct(
-            "INTRADAY_70P_BOUNCE", ticker, firstEntry, new BigDecimal("100000.0000"));
+        calculator.calculateCagrPct(firstEntry, firstEntry, new BigDecimal("100000.0000"));
     assertEquals(new BigDecimal("0.00"), sameDayCagr);
   }
 }
