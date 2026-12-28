@@ -62,10 +62,6 @@ public class StrategyApiService {
       StrategySummaryProjection summary = summaryByStrategy.get(strategyName);
       if (summary != null && summary.getRunCount() > 0) {
         BigDecimal latestFinalAmount = summary.getLatestFinalAmount();
-        BigDecimal totalReturnPct =
-            latestFinalAmount != null
-                ? tradeReturnCalculator.calculateTotalReturnPct(latestFinalAmount)
-                : null;
         BigDecimal cagrPct =
             (latestFinalAmount != null && summary.getLatestExitDate() != null)
                 ? tradeReturnCalculator.calculateCagrPct(
@@ -77,11 +73,8 @@ public class StrategyApiService {
                 .tickerScope(strategy.getTickerScope().name())
                 .replayEligible(strategy.isReplayEligible())
                 .runCount(summary.getRunCount())
-                .firstEntryDate(summary.getFirstEntryDate())
                 .latestEntryDate(summary.getLatestEntryDate())
-                .latestExitDate(summary.getLatestExitDate())
                 .latestFinalAmount(latestFinalAmount)
-                .totalReturnPct(totalReturnPct)
                 .cagrPct(cagrPct)
                 .build());
       }

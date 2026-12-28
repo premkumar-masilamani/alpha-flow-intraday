@@ -144,9 +144,7 @@ class TradeReturnCalculatorTest {
     LocalDate firstEntry = LocalDate.of(2025, 1, 1);
     LocalDate oneYearLater = LocalDate.of(2026, 1, 1);
 
-    // 1,21,000 over exactly 365 days -> 21.00% total return and 21.00% CAGR
-    assertEquals(
-        new BigDecimal("21.00"), calculator.calculateTotalReturnPct(new BigDecimal("121000.0000")));
+    // 1,21,000 over exactly 365 days -> 21.00% CAGR
     BigDecimal oneYearCagr =
         calculator.calculateCagrPct(firstEntry, oneYearLater, new BigDecimal("121000.0000"));
     assertEquals(new BigDecimal("21.00"), oneYearCagr);

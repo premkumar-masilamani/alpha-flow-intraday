@@ -109,13 +109,6 @@ public class TradeReturnCalculator {
     return stt.add(stampDuty).add(nseTxnCharge).add(sebiFee).add(gst).add(dpCharge);
   }
 
-  public BigDecimal calculateTotalReturnPct(BigDecimal finalAmount) {
-    return finalAmount
-        .subtract(INITIAL_CAPITAL)
-        .multiply(BigDecimal.valueOf(HUNDRED))
-        .divide(INITIAL_CAPITAL, PCT_SCALE, RoundingMode.HALF_UP);
-  }
-
   public BigDecimal calculateCagrPct(
       LocalDate firstEntryDate, LocalDate exitDate, BigDecimal finalAmount) {
     if (finalAmount.signum() <= 0) {

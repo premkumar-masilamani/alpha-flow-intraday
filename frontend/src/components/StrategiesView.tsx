@@ -43,6 +43,17 @@ type ExitTypeInfo = {
   priceClass: string;
 };
 
+const isTradeProfitable = (run: StrategyRun): boolean => {
+  if (run.finalAmount !== null && run.investedAmount !== null) {
+    return run.finalAmount >= run.investedAmount;
+  }
+  if (run.exitPrice !== null) {
+    const isShort = run.direction === 'SHORT' || run.direction === 'BEAR';
+    return isShort ? run.exitPrice <= run.entryPrice : run.exitPrice >= run.entryPrice;
+  }
+  return false;
+};
+
 const getExitTypeInfo = (run: StrategyRun): ExitTypeInfo => {
   if (run.exitDate === null) {
     return {
@@ -53,24 +64,19 @@ const getExitTypeInfo = (run: StrategyRun): ExitTypeInfo => {
   }
   const exitType = typeof run.state?.exitType === 'string' ? run.state.exitType : '';
   const exitSignal = typeof run.state?.exitSignal === 'string' ? run.state.exitSignal : '';
+  let label = 'Regular';
   if (exitType === 'SL' || exitSignal.endsWith('_SL')) {
-    return {
-      label: 'SL',
-      badgeClass: 'bg-rose-950/60 border-rose-500/40 text-rose-300',
-      priceClass: 'text-rose-300',
-    };
+    label = 'SL';
+  } else if (exitType === 'TP' || exitSignal.endsWith('_TP')) {
+    label = 'TP';
   }
-  if (exitType === 'TP' || exitSignal.endsWith('_TP')) {
-    return {
-      label: 'TP',
-      badgeClass: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300',
-      priceClass: 'text-emerald-300',
-    };
-  }
+  const profitable = isTradeProfitable(run);
   return {
-    label: 'Regular',
-    badgeClass: 'bg-sky-950/60 border-sky-500/40 text-sky-300',
-    priceClass: 'text-slate-300',
+    label,
+    badgeClass: profitable
+      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+      : 'bg-rose-950/60 border-rose-500/40 text-rose-300',
+    priceClass: profitable ? 'text-emerald-300' : 'text-rose-300',
   };
 };
 
@@ -280,25 +286,18 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            {activeStrategy.latestFinalAmount !== null &&
-              activeStrategy.totalReturnPct !== null &&
-              activeStrategy.cagrPct !== null && (
-                <span
-                  className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
-                    activeStrategy.cagrPct >= 0
-                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
-                      : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
-                  }`}
-                >
-                  {formatCurrency(activeStrategy.latestFinalAmount)} (
-                  {formatReturnPct(activeStrategy.totalReturnPct)} | CAGR{' '}
-                  {formatReturnPct(activeStrategy.cagrPct)}
-                  {activeStrategy.firstEntryDate && activeStrategy.latestExitDate
-                    ? ` | ${activeStrategy.firstEntryDate} → ${activeStrategy.latestExitDate}`
-                    : ''}
-                  )
-                </span>
-              )}
+            {activeStrategy.latestFinalAmount !== null && activeStrategy.cagrPct !== null && (
+              <span
+                className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
+                  activeStrategy.cagrPct >= 0
+                    ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                    : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+                }`}
+              >
+                {formatCurrency(activeStrategy.latestFinalAmount)} (CAGR{' '}
+                {formatReturnPct(activeStrategy.cagrPct)})
+              </span>
+            )}
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
               Scope: {formatTickerScope(activeStrategy.tickerScope)}
             </span>
@@ -382,7 +381,9 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
                           >
                             {run.exitPrice !== null ? run.exitPrice.toFixed(2) : '—'}
                           </td>
-                          <td className="px-3 py-2.5 font-mono whitespace-nowrap text-slate-200">
+                          <td
+                            className={`px-3 py-2.5 font-mono whitespace-nowrap ${exitInfo.priceClass}`}
+                          >
                             {run.finalAmount !== null ? formatCurrency(run.finalAmount) : '—'}
                           </td>
                         </tr>

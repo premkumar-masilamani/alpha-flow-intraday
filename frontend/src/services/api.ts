@@ -359,11 +359,8 @@ export interface StrategySummary {
   tickerScope: string;
   replayEligible: boolean;
   runCount: number;
-  firstEntryDate: string | null;
   latestEntryDate: string | null;
-  latestExitDate: string | null;
   latestFinalAmount: number | null;
-  totalReturnPct: number | null;
   cagrPct: number | null;
 }
 
