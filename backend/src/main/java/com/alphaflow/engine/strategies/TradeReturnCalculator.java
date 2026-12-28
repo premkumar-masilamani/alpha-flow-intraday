@@ -61,6 +61,8 @@ public class TradeReturnCalculator {
     BigDecimal profitOrLoss = shares.multiply(priceDelta);
     BigDecimal buyValue = shares.multiply(isShort ? exitPrice : entryPrice);
     BigDecimal sellValue = shares.multiply(isShort ? entryPrice : exitPrice);
+    // Delivery DP charge applies only when selling shares held in demat (LONG),
+    // and at most once per ticker per exit date.
     boolean applyDpCharge =
         "LONG".equals(direction)
             && !strategyRunRepository.existsByTickerAndExitDateAndDirection(
@@ -72,6 +74,25 @@ public class TradeReturnCalculator {
         .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
   }
 
+  /**
+   * Computes total statutory taxes, exchange fees, and optional DP charges for a closed trade.
+   *
+   * <ul>
+   *   <li>Brokerage: ₹0.00 (zero delivery brokerage)
+   *   <li>STT: 0.1% on total turnover (buy + sell value)
+   *   <li>Stamp Duty: 0.015% on buy value only
+   *   <li>NSE Transaction Charge: 0.00297% on total turnover
+   *   <li>SEBI Turnover Fee: ₹10 per crore (0.0001%) on total turnover
+   *   <li>GST: 18% on (Brokerage + NSE Transaction Charge + SEBI Turnover Fee)
+   *   <li>DP (Demat Debit) Charge: ₹15.93 (₹13.50 + 18% GST), applied only on LONG delivery sells
+   *       and at most once per ticker per exit date
+   * </ul>
+   *
+   * @param buyValue total buy turnover for the trade
+   * @param sellValue total sell turnover for the trade
+   * @param applyDpCharge whether to include the ₹15.93 DP debit charge
+   * @return total charges rounded to 2 decimal places
+   */
   public BigDecimal calculateTotalCharges(
       BigDecimal buyValue, BigDecimal sellValue, boolean applyDpCharge) {
     BigDecimal turnover = buyValue.add(sellValue);
