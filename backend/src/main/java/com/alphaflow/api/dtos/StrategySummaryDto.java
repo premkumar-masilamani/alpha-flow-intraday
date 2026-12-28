@@ -11,6 +11,9 @@ public record StrategySummaryDto(
     @JsonProperty("tickerScope") String tickerScope,
     @JsonProperty("replayEligible") boolean replayEligible,
     @JsonProperty("runCount") long runCount,
+    @JsonProperty("firstEntryDate") LocalDate firstEntryDate,
     @JsonProperty("latestEntryDate") LocalDate latestEntryDate,
+    @JsonProperty("latestExitDate") LocalDate latestExitDate,
     @JsonProperty("latestFinalAmount") BigDecimal latestFinalAmount,
+    @JsonProperty("totalReturnPct") BigDecimal totalReturnPct,
     @JsonProperty("cagrPct") BigDecimal cagrPct) {}

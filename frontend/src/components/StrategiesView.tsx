@@ -34,6 +34,9 @@ const formatCurrency = (amount: number): string =>
 
 const formatReturnPct = (pct: number): string => `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
 
+const formatTickerScope = (scope: string): string =>
+  scope === 'BOTH' ? 'STOCKS, INDICES' : scope;
+
 type ExitTypeInfo = {
   label: string;
   badgeClass: string;
@@ -277,23 +280,30 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            {activeStrategy.latestFinalAmount !== null && activeStrategy.cagrPct !== null && (
-              <span
-                className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
-                  activeStrategy.cagrPct >= 0
-                    ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
-                    : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
-                }`}
-              >
-                {formatCurrency(activeStrategy.latestFinalAmount)} (CAGR{' '}
-                {formatReturnPct(activeStrategy.cagrPct)})
-              </span>
-            )}
+            {activeStrategy.latestFinalAmount !== null &&
+              activeStrategy.totalReturnPct !== null &&
+              activeStrategy.cagrPct !== null && (
+                <span
+                  className={`px-2.5 py-1 rounded-md border font-mono font-semibold ${
+                    activeStrategy.cagrPct >= 0
+                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                      : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+                  }`}
+                >
+                  {formatCurrency(activeStrategy.latestFinalAmount)} (
+                  {formatReturnPct(activeStrategy.totalReturnPct)} | CAGR{' '}
+                  {formatReturnPct(activeStrategy.cagrPct)}
+                  {activeStrategy.firstEntryDate && activeStrategy.latestExitDate
+                    ? ` | ${activeStrategy.firstEntryDate} → ${activeStrategy.latestExitDate}`
+                    : ''}
+                  )
+                </span>
+              )}
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
-              Scope: {activeStrategy.tickerScope}
+              Scope: {formatTickerScope(activeStrategy.tickerScope)}
             </span>
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
-              Replay: {activeStrategy.replayEligible ? 'Yes' : 'No'}
+              Backtest: {activeStrategy.replayEligible ? 'Yes' : 'No'}
             </span>
           </div>
         </div>

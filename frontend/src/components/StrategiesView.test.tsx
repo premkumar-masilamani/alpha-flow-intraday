@@ -40,8 +40,11 @@ describe('StrategiesView Component', () => {
         tickerScope: 'BOTH',
         replayEligible: true,
         runCount: 2,
+        firstEntryDate: '2026-12-24',
         latestEntryDate: '2026-12-24',
+        latestExitDate: null,
         latestFinalAmount: null,
+        totalReturnPct: null,
         cagrPct: null,
       },
       {
@@ -49,8 +52,11 @@ describe('StrategiesView Component', () => {
         tickerScope: 'INDICES',
         replayEligible: false,
         runCount: 1,
+        firstEntryDate: '2026-12-23',
         latestEntryDate: '2026-12-23',
+        latestExitDate: null,
         latestFinalAmount: null,
+        totalReturnPct: null,
         cagrPct: null,
       },
     ]);
@@ -88,6 +94,8 @@ describe('StrategiesView Component', () => {
       expect(api.getStrategyRuns).toHaveBeenCalledWith('REVERSAL_4_1_1', 'RELIANCE.NS', 0, 25);
     });
 
+    expect(screen.getByText('Scope: STOCKS, INDICES')).toBeInTheDocument();
+    expect(screen.getByText('Backtest: Yes')).toBeInTheDocument();
     expect(screen.getByText('Entry Date')).toBeInTheDocument();
     expect(screen.getByText('Exit Date')).toBeInTheDocument();
     expect(screen.getByText('Exit Type')).toBeInTheDocument();
@@ -106,8 +114,11 @@ describe('StrategiesView Component', () => {
           tickerScope: 'BOTH',
           replayEligible: true,
           runCount: 1,
+          firstEntryDate: '2026-12-24',
           latestEntryDate: '2026-12-24',
+          latestExitDate: null,
           latestFinalAmount: null,
+          totalReturnPct: null,
           cagrPct: null,
         },
       ])
@@ -117,8 +128,11 @@ describe('StrategiesView Component', () => {
           tickerScope: 'INDICES',
           replayEligible: false,
           runCount: 3,
+          firstEntryDate: '2025-12-24',
           latestEntryDate: '2026-12-24',
+          latestExitDate: '2026-12-24',
           latestFinalAmount: 100239,
+          totalReturnPct: 0.24,
           cagrPct: 12.4,
         },
       ]);

@@ -86,6 +86,8 @@ class StrategyApiServiceTest {
 
     when(strategyRunRepository.findStrategySummariesByTickerId(10L))
         .thenReturn(List.of(reversalProjection));
+    when(tradeReturnCalculator.calculateTotalReturnPct(new BigDecimal("104800.0000")))
+        .thenReturn(new BigDecimal("4.80"));
     when(tradeReturnCalculator.calculateCagrPct(
             firstDate, latestDate, new BigDecimal("104800.0000")))
         .thenReturn(new BigDecimal("4.80"));
@@ -98,8 +100,11 @@ class StrategyApiServiceTest {
     assertEquals("BOTH", summary.tickerScope());
     assertTrue(summary.replayEligible());
     assertEquals(14L, summary.runCount());
+    assertEquals(firstDate, summary.firstEntryDate());
     assertEquals(latestDate, summary.latestEntryDate());
+    assertEquals(latestDate, summary.latestExitDate());
     assertEquals(new BigDecimal("104800.0000"), summary.latestFinalAmount());
+    assertEquals(new BigDecimal("4.80"), summary.totalReturnPct());
     assertEquals(new BigDecimal("4.80"), summary.cagrPct());
   }
 

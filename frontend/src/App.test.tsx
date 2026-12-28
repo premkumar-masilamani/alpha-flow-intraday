@@ -207,8 +207,11 @@ describe('App 15M Technical Chart View', () => {
         tickerScope: 'BOTH',
         replayEligible: true,
         runCount: 1,
+        firstEntryDate: '2026-12-24',
         latestEntryDate: '2026-12-24',
+        latestExitDate: null,
         latestFinalAmount: null,
+        totalReturnPct: null,
         cagrPct: null,
       },
     ]);
