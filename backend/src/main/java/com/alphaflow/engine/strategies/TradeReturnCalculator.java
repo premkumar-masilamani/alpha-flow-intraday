@@ -14,10 +14,17 @@ import org.springframework.stereotype.Component;
 public class TradeReturnCalculator {
 
   public static final BigDecimal INITIAL_CAPITAL = new BigDecimal("100000.0000");
+  private static final BigDecimal STT_RATE = new BigDecimal("0.001");
+  private static final BigDecimal STAMP_DUTY_RATE = new BigDecimal("0.00015");
+  private static final BigDecimal NSE_TXN_RATE = new BigDecimal("0.0000297");
+  private static final BigDecimal SEBI_TURNOVER_RATE = new BigDecimal("0.000001");
+  private static final BigDecimal GST_RATE = new BigDecimal("0.18");
+  private static final BigDecimal DP_CHARGE_WITH_GST = new BigDecimal("15.93");
   private static final double DAYS_IN_YEAR = 365.0;
   private static final double HUNDRED = 100.0;
   private static final int RATIO_SCALE = 12;
   private static final int AMOUNT_SCALE = 4;
+  private static final int CHARGE_SCALE = 2;
   private static final int PCT_SCALE = 2;
 
   private final StrategyRunRepository strategyRunRepository;
@@ -40,11 +47,34 @@ public class TradeReturnCalculator {
   public BigDecimal calculateFinalAmount(
       BigDecimal investedAmount, BigDecimal entryPrice, BigDecimal exitPrice, String direction) {
     BigDecimal shares = investedAmount.divideToIntegralValue(entryPrice);
+    if (shares.signum() <= 0) {
+      return investedAmount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+    }
     boolean isShort = "SHORT".equals(direction) || "BEAR".equals(direction);
     BigDecimal priceDelta =
         isShort ? entryPrice.subtract(exitPrice) : exitPrice.subtract(entryPrice);
     BigDecimal profitOrLoss = shares.multiply(priceDelta);
-    return investedAmount.add(profitOrLoss).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+    BigDecimal buyValue = shares.multiply(isShort ? exitPrice : entryPrice);
+    BigDecimal sellValue = shares.multiply(isShort ? entryPrice : exitPrice);
+    BigDecimal totalCharges = calculateTotalCharges(buyValue, sellValue);
+    return investedAmount
+        .add(profitOrLoss)
+        .subtract(totalCharges)
+        .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+  }
+
+  public BigDecimal calculateTotalCharges(BigDecimal buyValue, BigDecimal sellValue) {
+    BigDecimal turnover = buyValue.add(sellValue);
+    BigDecimal stt = turnover.multiply(STT_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
+    BigDecimal stampDuty =
+        buyValue.multiply(STAMP_DUTY_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
+    BigDecimal nseTxnCharge =
+        turnover.multiply(NSE_TXN_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
+    BigDecimal sebiFee =
+        turnover.multiply(SEBI_TURNOVER_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
+    BigDecimal gst =
+        nseTxnCharge.add(sebiFee).multiply(GST_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
+    return stt.add(stampDuty).add(nseTxnCharge).add(sebiFee).add(gst).add(DP_CHARGE_WITH_GST);
   }
 
   public BigDecimal calculateCagrPct(

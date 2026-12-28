@@ -63,30 +63,55 @@ class TradeReturnCalculatorTest {
   }
 
   @Test
-  void testCalculateFinalAmount_LongAndShortWholeShares() {
+  void testCalculateTotalCharges_MatchesStatutoryAndDpBreakdown() {
+    BigDecimal charges =
+        calculator.calculateTotalCharges(new BigDecimal("99748.00"), new BigDecimal("99748.00"));
+    assertEquals(new BigDecimal("237.62"), charges);
+  }
+
+  @Test
+  void testCalculateFinalAmount_LongShortAndZeroSharesWithCharges() {
+    // 33 shares at 3000 -> buyValue=99000, exit=3100 -> sellValue=102300, turnover=201300
+    // STT=201.30, Stamp=14.85, NSE=5.98, SEBI=0.20, GST=1.11, DP=15.93 -> charges=239.37
+    // 100000 + 3300 - 239.37 = 103060.6300
     BigDecimal longFinal =
         calculator.calculateFinalAmount(
             new BigDecimal("100000.0000"),
             new BigDecimal("3000.00"),
             new BigDecimal("3100.00"),
             "LONG");
-    assertEquals(new BigDecimal("103300.0000"), longFinal);
+    assertEquals(new BigDecimal("103060.6300"), longFinal);
 
+    // SHORT: entry=3000 (sellValue=99000), exit=2900 (buyValue=95700), turnover=194700
+    // STT=194.70, Stamp=14.36, NSE=5.78, SEBI=0.19, GST=1.07, DP=15.93 -> charges=232.03
+    // 100000 + 3300 - 232.03 = 103067.9700
     BigDecimal shortFinal =
         calculator.calculateFinalAmount(
             new BigDecimal("100000.0000"),
             new BigDecimal("3000.00"),
             new BigDecimal("2900.00"),
             "SHORT");
-    assertEquals(new BigDecimal("103300.0000"), shortFinal);
+    assertEquals(new BigDecimal("103067.9700"), shortFinal);
 
+    // BEAR loss: entry=3000 (sellValue=99000), exit=3100 (buyValue=102300), turnover=201300
+    // STT=201.30, Stamp=15.35, NSE=5.98, SEBI=0.20, GST=1.11, DP=15.93 -> charges=239.87
+    // 100000 - 3300 - 239.87 = 96460.1300
     BigDecimal bearLossFinal =
         calculator.calculateFinalAmount(
             new BigDecimal("100000.0000"),
             new BigDecimal("3000.00"),
             new BigDecimal("3100.00"),
             "BEAR");
-    assertEquals(new BigDecimal("96700.0000"), bearLossFinal);
+    assertEquals(new BigDecimal("96460.1300"), bearLossFinal);
+
+    // Zero shares (price > investedAmount) -> no trade, no charges
+    BigDecimal zeroSharesFinal =
+        calculator.calculateFinalAmount(
+            new BigDecimal("100.0000"),
+            new BigDecimal("3000.00"),
+            new BigDecimal("3100.00"),
+            "LONG");
+    assertEquals(new BigDecimal("100.0000"), zeroSharesFinal);
   }
 
   @Test
