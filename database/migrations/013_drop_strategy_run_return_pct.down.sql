@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS strategy_runs
+    ADD COLUMN IF NOT EXISTS return_pct NUMERIC(10, 2) NULL;
