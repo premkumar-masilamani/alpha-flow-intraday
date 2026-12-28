@@ -45,7 +45,12 @@ public class TradeReturnCalculator {
   }
 
   public BigDecimal calculateFinalAmount(
-      BigDecimal investedAmount, BigDecimal entryPrice, BigDecimal exitPrice, String direction) {
+      Ticker ticker,
+      LocalDate exitDate,
+      BigDecimal investedAmount,
+      BigDecimal entryPrice,
+      BigDecimal exitPrice,
+      String direction) {
     BigDecimal shares = investedAmount.divideToIntegralValue(entryPrice);
     if (shares.signum() <= 0) {
       return investedAmount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
@@ -56,14 +61,19 @@ public class TradeReturnCalculator {
     BigDecimal profitOrLoss = shares.multiply(priceDelta);
     BigDecimal buyValue = shares.multiply(isShort ? exitPrice : entryPrice);
     BigDecimal sellValue = shares.multiply(isShort ? entryPrice : exitPrice);
-    BigDecimal totalCharges = calculateTotalCharges(buyValue, sellValue);
+    boolean applyDpCharge =
+        "LONG".equals(direction)
+            && !strategyRunRepository.existsByTickerAndExitDateAndDirection(
+                ticker, exitDate, "LONG");
+    BigDecimal totalCharges = calculateTotalCharges(buyValue, sellValue, applyDpCharge);
     return investedAmount
         .add(profitOrLoss)
         .subtract(totalCharges)
         .setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
   }
 
-  public BigDecimal calculateTotalCharges(BigDecimal buyValue, BigDecimal sellValue) {
+  public BigDecimal calculateTotalCharges(
+      BigDecimal buyValue, BigDecimal sellValue, boolean applyDpCharge) {
     BigDecimal turnover = buyValue.add(sellValue);
     BigDecimal stt = turnover.multiply(STT_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
     BigDecimal stampDuty =
@@ -74,7 +84,8 @@ public class TradeReturnCalculator {
         turnover.multiply(SEBI_TURNOVER_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
     BigDecimal gst =
         nseTxnCharge.add(sebiFee).multiply(GST_RATE).setScale(CHARGE_SCALE, RoundingMode.HALF_UP);
-    return stt.add(stampDuty).add(nseTxnCharge).add(sebiFee).add(gst).add(DP_CHARGE_WITH_GST);
+    BigDecimal dpCharge = applyDpCharge ? DP_CHARGE_WITH_GST : BigDecimal.ZERO;
+    return stt.add(stampDuty).add(nseTxnCharge).add(sebiFee).add(gst).add(dpCharge);
   }
 
   public BigDecimal calculateCagrPct(

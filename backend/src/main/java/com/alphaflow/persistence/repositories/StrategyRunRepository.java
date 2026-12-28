@@ -55,4 +55,7 @@ public interface StrategyRunRepository extends JpaRepository<StrategyRun, Long> 
   Optional<StrategyRun>
       findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
           String strategyName, Ticker ticker);
+
+  boolean existsByTickerAndExitDateAndDirection(
+      Ticker ticker, LocalDate exitDate, String direction);
 }

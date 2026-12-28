@@ -64,49 +64,74 @@ class TradeReturnCalculatorTest {
 
   @Test
   void testCalculateTotalCharges_MatchesStatutoryAndDpBreakdown() {
-    BigDecimal charges =
-        calculator.calculateTotalCharges(new BigDecimal("99748.00"), new BigDecimal("99748.00"));
-    assertEquals(new BigDecimal("237.62"), charges);
+    BigDecimal chargesWithDp =
+        calculator.calculateTotalCharges(
+            new BigDecimal("99748.00"), new BigDecimal("99748.00"), true);
+    assertEquals(new BigDecimal("237.62"), chargesWithDp);
+
+    BigDecimal chargesWithoutDp =
+        calculator.calculateTotalCharges(
+            new BigDecimal("99748.00"), new BigDecimal("99748.00"), false);
+    assertEquals(new BigDecimal("221.69"), chargesWithoutDp);
   }
 
   @Test
   void testCalculateFinalAmount_LongShortAndZeroSharesWithCharges() {
-    // 33 shares at 3000 -> buyValue=99000, exit=3100 -> sellValue=102300, turnover=201300
-    // STT=201.30, Stamp=14.85, NSE=5.98, SEBI=0.20, GST=1.11, DP=15.93 -> charges=239.37
-    // 100000 + 3300 - 239.37 = 103060.6300
+    LocalDate exitDate = LocalDate.of(2026, 12, 28);
+    when(strategyRunRepository.existsByTickerAndExitDateAndDirection(ticker, exitDate, "LONG"))
+        .thenReturn(false);
+
+    // LONG first sell of day: includes DP=15.93 -> charges=239.37 -> 103060.6300
     BigDecimal longFinal =
         calculator.calculateFinalAmount(
+            ticker,
+            exitDate,
             new BigDecimal("100000.0000"),
             new BigDecimal("3000.00"),
             new BigDecimal("3100.00"),
             "LONG");
     assertEquals(new BigDecimal("103060.6300"), longFinal);
 
-    // SHORT: entry=3000 (sellValue=99000), exit=2900 (buyValue=95700), turnover=194700
-    // STT=194.70, Stamp=14.36, NSE=5.78, SEBI=0.19, GST=1.07, DP=15.93 -> charges=232.03
-    // 100000 + 3300 - 232.03 = 103067.9700
+    // LONG second sell of same ticker on same day: skips DP=15.93 -> charges=223.44 -> 103076.5600
+    when(strategyRunRepository.existsByTickerAndExitDateAndDirection(ticker, exitDate, "LONG"))
+        .thenReturn(true);
+    BigDecimal secondLongSameDay =
+        calculator.calculateFinalAmount(
+            ticker,
+            exitDate,
+            new BigDecimal("100000.0000"),
+            new BigDecimal("3000.00"),
+            new BigDecimal("3100.00"),
+            "LONG");
+    assertEquals(new BigDecimal("103076.5600"), secondLongSameDay);
+
+    // SHORT: no DP charge -> charges=216.10 -> 100000 + 3300 - 216.10 = 103083.9000
     BigDecimal shortFinal =
         calculator.calculateFinalAmount(
+            ticker,
+            exitDate,
             new BigDecimal("100000.0000"),
             new BigDecimal("3000.00"),
             new BigDecimal("2900.00"),
             "SHORT");
-    assertEquals(new BigDecimal("103067.9700"), shortFinal);
+    assertEquals(new BigDecimal("103083.9000"), shortFinal);
 
-    // BEAR loss: entry=3000 (sellValue=99000), exit=3100 (buyValue=102300), turnover=201300
-    // STT=201.30, Stamp=15.35, NSE=5.98, SEBI=0.20, GST=1.11, DP=15.93 -> charges=239.87
-    // 100000 - 3300 - 239.87 = 96460.1300
+    // BEAR loss: no DP charge -> charges=223.94 -> 100000 - 3300 - 223.94 = 96476.0600
     BigDecimal bearLossFinal =
         calculator.calculateFinalAmount(
+            ticker,
+            exitDate,
             new BigDecimal("100000.0000"),
             new BigDecimal("3000.00"),
             new BigDecimal("3100.00"),
             "BEAR");
-    assertEquals(new BigDecimal("96460.1300"), bearLossFinal);
+    assertEquals(new BigDecimal("96476.0600"), bearLossFinal);
 
     // Zero shares (price > investedAmount) -> no trade, no charges
     BigDecimal zeroSharesFinal =
         calculator.calculateFinalAmount(
+            ticker,
+            exitDate,
             new BigDecimal("100.0000"),
             new BigDecimal("3000.00"),
             new BigDecimal("3100.00"),
