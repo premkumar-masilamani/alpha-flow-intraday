@@ -57,7 +57,7 @@ describe('API Caching (BoundedLruCache)', () => {
   });
 
   it('fetches strategies and strategy runs with expected parameters', async () => {
-    const strategies = [{ name: 'REVERSAL_4_1_1', tickerScope: 'BOTH', backtestEligible: true, runCount: 5, latestEntryDate: '2026-12-24' }];
+    const strategies = [{ name: 'REVERSAL_4_1_1', tickerScope: 'BOTH', executionMode: 'BACKTEST_ONLY', backtestEligible: true, runCount: 5, latestEntryDate: '2026-12-24' }];
     const runsPage = { content: [], page: 0, size: 25, totalElements: 0, totalPages: 0 };
 
     vi.mocked(axios.get)

@@ -97,6 +97,7 @@ class StrategyApiServiceTest {
     StrategySummaryDto summary = result.getFirst();
     assertEquals("REVERSAL_4_1_1", summary.name());
     assertEquals("BOTH", summary.tickerScope());
+    assertEquals("BACKTEST_ONLY", summary.executionMode());
     assertTrue(summary.backtestEligible());
     assertEquals(14L, summary.runCount());
     assertEquals(latestDate, summary.latestEntryDate());
