@@ -6,6 +6,7 @@ import com.alphaflow.engine.dtos.PriceBar;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.engine.strategies.model.Intraday70PBounceStrategyState;
 import com.alphaflow.engine.strategies.options.NiftyOptionSelectorService;
@@ -43,7 +44,7 @@ public class Intraday70PBounceStrategy implements Strategy {
   private static final String DIRECTION_BEAR = "BEAR";
   private static final String DIRECTION_BULL = "BULL";
   private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.INDICES;
-  private static final boolean REPLAY_ELIGIBLE = false;
+  private static final StrategyExecutionMode EXECUTION_MODE = StrategyExecutionMode.LIVE_ONLY;
   private static final BigDecimal REBOUND_THRESHOLD_POINTS = new BigDecimal("70");
   private static final LocalTime EXIT_WINDOW_START = LocalTime.of(15, 15);
   private static final LocalTime EXIT_WINDOW_END = LocalTime.of(15, 30);
@@ -90,8 +91,8 @@ public class Intraday70PBounceStrategy implements Strategy {
   }
 
   @Override
-  public boolean isReplayEligible() {
-    return REPLAY_ELIGIBLE;
+  public StrategyExecutionMode getExecutionMode() {
+    return EXECUTION_MODE;
   }
 
   public BigDecimal getReboundThresholdPoints() {

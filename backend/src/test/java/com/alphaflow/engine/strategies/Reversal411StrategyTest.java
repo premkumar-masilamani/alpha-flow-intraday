@@ -19,6 +19,7 @@ import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
@@ -105,7 +106,8 @@ class Reversal411StrategyTest {
   void metadata_returnsExpectedValues() {
     assertEquals("REVERSAL_4_1_1", strategy.getStrategyName());
     assertEquals(StrategyTickerScope.BOTH, strategy.getTickerScope());
-    assertTrue(strategy.isReplayEligible());
+    assertEquals(StrategyExecutionMode.BACKTEST_ONLY, strategy.getExecutionMode());
+    assertTrue(strategy.getExecutionMode().isBacktestEnabled());
   }
 
   @Test

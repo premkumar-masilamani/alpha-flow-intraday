@@ -11,6 +11,7 @@ import com.alphaflow.api.dtos.StrategySummaryDto;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.engine.strategies.Strategy;
 import com.alphaflow.engine.strategies.TradeReturnCalculator;
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
@@ -47,11 +48,11 @@ class StrategyApiServiceTest {
 
     when(reversalStrategy.getStrategyName()).thenReturn("REVERSAL_4_1_1");
     when(reversalStrategy.getTickerScope()).thenReturn(StrategyTickerScope.BOTH);
-    when(reversalStrategy.isReplayEligible()).thenReturn(true);
+    when(reversalStrategy.getExecutionMode()).thenReturn(StrategyExecutionMode.BACKTEST_ONLY);
 
     when(bounceStrategy.getStrategyName()).thenReturn("INTRADAY_70P_BOUNCE");
     when(bounceStrategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
-    when(bounceStrategy.isReplayEligible()).thenReturn(false);
+    when(bounceStrategy.getExecutionMode()).thenReturn(StrategyExecutionMode.LIVE_ONLY);
 
     relianceTicker =
         Ticker.builder()

@@ -5,6 +5,7 @@ import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.engine.strategies.model.Reversal411StrategyState;
 import com.alphaflow.persistence.entities.IntradayPrice;
@@ -39,7 +40,7 @@ public class Reversal411Strategy implements Strategy {
 
   private static final String STRATEGY_NAME = "REVERSAL_4_1_1";
   private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.BOTH;
-  private static final boolean REPLAY_ELIGIBLE = true;
+  private static final StrategyExecutionMode EXECUTION_MODE = StrategyExecutionMode.BACKTEST_ONLY;
   private static final LocalTime WINDOW_START = LocalTime.of(15, 15);
   private static final LocalTime WINDOW_END = LocalTime.of(15, 30);
   private static final int PRIOR_TRADING_DAYS_LOOKBACK = 10;
@@ -97,8 +98,8 @@ public class Reversal411Strategy implements Strategy {
   }
 
   @Override
-  public boolean isReplayEligible() {
-    return REPLAY_ELIGIBLE;
+  public StrategyExecutionMode getExecutionMode() {
+    return EXECUTION_MODE;
   }
 
   @Override

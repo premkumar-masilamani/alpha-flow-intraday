@@ -20,6 +20,7 @@ import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.options.NiftyOptionSelectorService;
 import com.alphaflow.engine.strategies.options.dtos.RecommendedOptionDto;
 import com.alphaflow.engine.strategies.options.enums.OptionType;
@@ -580,7 +581,8 @@ class Intraday70PBounceStrategyTest {
 
   @Test
   void testReplaySession_ReturnsNullAndSkipsPersistenceBecauseNotReplayEligible() {
-    assertFalse(strategy.isReplayEligible());
+    assertEquals(StrategyExecutionMode.LIVE_ONLY, strategy.getExecutionMode());
+    assertFalse(strategy.getExecutionMode().isBacktestEnabled());
     LocalDate sessionDate = LocalDate.of(2026, 10, 16);
     IntradayPrice candle =
         IntradayPrice.builder()

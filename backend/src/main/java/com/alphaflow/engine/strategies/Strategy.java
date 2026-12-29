@@ -1,5 +1,6 @@
 package com.alphaflow.engine.strategies;
 
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
@@ -13,7 +14,7 @@ public interface Strategy {
 
   StrategyTickerScope getTickerScope();
 
-  boolean isReplayEligible();
+  StrategyExecutionMode getExecutionMode();
 
   void execute(Ticker ticker, LiveQuote liveQuote);
 

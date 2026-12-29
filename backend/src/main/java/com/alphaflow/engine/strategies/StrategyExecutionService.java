@@ -54,7 +54,15 @@ public class StrategyExecutionService {
       List<LiveQuote> liveQuotes = liveQuoteRepository.findByTickerIn(activeTickers);
       for (LiveQuote liveQuote : liveQuotes) {
         for (Strategy strategy : strategies) {
-          strategy.execute(liveQuote.getTicker(), liveQuote);
+          if (strategy.getExecutionMode().isLiveEnabled()) {
+            strategy.execute(liveQuote.getTicker(), liveQuote);
+          } else {
+            log.debug(
+                "Skipping live execution for strategy {} and ticker {} (executionMode={}).",
+                strategy.getStrategyName(),
+                liveQuote.getTicker().getTickerSymbol(),
+                strategy.getExecutionMode());
+          }
         }
       }
       log.info(
@@ -78,7 +86,8 @@ public class StrategyExecutionService {
 
   @Transactional
   public void runStrategyForTicker(Strategy strategy, Ticker ticker) {
-    if (strategy.isReplayEligible() && strategy.getTickerScope().supports(ticker.getTickerType())) {
+    if (strategy.getExecutionMode().isBacktestEnabled()
+        && strategy.getTickerScope().supports(ticker.getTickerType())) {
       String strategyName = strategy.getStrategyName();
       Optional<StrategyRun> existingRun =
           strategyRunRepository
@@ -123,10 +132,10 @@ public class StrategyExecutionService {
       }
     } else {
       log.debug(
-          "Skipping replay for strategy {} and ticker {} (replayEligible={}, scope={}, type={}).",
+          "Skipping replay for strategy {} and ticker {} (executionMode={}, scope={}, type={}).",
           strategy.getStrategyName(),
           ticker.getTickerSymbol(),
-          strategy.isReplayEligible(),
+          strategy.getExecutionMode(),
           strategy.getTickerScope(),
           ticker.getTickerType());
     }
