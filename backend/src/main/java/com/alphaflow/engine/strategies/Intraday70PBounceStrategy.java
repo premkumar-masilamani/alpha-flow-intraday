@@ -145,10 +145,10 @@ public class Intraday70PBounceStrategy implements Strategy {
   }
 
   @Override
-  public void replaySession(
+  public void backtestSession(
       Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
     log.debug(
-        "Skipping {} replay for ticker {} on {}: strategy is not eligible for historical replay.",
+        "Skipping {} backtest for ticker {} on {}: strategy is not eligible for historical backtest.",
         STRATEGY_NAME,
         ticker != null ? ticker.getTickerSymbol() : "null",
         sessionDate);

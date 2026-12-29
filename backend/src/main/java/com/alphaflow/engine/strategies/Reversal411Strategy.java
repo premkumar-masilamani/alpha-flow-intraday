@@ -148,7 +148,7 @@ public class Reversal411Strategy implements Strategy {
   }
 
   @Override
-  public void replaySession(
+  public void backtestSession(
       Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
     if (isEligibleTicker(ticker) && sessionCandles != null && !sessionCandles.isEmpty()) {
       BigDecimal dayOpen = sessionCandles.getFirst().getPriceOpen();
@@ -156,14 +156,14 @@ public class Reversal411Strategy implements Strategy {
       BigDecimal dayClose = lastCandle.getPriceClose();
 
       Reversal411StrategyState sessionState =
-          resolveReplaySessionState(ticker, sessionDate, dayOpen);
+          resolveBacktestSessionState(ticker, sessionDate, dayOpen);
       List<String> priorDayColors = sessionState.getPriorDayColors();
 
       if (priorDayColors.size() >= MIN_PRIOR_DAYS) {
         evaluateAndPersist(ticker, sessionState, dayClose, lastCandle.getPriceTime(), false);
       } else {
         log.debug(
-            "Ticker {}: Insufficient prior 15M data during replay for session {} (found {}).",
+            "Ticker {}: Insufficient prior 15M data during backtest for session {} (found {}).",
             ticker.getTickerSymbol(),
             sessionDate,
             priorDayColors.size());
@@ -180,11 +180,11 @@ public class Reversal411Strategy implements Strategy {
       nextRollingState.setExitSignal(sessionState.getExitSignal());
       stateMap.put(ticker.getTickerId(), nextRollingState);
     } else {
-      log.debug("Skipping Reversal411Strategy replay for ineligible ticker or empty candles.");
+      log.debug("Skipping Reversal411Strategy backtest for ineligible ticker or empty candles.");
     }
   }
 
-  private Reversal411StrategyState resolveReplaySessionState(
+  private Reversal411StrategyState resolveBacktestSessionState(
       Ticker ticker, LocalDate sessionDate, BigDecimal dayOpen) {
     Reversal411StrategyState existingState = stateMap.get(ticker.getTickerId());
     if (existingState != null && existingState.getPriorDayColors() != null) {

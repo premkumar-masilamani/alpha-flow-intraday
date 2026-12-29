@@ -213,7 +213,7 @@ if (dailyBars.size() >= MIN_BARS) {
 - **Interface-Level Strategy Execution Mode**:
   - Declare live and backtest eligibility on `Strategy.getExecutionMode()` with `StrategyExecutionMode` (`LIVE_ONLY`, `BACKTEST_ONLY`, `BOTH`, `NONE`).
   - `StrategyExecutionService` checks `isLiveEnabled()` in `executeLiveStrategies()` and `isBacktestEnabled()` in `runStrategyForTicker(...)`.
-  - `StrategyApiService` maps `StrategySummaryDto.replayEligible` from `isBacktestEnabled()` to keep REST clients compatible.
+  - `StrategyApiService` maps `StrategySummaryDto.backtestEligible` from `isBacktestEnabled()` to keep REST clients compatible.
 - **Late-Session Gating and Multi-Day 15M Synthesis (`Reversal411Strategy`)**:
   - Gate late-session strategies inside `execute(...)` (such as `15:15:00` to `15:30:00` IST) before querying the database, synthesize prior daily Open and Close prices from `intraday_prices` (`Timeframe._15M`) once per session in `stateMap`, and set `strategy_runs.notification` to `true` after dispatch to prevent duplicate alerts.
 - **In-Progress Intraday Candle Synthesis from Snapshot Quotes**:

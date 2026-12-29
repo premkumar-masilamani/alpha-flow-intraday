@@ -89,7 +89,7 @@ class StrategyExecutionServiceTest {
 
     verify(strategyRunRepository, never())
         .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(any(), any());
-    verify(strategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test
@@ -106,7 +106,7 @@ class StrategyExecutionServiceTest {
 
     verify(strategyRunRepository, never())
         .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(any(), any());
-    verify(strategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test
@@ -143,7 +143,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(oldestDate), any());
+    verify(strategy, times(1)).backtestSession(eq(activeTicker), eq(oldestDate), any());
   }
 
   @Test
@@ -188,7 +188,7 @@ class StrategyExecutionServiceTest {
 
     verify(intradayPriceRepository, never())
         .findFirstByTickerAndTimeframeOrderByPriceTimeAsc(any(), any());
-    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(exitDate), any());
+    verify(strategy, times(1)).backtestSession(eq(activeTicker), eq(exitDate), any());
   }
 
   @Test
@@ -228,7 +228,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(entryDate), any());
+    verify(strategy, times(1)).backtestSession(eq(activeTicker), eq(entryDate), any());
   }
 
   @Test
@@ -244,7 +244,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(strategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test
@@ -299,7 +299,7 @@ class StrategyExecutionServiceTest {
     service.runStrategyForTicker(strategy, activeTicker);
 
     verify(strategy, never()).execute(any(), any());
-    verify(strategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test

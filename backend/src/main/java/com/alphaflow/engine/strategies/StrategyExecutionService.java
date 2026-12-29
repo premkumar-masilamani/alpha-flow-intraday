@@ -132,7 +132,7 @@ public class StrategyExecutionService {
       }
     } else {
       log.debug(
-          "Skipping replay for strategy {} and ticker {} (executionMode={}, scope={}, type={}).",
+          "Skipping backtest for strategy {} and ticker {} (executionMode={}, scope={}, type={}).",
           strategy.getStrategyName(),
           ticker.getTickerSymbol(),
           strategy.getExecutionMode(),
@@ -144,7 +144,7 @@ public class StrategyExecutionService {
   private void executeHistoricalRange(
       Strategy strategy, Ticker ticker, LocalDate startDate, LocalDate endDate) {
     LocalDate currentDate = startDate;
-    int replayedSessions = 0;
+    int backtestedSessions = 0;
 
     while (!currentDate.isAfter(endDate)) {
       if (TradingCalendarService.isTradingDay(currentDate)) {
@@ -158,8 +158,8 @@ public class StrategyExecutionService {
                 ticker, Timeframe._15M.getValue(), startOfDay, endOfDay);
 
         if (!sessionCandles.isEmpty()) {
-          strategy.replaySession(ticker, currentDate, sessionCandles);
-          replayedSessions++;
+          strategy.backtestSession(ticker, currentDate, sessionCandles);
+          backtestedSessions++;
         } else {
           log.debug(
               "No 15M candles for ticker {} on session date {}",
@@ -170,10 +170,10 @@ public class StrategyExecutionService {
       currentDate = currentDate.plusDays(1);
     }
     log.info(
-        "Completed historical replay for strategy {} and ticker {} ({} sessions from {} to {}).",
+        "Completed historical backtest for strategy {} and ticker {} ({} sessions from {} to {}).",
         strategy.getStrategyName(),
         ticker.getTickerSymbol(),
-        replayedSessions,
+        backtestedSessions,
         startDate,
         endDate);
   }

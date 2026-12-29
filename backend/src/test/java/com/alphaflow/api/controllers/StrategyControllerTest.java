@@ -23,7 +23,7 @@ class StrategyControllerTest {
         StrategySummaryDto.builder()
             .name("REVERSAL_4_1_1")
             .tickerScope("BOTH")
-            .replayEligible(true)
+            .backtestEligible(true)
             .runCount(14L)
             .latestEntryDate(LocalDate.of(2026, 12, 24))
             .build();

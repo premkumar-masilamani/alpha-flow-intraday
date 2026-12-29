@@ -102,8 +102,8 @@ class Intraday70PBounceStrategyTest {
 
     strategy.execute(stockTicker, quote);
     strategy.execute(null, quote);
-    strategy.replaySession(stockTicker, LocalDate.of(2026, 10, 16), List.of());
-    strategy.replaySession(null, LocalDate.of(2026, 10, 16), List.of());
+    strategy.backtestSession(stockTicker, LocalDate.of(2026, 10, 16), List.of());
+    strategy.backtestSession(null, LocalDate.of(2026, 10, 16), List.of());
     verify(strategyRunRepository, never()).save(any());
   }
 
@@ -580,7 +580,7 @@ class Intraday70PBounceStrategyTest {
   }
 
   @Test
-  void testReplaySession_ReturnsNullAndSkipsPersistenceBecauseNotReplayEligible() {
+  void testBacktestSession_ReturnsNullAndSkipsPersistenceBecauseNotBacktestEligible() {
     assertEquals(StrategyExecutionMode.LIVE_ONLY, strategy.getExecutionMode());
     assertFalse(strategy.getExecutionMode().isBacktestEnabled());
     LocalDate sessionDate = LocalDate.of(2026, 10, 16);
@@ -596,8 +596,8 @@ class Intraday70PBounceStrategyTest {
             .volume(BigDecimal.ZERO)
             .build();
 
-    strategy.replaySession(ticker, sessionDate, List.of(candle));
-    strategy.replaySession(null, sessionDate, List.of(candle));
+    strategy.backtestSession(ticker, sessionDate, List.of(candle));
+    strategy.backtestSession(null, sessionDate, List.of(candle));
     verify(strategyRunRepository, never()).save(any());
     verify(notificationService, never()).sendNotification(anyString());
     verify(niftyOptionSelectorService, never()).selectBestOption(any(), any(), any(), any());

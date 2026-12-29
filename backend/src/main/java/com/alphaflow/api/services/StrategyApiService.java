@@ -71,7 +71,7 @@ public class StrategyApiService {
             StrategySummaryDto.builder()
                 .name(strategyName)
                 .tickerScope(strategy.getTickerScope().name())
-                .replayEligible(strategy.getExecutionMode().isBacktestEnabled())
+                .backtestEligible(strategy.getExecutionMode().isBacktestEnabled())
                 .runCount(summary.getRunCount())
                 .latestEntryDate(summary.getLatestEntryDate())
                 .latestFinalAmount(latestFinalAmount)

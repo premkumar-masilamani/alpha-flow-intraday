@@ -18,5 +18,5 @@ public interface Strategy {
 
   void execute(Ticker ticker, LiveQuote liveQuote);
 
-  void replaySession(Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles);
+  void backtestSession(Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles);
 }

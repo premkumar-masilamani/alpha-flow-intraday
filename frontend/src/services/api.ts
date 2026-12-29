@@ -357,7 +357,7 @@ export const getCachedSpecialSessions = async (): Promise<SpecialTradingSession[
 export interface StrategySummary {
   name: string;
   tickerScope: string;
-  replayEligible: boolean;
+  backtestEligible: boolean;
   runCount: number;
   latestEntryDate: string | null;
   latestFinalAmount: number | null;

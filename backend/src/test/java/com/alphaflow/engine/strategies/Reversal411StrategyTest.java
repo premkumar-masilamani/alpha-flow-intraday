@@ -365,7 +365,7 @@ class Reversal411StrategyTest {
   }
 
   @Test
-  void replaySession_backfillsStateWithoutTelegram() {
+  void backtestSession_backfillsStateWithoutTelegram() {
     LocalDate sessionDate = LocalDate.of(2026, 12, 24);
     mockPriorDaysAndTodayOpen(
         stockTicker, sessionDate, List.of("G", "R", "R", "R", "R", "R"), "100.00");
@@ -375,12 +375,12 @@ class Reversal411StrategyTest {
             buildCandle(stockTicker, sessionDate, LocalTime.of(9, 15), "100.00", "99.50"),
             buildCandle(stockTicker, sessionDate, LocalTime.of(15, 15), "99.50", "98.25"));
 
-    strategy.replaySession(stockTicker, sessionDate, sessionCandles);
+    strategy.backtestSession(stockTicker, sessionDate, sessionCandles);
 
     LocalDate nextSessionDate = sessionDate.plusDays(1);
     List<IntradayPrice> nextSessionCandles =
         List.of(buildCandle(stockTicker, nextSessionDate, LocalTime.of(9, 15), "98.00", "99.00"));
-    strategy.replaySession(stockTicker, nextSessionDate, nextSessionCandles);
+    strategy.backtestSession(stockTicker, nextSessionDate, nextSessionCandles);
 
     verifyNoInteractions(notificationService);
     verify(intradayPriceRepository, times(1))
@@ -394,24 +394,24 @@ class Reversal411StrategyTest {
   }
 
   @Test
-  void replaySession_nullOrEmptyOrInsufficient_handlesGracefully() {
+  void backtestSession_nullOrEmptyOrInsufficient_handlesGracefully() {
     LocalDate sessionDate = LocalDate.of(2026, 12, 24);
-    strategy.replaySession(null, sessionDate, Collections.emptyList());
-    strategy.replaySession(stockTicker, sessionDate, null);
-    strategy.replaySession(stockTicker, sessionDate, Collections.emptyList());
+    strategy.backtestSession(null, sessionDate, Collections.emptyList());
+    strategy.backtestSession(stockTicker, sessionDate, null);
+    strategy.backtestSession(stockTicker, sessionDate, Collections.emptyList());
 
     when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
             eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
         .thenReturn(Collections.emptyList());
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         sessionDate,
         List.of(buildCandle(stockTicker, sessionDate, LocalTime.of(9, 15), "100.00", "99.00")));
 
-    // Second replay when stateMap already has an entry with null priorDayColors
+    // Second backtest when stateMap already has an entry with null priorDayColors
     LocalDate nextDate = sessionDate.plusDays(1);
     strategy.execute(stockTicker, buildQuote(stockTicker, nextDate, LocalTime.of(15, 20), "99.00"));
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         nextDate,
         List.of(buildCandle(stockTicker, nextDate, LocalTime.of(9, 15), "99.00", "98.00")));
@@ -548,13 +548,13 @@ class Reversal411StrategyTest {
   }
 
   @Test
-  void replaySession_day7StopLossExit_recordsExitWithoutTelegram() {
+  void backtestSession_day7StopLossExit_recordsExitWithoutTelegram() {
     LocalDate day6 = LocalDate.of(2026, 12, 23);
     final LocalDate day7 = LocalDate.of(2026, 12, 24);
     mockPriorDaysAndTodayOpen(stockTicker, day6, List.of("G", "R", "R", "R", "R"), "100.00");
 
     // Day 6: LONG entry
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         day6,
         List.of(buildCandle(stockTicker, day6, LocalTime.of(9, 15), "100.00", "99.00")));
@@ -574,20 +574,20 @@ class Reversal411StrategyTest {
         .thenReturn(Optional.of(stockOpenRun));
 
     // Day 7: Red -> EXIT_LONG_SL
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         day7,
         List.of(buildCandle(stockTicker, day7, LocalTime.of(9, 15), "99.00", "97.50")));
     // Day 8 after SL exit should NOT carry position forward
     LocalDate stockDay8 = day7.plusDays(1);
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         stockDay8,
         List.of(buildCandle(stockTicker, stockDay8, LocalTime.of(9, 15), "97.50", "97.00")));
 
     // Index ticker: Day 6 SHORT entry -> Day 7 Green EXIT_SHORT_SL
     mockPriorDaysAndTodayOpen(indexTicker, day6, List.of("R", "G", "G", "G", "G"), "100.00");
-    strategy.replaySession(
+    strategy.backtestSession(
         indexTicker,
         day6,
         List.of(buildCandle(indexTicker, day6, LocalTime.of(9, 15), "100.00", "101.00")));
@@ -605,13 +605,13 @@ class Reversal411StrategyTest {
             .findFirstByStrategyNameAndTickerAndExitDateIsNullOrderByEntryDateDesc(
                 "REVERSAL_4_1_1", indexTicker))
         .thenReturn(Optional.of(indexOpenRun));
-    strategy.replaySession(
+    strategy.backtestSession(
         indexTicker,
         day7,
         List.of(buildCandle(indexTicker, day7, LocalTime.of(9, 15), "101.00", "102.50")));
-    // Day 8 after non-entry Day 7 covers NONE prevDirection in rolling replay
+    // Day 8 after non-entry Day 7 covers NONE prevDirection in rolling backtest
     LocalDate day8 = day7.plusDays(1);
-    strategy.replaySession(
+    strategy.backtestSession(
         indexTicker,
         day8,
         List.of(buildCandle(indexTicker, day8, LocalTime.of(9, 15), "102.50", "102.00")));
@@ -666,11 +666,11 @@ class Reversal411StrategyTest {
   }
 
   @Test
-  void replaySession_day8TrailingTakeProfit_carriesAndExitsWithoutTelegram() {
+  void backtestSession_day8TrailingTakeProfit_carriesAndExitsWithoutTelegram() {
     LocalDate day6 = LocalDate.of(2026, 12, 22);
     mockPriorDaysAndTodayOpen(stockTicker, day6, List.of("G", "R", "R", "R", "R"), "100.00");
     // Day 6: LONG entry
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         day6,
         List.of(buildCandle(stockTicker, day6, LocalTime.of(9, 15), "100.00", "99.00")));
@@ -691,13 +691,13 @@ class Reversal411StrategyTest {
 
     // Day 7: Green -> stays open (no intermediate row saved)
     LocalDate day7 = LocalDate.of(2026, 12, 23);
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         day7,
         List.of(buildCandle(stockTicker, day7, LocalTime.of(9, 15), "99.00", "103.00")));
     // Day 8: Red -> EXIT_LONG_TP updates the same row
     LocalDate day8 = LocalDate.of(2026, 12, 24);
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         day8,
         List.of(buildCandle(stockTicker, day8, LocalTime.of(9, 15), "103.00", "102.00")));
@@ -713,7 +713,7 @@ class Reversal411StrategyTest {
   }
 
   @Test
-  void replaySession_duplicateEntryAlreadyPersisted_skipsSave() {
+  void backtestSession_duplicateEntryAlreadyPersisted_skipsSave() {
     LocalDate day6 = LocalDate.of(2026, 12, 22);
     mockPriorDaysAndTodayOpen(stockTicker, day6, List.of("G", "R", "R", "R", "R"), "100.00");
     StrategyRun existingEntry =
@@ -728,7 +728,7 @@ class Reversal411StrategyTest {
             "REVERSAL_4_1_1", stockTicker, day6, "LONG"))
         .thenReturn(Optional.of(existingEntry));
 
-    strategy.replaySession(
+    strategy.backtestSession(
         stockTicker,
         day6,
         List.of(buildCandle(stockTicker, day6, LocalTime.of(9, 15), "100.00", "99.00")));

@@ -38,7 +38,7 @@ describe('StrategiesView Component', () => {
       {
         name: 'REVERSAL_4_1_1',
         tickerScope: 'BOTH',
-        replayEligible: true,
+        backtestEligible: true,
         runCount: 2,
         latestEntryDate: '2026-12-24',
         latestFinalAmount: null,
@@ -47,7 +47,7 @@ describe('StrategiesView Component', () => {
       {
         name: 'INTRADAY_70P_BOUNCE',
         tickerScope: 'INDICES',
-        replayEligible: false,
+        backtestEligible: false,
         runCount: 1,
         latestEntryDate: '2026-12-23',
         latestFinalAmount: null,
@@ -106,7 +106,7 @@ describe('StrategiesView Component', () => {
         {
           name: 'REVERSAL_4_1_1',
           tickerScope: 'BOTH',
-          replayEligible: true,
+          backtestEligible: true,
           runCount: 1,
           latestEntryDate: '2026-12-24',
           latestFinalAmount: null,
@@ -117,7 +117,7 @@ describe('StrategiesView Component', () => {
         {
           name: 'INTRADAY_70P_BOUNCE',
           tickerScope: 'INDICES',
-          replayEligible: false,
+          backtestEligible: false,
           runCount: 3,
           latestEntryDate: '2026-12-24',
           latestFinalAmount: 100239,
