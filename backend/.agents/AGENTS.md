@@ -210,6 +210,10 @@ if (dailyBars.size() >= MIN_BARS) {
   - Resolve the current market time (`ZonedDateTime.now(MarketConfig.IST_ZONE)`) directly inside the scheduled method (`IntradayScheduler.runLiveQuoteUpdate()`) rather than passing time parameters through intermediate methods.
 - **Once-Per-Session State Initialization in Intraday Strategies**:
   - In stateful intraday strategies (`Intraday70PBounceStrategy`), fetch previous trading day reference data (`fetchPreviousTradingDayData` returning `Optional<PriceBar>`) inside the `stateMap.compute(...)` initialization block and pass the expanded `PriceBar` fields into the `Intraday70PBounceStrategyState` constructor. Never query the database on every minute tick after the session state is initialized.
+- **Interface-Level Strategy Execution Mode**:
+  - Declare live and backtest eligibility on `Strategy.getExecutionMode()` with `StrategyExecutionMode` (`LIVE_ONLY`, `BACKTEST_ONLY`, `BOTH`, `NONE`).
+  - `StrategyExecutionService` checks `isLiveEnabled()` in `executeLiveStrategies()` and `isBacktestEnabled()` in `runStrategyForTicker(...)`.
+  - `StrategyApiService` maps `StrategySummaryDto.backtestEligible` from `isBacktestEnabled()` to keep REST clients compatible.
 - **Late-Session Gating and Multi-Day 15M Synthesis (`Reversal411Strategy`)**:
   - Gate late-session strategies inside `execute(...)` (such as `15:15:00` to `15:30:00` IST) before querying the database, synthesize prior daily Open and Close prices from `intraday_prices` (`Timeframe._15M`) once per session in `stateMap`, and set `strategy_runs.notification` to `true` after dispatch to prevent duplicate alerts.
 - **In-Progress Intraday Candle Synthesis from Snapshot Quotes**:

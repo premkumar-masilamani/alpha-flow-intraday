@@ -54,7 +54,15 @@ public class StrategyExecutionService {
       List<LiveQuote> liveQuotes = liveQuoteRepository.findByTickerIn(activeTickers);
       for (LiveQuote liveQuote : liveQuotes) {
         for (Strategy strategy : strategies) {
-          strategy.execute(liveQuote.getTicker(), liveQuote);
+          if (strategy.getExecutionMode().isLiveEnabled()) {
+            strategy.execute(liveQuote.getTicker(), liveQuote);
+          } else {
+            log.debug(
+                "Skipping live execution for strategy {} and ticker {} (executionMode={}).",
+                strategy.getStrategyName(),
+                liveQuote.getTicker().getTickerSymbol(),
+                strategy.getExecutionMode());
+          }
         }
       }
       log.info(
@@ -78,7 +86,8 @@ public class StrategyExecutionService {
 
   @Transactional
   public void runStrategyForTicker(Strategy strategy, Ticker ticker) {
-    if (strategy.isReplayEligible() && strategy.getTickerScope().supports(ticker.getTickerType())) {
+    if (strategy.getExecutionMode().isBacktestEnabled()
+        && strategy.getTickerScope().supports(ticker.getTickerType())) {
       String strategyName = strategy.getStrategyName();
       Optional<StrategyRun> existingRun =
           strategyRunRepository
@@ -123,10 +132,10 @@ public class StrategyExecutionService {
       }
     } else {
       log.debug(
-          "Skipping replay for strategy {} and ticker {} (replayEligible={}, scope={}, type={}).",
+          "Skipping backtest for strategy {} and ticker {} (executionMode={}, scope={}, type={}).",
           strategy.getStrategyName(),
           ticker.getTickerSymbol(),
-          strategy.isReplayEligible(),
+          strategy.getExecutionMode(),
           strategy.getTickerScope(),
           ticker.getTickerType());
     }
@@ -135,7 +144,7 @@ public class StrategyExecutionService {
   private void executeHistoricalRange(
       Strategy strategy, Ticker ticker, LocalDate startDate, LocalDate endDate) {
     LocalDate currentDate = startDate;
-    int replayedSessions = 0;
+    int backtestedSessions = 0;
 
     while (!currentDate.isAfter(endDate)) {
       if (TradingCalendarService.isTradingDay(currentDate)) {
@@ -149,8 +158,8 @@ public class StrategyExecutionService {
                 ticker, Timeframe._15M.getValue(), startOfDay, endOfDay);
 
         if (!sessionCandles.isEmpty()) {
-          strategy.replaySession(ticker, currentDate, sessionCandles);
-          replayedSessions++;
+          strategy.backtestSession(ticker, currentDate, sessionCandles);
+          backtestedSessions++;
         } else {
           log.debug(
               "No 15M candles for ticker {} on session date {}",
@@ -161,10 +170,10 @@ public class StrategyExecutionService {
       currentDate = currentDate.plusDays(1);
     }
     log.info(
-        "Completed historical replay for strategy {} and ticker {} ({} sessions from {} to {}).",
+        "Completed historical backtest for strategy {} and ticker {} ({} sessions from {} to {}).",
         strategy.getStrategyName(),
         ticker.getTickerSymbol(),
-        replayedSessions,
+        backtestedSessions,
         startDate,
         endDate);
   }

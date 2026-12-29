@@ -5,6 +5,7 @@ import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.engine.strategies.model.Reversal411StrategyState;
 import com.alphaflow.persistence.entities.IntradayPrice;
@@ -39,7 +40,7 @@ public class Reversal411Strategy implements Strategy {
 
   private static final String STRATEGY_NAME = "REVERSAL_4_1_1";
   private static final StrategyTickerScope TICKER_SCOPE = StrategyTickerScope.BOTH;
-  private static final boolean REPLAY_ELIGIBLE = true;
+  private static final StrategyExecutionMode EXECUTION_MODE = StrategyExecutionMode.BACKTEST_ONLY;
   private static final LocalTime WINDOW_START = LocalTime.of(15, 15);
   private static final LocalTime WINDOW_END = LocalTime.of(15, 30);
   private static final int PRIOR_TRADING_DAYS_LOOKBACK = 10;
@@ -97,8 +98,8 @@ public class Reversal411Strategy implements Strategy {
   }
 
   @Override
-  public boolean isReplayEligible() {
-    return REPLAY_ELIGIBLE;
+  public StrategyExecutionMode getExecutionMode() {
+    return EXECUTION_MODE;
   }
 
   @Override
@@ -147,7 +148,7 @@ public class Reversal411Strategy implements Strategy {
   }
 
   @Override
-  public void replaySession(
+  public void backtestSession(
       Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
     if (isEligibleTicker(ticker) && sessionCandles != null && !sessionCandles.isEmpty()) {
       BigDecimal dayOpen = sessionCandles.getFirst().getPriceOpen();
@@ -155,14 +156,14 @@ public class Reversal411Strategy implements Strategy {
       BigDecimal dayClose = lastCandle.getPriceClose();
 
       Reversal411StrategyState sessionState =
-          resolveReplaySessionState(ticker, sessionDate, dayOpen);
+          resolveBacktestSessionState(ticker, sessionDate, dayOpen);
       List<String> priorDayColors = sessionState.getPriorDayColors();
 
       if (priorDayColors.size() >= MIN_PRIOR_DAYS) {
         evaluateAndPersist(ticker, sessionState, dayClose, lastCandle.getPriceTime(), false);
       } else {
         log.debug(
-            "Ticker {}: Insufficient prior 15M data during replay for session {} (found {}).",
+            "Ticker {}: Insufficient prior 15M data during backtest for session {} (found {}).",
             ticker.getTickerSymbol(),
             sessionDate,
             priorDayColors.size());
@@ -179,11 +180,11 @@ public class Reversal411Strategy implements Strategy {
       nextRollingState.setExitSignal(sessionState.getExitSignal());
       stateMap.put(ticker.getTickerId(), nextRollingState);
     } else {
-      log.debug("Skipping Reversal411Strategy replay for ineligible ticker or empty candles.");
+      log.debug("Skipping Reversal411Strategy backtest for ineligible ticker or empty candles.");
     }
   }
 
-  private Reversal411StrategyState resolveReplaySessionState(
+  private Reversal411StrategyState resolveBacktestSessionState(
       Ticker ticker, LocalDate sessionDate, BigDecimal dayOpen) {
     Reversal411StrategyState existingState = stateMap.get(ticker.getTickerId());
     if (existingState != null && existingState.getPriorDayColors() != null) {

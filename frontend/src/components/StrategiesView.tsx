@@ -37,6 +37,19 @@ const formatReturnPct = (pct: number): string => `${pct >= 0 ? '+' : ''}${pct.to
 const formatTickerScope = (scope: string): string =>
   scope === 'BOTH' ? 'STOCKS, INDICES' : scope;
 
+const formatExecutionMode = (mode: StrategySummary['executionMode']): string => {
+  switch (mode) {
+    case 'LIVE_ONLY':
+      return 'Live Only';
+    case 'BACKTEST_ONLY':
+      return 'Backtest Only';
+    case 'BOTH':
+      return 'Live & Backtest';
+    case 'NONE':
+      return 'Disabled';
+  }
+};
+
 type ExitTypeInfo = {
   label: string;
   badgeClass: string;
@@ -302,7 +315,7 @@ const StrategiesView: React.FC<StrategiesViewProps> = ({ selectedTicker }) => {
               Scope: {formatTickerScope(activeStrategy.tickerScope)}
             </span>
             <span className="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
-              Backtest: {activeStrategy.replayEligible ? 'Yes' : 'No'}
+              Mode: {formatExecutionMode(activeStrategy.executionMode)}
             </span>
           </div>
         </div>

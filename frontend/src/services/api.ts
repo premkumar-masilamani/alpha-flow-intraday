@@ -354,10 +354,13 @@ export const getCachedSpecialSessions = async (): Promise<SpecialTradingSession[
   return inFlightSpecialSessionsPromise;
 };
 
+export type StrategyExecutionMode = 'LIVE_ONLY' | 'BACKTEST_ONLY' | 'BOTH' | 'NONE';
+
 export interface StrategySummary {
   name: string;
   tickerScope: string;
-  replayEligible: boolean;
+  executionMode: StrategyExecutionMode;
+  backtestEligible: boolean;
   runCount: number;
   latestEntryDate: string | null;
   latestFinalAmount: number | null;

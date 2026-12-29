@@ -205,7 +205,8 @@ describe('App 15M Technical Chart View', () => {
       {
         name: 'REVERSAL_4_1_1',
         tickerScope: 'BOTH',
-        replayEligible: true,
+        executionMode: 'BACKTEST_ONLY',
+        backtestEligible: true,
         runCount: 1,
         latestEntryDate: '2026-12-24',
         latestFinalAmount: null,

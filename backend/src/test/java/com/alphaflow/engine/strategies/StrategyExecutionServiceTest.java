@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.TradingCalendarService;
+import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
@@ -54,7 +55,7 @@ class StrategyExecutionServiceTest {
     strategy = mock(Strategy.class);
     when(strategy.getStrategyName()).thenReturn(STRATEGY_NAME);
     when(strategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
-    when(strategy.isReplayEligible()).thenReturn(true);
+    when(strategy.getExecutionMode()).thenReturn(StrategyExecutionMode.BOTH);
 
     service =
         new StrategyExecutionService(
@@ -81,14 +82,14 @@ class StrategyExecutionServiceTest {
   }
 
   @Test
-  void testRunStrategyForTicker_SkipsNonReplayEligibleStrategy() {
-    when(strategy.isReplayEligible()).thenReturn(false);
+  void testRunStrategyForTicker_SkipsNonBacktestEligibleStrategy() {
+    when(strategy.getExecutionMode()).thenReturn(StrategyExecutionMode.LIVE_ONLY);
 
     service.runStrategyForTicker(strategy, activeTicker);
 
     verify(strategyRunRepository, never())
         .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(any(), any());
-    verify(strategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test
@@ -105,7 +106,7 @@ class StrategyExecutionServiceTest {
 
     verify(strategyRunRepository, never())
         .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(any(), any());
-    verify(strategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test
@@ -142,7 +143,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(oldestDate), any());
+    verify(strategy, times(1)).backtestSession(eq(activeTicker), eq(oldestDate), any());
   }
 
   @Test
@@ -187,7 +188,7 @@ class StrategyExecutionServiceTest {
 
     verify(intradayPriceRepository, never())
         .findFirstByTickerAndTimeframeOrderByPriceTimeAsc(any(), any());
-    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(exitDate), any());
+    verify(strategy, times(1)).backtestSession(eq(activeTicker), eq(exitDate), any());
   }
 
   @Test
@@ -227,7 +228,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(strategy, times(1)).replaySession(eq(activeTicker), eq(entryDate), any());
+    verify(strategy, times(1)).backtestSession(eq(activeTicker), eq(entryDate), any());
   }
 
   @Test
@@ -243,7 +244,7 @@ class StrategyExecutionServiceTest {
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(strategy, never()).replaySession(any(), any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test
@@ -261,6 +262,44 @@ class StrategyExecutionServiceTest {
     service.executeLiveStrategies();
 
     verify(strategy, times(1)).execute(activeTicker, liveQuote);
+  }
+
+  @Test
+  void testExecuteLiveStrategiesSkipsNonLiveStrategies() {
+    when(strategy.getExecutionMode()).thenReturn(StrategyExecutionMode.BACKTEST_ONLY);
+    LiveQuote liveQuote =
+        LiveQuote.builder()
+            .liveQuoteId(10L)
+            .ticker(activeTicker)
+            .lastPrice(new BigDecimal("25000.00"))
+            .quoteTime(OffsetDateTime.now())
+            .build();
+    when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
+    when(liveQuoteRepository.findByTickerIn(List.of(activeTicker))).thenReturn(List.of(liveQuote));
+
+    service.executeLiveStrategies();
+
+    verify(strategy, never()).execute(any(), any());
+  }
+
+  @Test
+  void testExecuteLiveStrategiesSkipsDisabledStrategyForBothLiveAndBacktest() {
+    when(strategy.getExecutionMode()).thenReturn(StrategyExecutionMode.NONE);
+    LiveQuote liveQuote =
+        LiveQuote.builder()
+            .liveQuoteId(10L)
+            .ticker(activeTicker)
+            .lastPrice(new BigDecimal("25000.00"))
+            .quoteTime(OffsetDateTime.now())
+            .build();
+    when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(activeTicker));
+    when(liveQuoteRepository.findByTickerIn(List.of(activeTicker))).thenReturn(List.of(liveQuote));
+
+    service.executeLiveStrategies();
+    service.runStrategyForTicker(strategy, activeTicker);
+
+    verify(strategy, never()).execute(any(), any());
+    verify(strategy, never()).backtestSession(any(), any(), any());
   }
 
   @Test
