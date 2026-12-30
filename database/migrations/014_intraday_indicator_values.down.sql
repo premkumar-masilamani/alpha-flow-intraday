@@ -1,1 +1,1 @@
-DROP TABLE IF EXISTS public.intraday_indicator_values CASCADE;
+DROP TABLE IF EXISTS public.indicator_values CASCADE;

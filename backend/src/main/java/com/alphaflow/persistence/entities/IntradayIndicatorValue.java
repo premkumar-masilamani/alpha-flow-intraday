@@ -25,7 +25,7 @@ import lombok.ToString;
 import org.springframework.data.domain.Persistable;
 
 @Entity
-@Table(name = "intraday_indicator_values")
+@Table(name = "indicator_values")
 @Getter
 @Setter
 @NoArgsConstructor

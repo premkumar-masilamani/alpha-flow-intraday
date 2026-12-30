@@ -2,7 +2,7 @@
 -- 14. WIDE INTRADAY INDICATOR VALUES
 -- ==========================================
 
-CREATE TABLE IF NOT EXISTS public.intraday_indicator_values (
+CREATE TABLE IF NOT EXISTS public.indicator_values (
     price_time                 TIMESTAMPTZ NOT NULL,
     ticker_id                  BIGINT NOT NULL REFERENCES public.tickers(ticker_id) ON DELETE CASCADE,
     supertrend_close_7_3_val   REAL,
