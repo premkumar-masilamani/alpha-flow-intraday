@@ -43,19 +43,19 @@ public class IntradayIndicatorValue implements Persistable<IntradayIndicatorValu
   private Ticker ticker;
 
   @Convert(converter = RealBigDecimalConverter.class)
-  @Column(name = "supertrend_close_7_3_val", columnDefinition = "real", precision = 18, scale = 4)
+  @Column(name = "supertrend_close_7_3_val", columnDefinition = "real")
   private BigDecimal supertrendClose73Val;
 
   @Convert(converter = RealBigDecimalConverter.class)
-  @Column(name = "supertrend_close_14_2_val", columnDefinition = "real", precision = 18, scale = 4)
+  @Column(name = "supertrend_close_14_2_val", columnDefinition = "real")
   private BigDecimal supertrendClose142Val;
 
   @Convert(converter = RealBigDecimalConverter.class)
-  @Column(name = "supertrend_close_21_1_val", columnDefinition = "real", precision = 18, scale = 4)
+  @Column(name = "supertrend_close_21_1_val", columnDefinition = "real")
   private BigDecimal supertrendClose211Val;
 
   @Convert(converter = RealBigDecimalConverter.class)
-  @Column(name = "sma_volume_20", columnDefinition = "real", precision = 18, scale = 4)
+  @Column(name = "sma_volume_20", columnDefinition = "real")
   private BigDecimal smaVolume20;
 
   @Column(name = "supertrend_close_7_3_dir")
