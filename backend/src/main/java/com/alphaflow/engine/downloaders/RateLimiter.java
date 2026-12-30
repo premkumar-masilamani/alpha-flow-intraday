@@ -14,24 +14,22 @@ public class RateLimiter {
 
   private final RateLimiterConfig rateLimiterConfig;
 
-  private final AtomicLong angelOneLoginNextAllowedTimeMs = new AtomicLong(0);
-  private final AtomicLong angelOneCandlesNextAllowedTimeMs = new AtomicLong(0);
-  private final AtomicLong angelOneLiveQuoteNextAllowedTimeMs = new AtomicLong(0);
+  private final AtomicLong angelOneNextAllowedTimeMs = new AtomicLong(0);
 
   public void throttleAngelOneLogin() {
-    throttle(angelOneLoginNextAllowedTimeMs, rateLimiterConfig.getDelayMilliseconds());
+    throttle(angelOneNextAllowedTimeMs, rateLimiterConfig.getDelayMilliseconds());
   }
 
   public void throttleAngelOneCandles() {
-    throttle(angelOneCandlesNextAllowedTimeMs, rateLimiterConfig.getDelayMilliseconds());
+    throttle(angelOneNextAllowedTimeMs, rateLimiterConfig.getDelayMilliseconds());
   }
 
   public void throttleAngelOneLiveQuote() {
-    throttle(angelOneLiveQuoteNextAllowedTimeMs, rateLimiterConfig.getDelayMilliseconds());
+    throttle(angelOneNextAllowedTimeMs, rateLimiterConfig.getDelayMilliseconds());
   }
 
   public void throttleInterChunk() {
-    throttle(angelOneCandlesNextAllowedTimeMs, rateLimiterConfig.getInterChunkDelayMilliseconds());
+    throttle(angelOneNextAllowedTimeMs, rateLimiterConfig.getInterChunkDelayMilliseconds());
   }
 
   public void throttle(AtomicLong nextAllowedTimeMs, long minDelayMs) {
