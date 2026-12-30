@@ -3,7 +3,6 @@ package com.alphaflow.engine.downloaders.angelone;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.configs.RateLimiterConfig;
@@ -106,11 +105,7 @@ class AngelOneClientTest {
 
     List<AngelOneCandle> candles =
         client.getCandleData(
-            MarketConfig.EXCHANGE_NSE,
-            "99926000",
-            Timeframe._15M,
-            "2026-09-23 09:15",
-            "2026-09-23 15:30");
+            MarketConfig.EXCHANGE_NSE, "99926000", "2026-09-23 09:15", "2026-09-23 15:30");
 
     assertNotNull(candles);
     assertEquals(2, candles.size());
@@ -126,11 +121,7 @@ class AngelOneClientTest {
     when(authManager.getValidJwtToken()).thenReturn(null);
     List<AngelOneCandle> candles =
         client.getCandleData(
-            MarketConfig.EXCHANGE_NSE,
-            "99926000",
-            Timeframe._15M,
-            "2026-09-23 09:15",
-            "2026-09-23 15:30");
+            MarketConfig.EXCHANGE_NSE, "99926000", "2026-09-23 09:15", "2026-09-23 15:30");
     assertNull(candles);
   }
 
@@ -158,11 +149,7 @@ class AngelOneClientTest {
 
     List<AngelOneCandle> candles =
         client.getCandleData(
-            MarketConfig.EXCHANGE_NSE,
-            "99926000",
-            Timeframe._15M,
-            "2026-09-23 09:15",
-            "2026-09-23 15:30");
+            MarketConfig.EXCHANGE_NSE, "99926000", "2026-09-23 09:15", "2026-09-23 15:30");
 
     assertNull(candles);
     verify(authManager, atLeastOnce()).invalidateSession();
@@ -173,12 +160,6 @@ class AngelOneClientTest {
     assertEquals("99926000", AngelOneClient.resolveToken("NIFTY50"));
     assertEquals("99926009", AngelOneClient.resolveToken("BANKNIFTY"));
     assertEquals("UNKNOWN", AngelOneClient.resolveToken("UNKNOWN"));
-  }
-
-  @Test
-  void testMapToAngelOneInterval() {
-    assertEquals("FIFTEEN_MINUTE", AngelOneClient.mapToAngelOneInterval(Timeframe._15M));
-    assertEquals("", AngelOneClient.mapToAngelOneInterval(null));
   }
 
   @Test
@@ -448,11 +429,7 @@ class AngelOneClientTest {
 
     List<AngelOneCandle> candles =
         client.getCandleData(
-            MarketConfig.EXCHANGE_NSE,
-            "99926000",
-            Timeframe._15M,
-            "2026-09-23 09:15",
-            "2026-09-23 15:30");
+            MarketConfig.EXCHANGE_NSE, "99926000", "2026-09-23 09:15", "2026-09-23 15:30");
 
     assertEquals(2, attemptCounter.get(), "Expected 1 retry after 403 rate limit");
     assertNotNull(candles);
@@ -483,11 +460,7 @@ class AngelOneClientTest {
 
     List<AngelOneCandle> candles =
         client.getCandleData(
-            MarketConfig.EXCHANGE_NSE,
-            "99926000",
-            Timeframe._15M,
-            "2026-09-23 09:15",
-            "2026-09-23 15:30");
+            MarketConfig.EXCHANGE_NSE, "99926000", "2026-09-23 09:15", "2026-09-23 15:30");
 
     assertEquals(4, attemptCounter.get(), "Expected initial attempt + 3 retries (4 total)");
     assertNull(candles);
@@ -537,11 +510,7 @@ class AngelOneClientTest {
 
     List<AngelOneCandle> candles =
         client.getCandleData(
-            MarketConfig.EXCHANGE_NSE,
-            "99926000",
-            Timeframe._15M,
-            "2026-09-23 09:15",
-            "2026-09-23 15:30");
+            MarketConfig.EXCHANGE_NSE, "99926000", "2026-09-23 09:15", "2026-09-23 15:30");
 
     assertEquals(2, attemptCounter.get(), "Expected 1 retry after JSON status=false rate limit");
     assertEquals(1, candles.size());
@@ -637,11 +606,7 @@ class AngelOneClientTest {
 
     List<AngelOneCandle> candles =
         client.getCandleData(
-            MarketConfig.EXCHANGE_NSE,
-            "99926000",
-            Timeframe._15M,
-            "2026-09-23 09:15",
-            "2026-09-23 15:30");
+            MarketConfig.EXCHANGE_NSE, "99926000", "2026-09-23 09:15", "2026-09-23 15:30");
 
     assertNotNull(candles);
     assertTrue(candles.isEmpty());

@@ -8,10 +8,9 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.OhlcvDto;
 import com.alphaflow.api.dtos.QuoteDto;
-import com.alphaflow.api.services.IntradayPriceService;
 import com.alphaflow.api.services.LiveQuoteService;
+import com.alphaflow.api.services.PriceService;
 import com.alphaflow.api.services.TickerService;
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.persistence.entities.Ticker;
@@ -22,11 +21,11 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class IntradayPriceControllerTest {
+class PriceControllerTest {
 
   @Test
-  void testGetIntradayPriceDataForTickerSuccess() {
-    IntradayPriceService intradayPriceService = mock(IntradayPriceService.class);
+  void testGetPricesForTickerSuccess() {
+    PriceService priceService = mock(PriceService.class);
     LiveQuoteService liveQuoteService = mock(LiveQuoteService.class);
     TickerService tickerService = mock(TickerService.class);
 
@@ -47,28 +46,20 @@ class IntradayPriceControllerTest {
     LocalDate explicitEndDate = LocalDate.of(2026, 9, 23);
     LocalDate todayInMarket = LocalDate.now(MarketConfig.IST_ZONE);
 
-    when(intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, todayInMarket, 0, 250))
-        .thenReturn(List.of(dto));
-    when(intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, explicitEndDate, 0, 250))
-        .thenReturn(List.of(dto));
+    when(priceService.getPrices(ticker, todayInMarket, 0, 250)).thenReturn(List.of(dto));
+    when(priceService.getPrices(ticker, explicitEndDate, 0, 250)).thenReturn(List.of(dto));
 
-    IntradayPriceController controller =
-        new IntradayPriceController(intradayPriceService, liveQuoteService, tickerService);
+    PriceController controller = new PriceController(priceService, liveQuoteService, tickerService);
 
-    // Call without endDate (resolves to today)
-    List<OhlcvDto> resultWithoutEndDate =
-        controller.getIntradayPriceDataForTicker("NIFTY50", Timeframe._15M, 0, 250, null);
+    List<OhlcvDto> resultWithoutEndDate = controller.getPricesForTicker("NIFTY50", 0, 250, null);
     assertEquals(1, resultWithoutEndDate.size());
     assertEquals(candleTime, resultWithoutEndDate.getFirst().priceDate());
 
-    // Call with explicit endDate
     List<OhlcvDto> resultWithEndDate =
-        controller.getIntradayPriceDataForTicker(
-            "NIFTY50", Timeframe._15M, 0, 250, explicitEndDate);
+        controller.getPricesForTicker("NIFTY50", 0, 250, explicitEndDate);
     assertEquals(1, resultWithEndDate.size());
     assertEquals(candleTime, resultWithEndDate.getFirst().priceDate());
 
-    // Quote
     QuoteDto mockQuote =
         QuoteDto.builder()
             .currentPrice(BigDecimal.valueOf(25040.0))
@@ -81,8 +72,8 @@ class IntradayPriceControllerTest {
   }
 
   @Test
-  void testGetIntradayPriceDataForTickerSizeClamping() {
-    IntradayPriceService intradayPriceService = mock(IntradayPriceService.class);
+  void testGetPricesForTickerSizeClamping() {
+    PriceService priceService = mock(PriceService.class);
     LiveQuoteService liveQuoteService = mock(LiveQuoteService.class);
     TickerService tickerService = mock(TickerService.class);
 
@@ -91,56 +82,32 @@ class IntradayPriceControllerTest {
 
     LocalDate todayInMarket = LocalDate.now(MarketConfig.IST_ZONE);
 
-    when(intradayPriceService.getIntradayPrice(
-            eq(ticker), eq(Timeframe._15M), eq(todayInMarket), eq(0), eq(1000)))
+    when(priceService.getPrices(eq(ticker), eq(todayInMarket), eq(0), eq(1000)))
         .thenReturn(List.of());
-    when(intradayPriceService.getIntradayPrice(
-            eq(ticker), eq(Timeframe._15M), eq(todayInMarket), eq(0), eq(1)))
-        .thenReturn(List.of());
+    when(priceService.getPrices(eq(ticker), eq(todayInMarket), eq(0), eq(1))).thenReturn(List.of());
 
-    IntradayPriceController controller =
-        new IntradayPriceController(intradayPriceService, liveQuoteService, tickerService);
+    PriceController controller = new PriceController(priceService, liveQuoteService, tickerService);
 
-    List<OhlcvDto> clampedMax =
-        controller.getIntradayPriceDataForTicker("NIFTY50", Timeframe._15M, 0, 5000, null);
+    List<OhlcvDto> clampedMax = controller.getPricesForTicker("NIFTY50", 0, 5000, null);
     assertEquals(0, clampedMax.size());
 
-    List<OhlcvDto> clampedMin =
-        controller.getIntradayPriceDataForTicker("NIFTY50", Timeframe._15M, 0, -5, null);
+    List<OhlcvDto> clampedMin = controller.getPricesForTicker("NIFTY50", 0, -5, null);
     assertEquals(0, clampedMin.size());
   }
 
   @Test
-  void testGetIntradayPriceDataForTickerUnsupportedTimeframe() {
-    IntradayPriceService intradayPriceService = mock(IntradayPriceService.class);
-    LiveQuoteService liveQuoteService = mock(LiveQuoteService.class);
-    TickerService tickerService = mock(TickerService.class);
-
-    Ticker ticker = Ticker.builder().tickerSymbol("NIFTY50").isActive(true).build();
-    when(tickerService.getTicker("NIFTY50")).thenReturn(ticker);
-
-    IntradayPriceController controller =
-        new IntradayPriceController(intradayPriceService, liveQuoteService, tickerService);
-
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> controller.getIntradayPriceDataForTicker("NIFTY50", null, 0, 250, null));
-  }
-
-  @Test
-  void testGetIntradayPriceDataForTickerTickerNotFound() {
-    IntradayPriceService intradayPriceService = mock(IntradayPriceService.class);
+  void testGetPricesForTickerNotFound() {
+    PriceService priceService = mock(PriceService.class);
     LiveQuoteService liveQuoteService = mock(LiveQuoteService.class);
     TickerService tickerService = mock(TickerService.class);
 
     when(tickerService.getTicker("UNKNOWN"))
         .thenThrow(new ResourceNotFoundException("Ticker not found: UNKNOWN"));
 
-    IntradayPriceController controller =
-        new IntradayPriceController(intradayPriceService, liveQuoteService, tickerService);
+    PriceController controller = new PriceController(priceService, liveQuoteService, tickerService);
 
     assertThrows(
         ResourceNotFoundException.class,
-        () -> controller.getIntradayPriceDataForTicker("UNKNOWN", Timeframe._15M, 0, 250, null));
+        () -> controller.getPricesForTicker("UNKNOWN", 0, 250, null));
   }
 }

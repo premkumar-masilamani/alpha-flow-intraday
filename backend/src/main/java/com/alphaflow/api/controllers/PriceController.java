@@ -2,10 +2,9 @@ package com.alphaflow.api.controllers;
 
 import com.alphaflow.api.dtos.OhlcvDto;
 import com.alphaflow.api.dtos.QuoteDto;
-import com.alphaflow.api.services.IntradayPriceService;
 import com.alphaflow.api.services.LiveQuoteService;
+import com.alphaflow.api.services.PriceService;
 import com.alphaflow.api.services.TickerService;
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.persistence.entities.Ticker;
 import java.time.LocalDate;
@@ -21,25 +20,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api")
 @Slf4j
-public class IntradayPriceController {
+public class PriceController {
 
-  private final IntradayPriceService intradayPriceService;
+  private final PriceService priceService;
   private final LiveQuoteService liveQuoteService;
   private final TickerService tickerService;
 
-  public IntradayPriceController(
-      IntradayPriceService intradayPriceService,
-      LiveQuoteService liveQuoteService,
-      TickerService tickerService) {
-    this.intradayPriceService = intradayPriceService;
+  public PriceController(
+      PriceService priceService, LiveQuoteService liveQuoteService, TickerService tickerService) {
+    this.priceService = priceService;
     this.liveQuoteService = liveQuoteService;
     this.tickerService = tickerService;
   }
 
   @GetMapping("/tickers/{symbol}/candle")
-  public List<OhlcvDto> getIntradayPriceDataForTicker(
+  public List<OhlcvDto> getPricesForTicker(
       @PathVariable String symbol,
-      @RequestParam(defaultValue = "15M") Timeframe timeframe,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "250") int size,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -47,24 +43,15 @@ public class IntradayPriceController {
 
     int finalSize = Math.clamp(size, 1, 1000);
     log.info(
-        "Request to get {} intraday data for ticker: {}, page: {}, size: {}, endDate: {}",
-        timeframe,
+        "Request to get candle data for ticker: {}, page: {}, size: {}, endDate: {}",
         symbol,
         page,
         finalSize,
         endDate);
 
     Ticker ticker = tickerService.getTicker(symbol);
-
-    if (timeframe == Timeframe._15M) {
-      LocalDate resolvedEndDate =
-          (endDate != null) ? endDate : LocalDate.now(MarketConfig.IST_ZONE);
-      return intradayPriceService.getIntradayPrice(
-          ticker, timeframe, resolvedEndDate, page, finalSize);
-    } else {
-      log.error("Unsupported timeframe for intraday price data: {}", timeframe);
-      throw new IllegalArgumentException("Unsupported timeframe: " + timeframe);
-    }
+    LocalDate resolvedEndDate = (endDate != null) ? endDate : LocalDate.now(MarketConfig.IST_ZONE);
+    return priceService.getPrices(ticker, resolvedEndDate, page, finalSize);
   }
 
   @GetMapping("/tickers/{symbol}/quote")

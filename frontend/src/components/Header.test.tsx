@@ -30,7 +30,7 @@ describe('Header Component', () => {
 
         render(<Header />);
 
-        const titleElement = screen.getByText('Alpha Flow Intraday');
+        const titleElement = screen.getByText('Alpha Flow');
         expect(titleElement).toBeInTheDocument();
         expect(titleElement).toHaveAttribute('id', 'app-title');
 
@@ -77,7 +77,7 @@ describe('Header Component', () => {
 
         render(<Header />);
 
-        const titleElement = screen.getByText('Alpha Flow Intraday');
+        const titleElement = screen.getByText('Alpha Flow');
         expect(titleElement).toBeInTheDocument();
 
         const marketStatus = screen.getByText(/Market (Open|Closed)/i);

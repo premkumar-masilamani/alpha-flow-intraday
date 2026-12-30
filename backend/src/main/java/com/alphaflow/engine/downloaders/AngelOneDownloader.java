@@ -1,6 +1,5 @@
 package com.alphaflow.engine.downloaders;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.AngelOneWebSocketConfig;
 import com.alphaflow.engine.configs.MarketConfig;
@@ -11,11 +10,11 @@ import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneCandle;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneQuote;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.utils.SchedulerUtils;
-import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -42,7 +41,7 @@ public class AngelOneDownloader {
   private final AngelOneClient client;
   private final AngelOneWebSocketClient webSocketClient;
   private final AngelOneLiveQuoteCache liveQuoteCache;
-  private final IntradayPriceRepository intradayPriceRepository;
+  private final PriceRepository priceRepository;
   private final TickerRepository tickerRepository;
   private final LiveQuoteRepository liveQuoteRepository;
 
@@ -52,7 +51,7 @@ public class AngelOneDownloader {
       AngelOneClient client,
       AngelOneWebSocketClient webSocketClient,
       AngelOneLiveQuoteCache liveQuoteCache,
-      IntradayPriceRepository intradayPriceRepository,
+      PriceRepository priceRepository,
       TickerRepository tickerRepository,
       LiveQuoteRepository liveQuoteRepository) {
     this.config = config;
@@ -60,16 +59,16 @@ public class AngelOneDownloader {
     this.client = client;
     this.webSocketClient = webSocketClient;
     this.liveQuoteCache = liveQuoteCache;
-    this.intradayPriceRepository = intradayPriceRepository;
+    this.priceRepository = priceRepository;
     this.tickerRepository = tickerRepository;
     this.liveQuoteRepository = liveQuoteRepository;
   }
 
-  public synchronized int downloadAndPersistIntradayPrices() {
-    log.info("Starting Angel One 15-minute intraday data download process...");
+  public synchronized int downloadAndPersistPrices() {
+    log.info("Starting Angel One 15-minute data download process...");
 
     Map<Ticker, OffsetDateTime> latestSavedTimes =
-        intradayPriceRepository.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue());
+        priceRepository.findLatestPriceTimesForActiveTickers();
 
     log.info("Found {} active Angel One tickers to sync.", latestSavedTimes.size());
 
@@ -132,15 +131,14 @@ public class AngelOneDownloader {
         client.fetch15mCandles(exchange, token, chunkStart, expectedCompletedTime);
 
     if (!candles.isEmpty()) {
-      Map<OffsetDateTime, IntradayPrice> toSaveMap = new LinkedHashMap<>();
+      Map<OffsetDateTime, Price> toSaveMap = new LinkedHashMap<>();
       for (AngelOneCandle candle : candles) {
         if (candle.timestamp().isAfter(effectiveMinTime)
             && !candle.timestamp().isAfter(expectedCompletedTime)) {
           toSaveMap.putIfAbsent(
               candle.timestamp(),
-              IntradayPrice.builder()
+              Price.builder()
                   .ticker(ticker)
-                  .timeframe(Timeframe._15M.getValue())
                   .priceTime(candle.timestamp())
                   .priceOpen(candle.open())
                   .priceHigh(candle.high())
@@ -151,9 +149,9 @@ public class AngelOneDownloader {
         }
       }
 
-      List<IntradayPrice> toSave = new ArrayList<>(toSaveMap.values());
+      List<Price> toSave = new ArrayList<>(toSaveMap.values());
       if (!toSave.isEmpty()) {
-        intradayPriceRepository.saveAll(toSave);
+        priceRepository.saveAll(toSave);
         totalIngestedForTicker = toSave.size();
         log.info(
             "Successfully synced {} new 15-minute candles for {}",

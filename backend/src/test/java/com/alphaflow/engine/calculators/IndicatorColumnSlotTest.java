@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicatorValue;
-import com.alphaflow.persistence.entities.IntradayIndicatorValueId;
+import com.alphaflow.persistence.entities.IndicatorValue;
+import com.alphaflow.persistence.entities.IndicatorValueId;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import com.alphaflow.persistence.projections.IndicatorColumnMaxTimeProjection;
@@ -85,8 +85,7 @@ class IndicatorColumnSlotTest {
     assertEquals(t3, IndicatorColumnSlot.SUPERTREND_CLOSE_21_1.maxTime(projection));
     assertEquals(t4, IndicatorColumnSlot.SMA_VOLUME_20.maxTime(projection));
 
-    IntradayIndicatorValue row =
-        IntradayIndicatorValue.builder().id(new IntradayIndicatorValueId(1L, t1)).build();
+    IndicatorValue row = IndicatorValue.builder().id(new IndicatorValueId(1L, t1)).build();
     assertTrue(IndicatorColumnSlot.SUPERTREND_CLOSE_7_3.extract(row).isEmpty());
     assertTrue(IndicatorColumnSlot.SMA_VOLUME_20.extract(row).isEmpty());
 

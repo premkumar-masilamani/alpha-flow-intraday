@@ -4,7 +4,7 @@ const API_BASE_URL = `${import.meta.env.NEXT_PUBLIC_API_URL || ''}/api`;
 
 export const CHART_WINDOW = 250;
 
-const INTRADAY_CACHE_DURATION = 30 * 1000; // 30 seconds for live page 0
+const PRICE_CACHE_DURATION = 30 * 1000; // 30 seconds for live page 0
 const HISTORICAL_CACHE_DURATION = 60 * 60 * 1000; // 1 hour for historical pages & configs
 const MAX_CACHE_ENTRIES = 50;
 
@@ -19,7 +19,7 @@ class BoundedLruCache<T> {
   private readonly maxEntries: number;
   private readonly defaultTtlMs: number;
 
-  constructor(maxEntries = MAX_CACHE_ENTRIES, defaultTtlMs = INTRADAY_CACHE_DURATION) {
+  constructor(maxEntries = MAX_CACHE_ENTRIES, defaultTtlMs = PRICE_CACHE_DURATION) {
     this.maxEntries = maxEntries;
     this.defaultTtlMs = defaultTtlMs;
   }
@@ -85,10 +85,7 @@ export interface DailyCandleData {
   vol: number;
 }
 
-export type Timeframe = '15M';
-
 export interface IndicatorConfig {
-  timeframe: string;
   type: string;
   source: string;
   params: string;
@@ -114,11 +111,11 @@ export const indicatorKey = (
 
 const candleDataCache = new BoundedLruCache<DailyCandleData[]>(
   MAX_CACHE_ENTRIES,
-  INTRADAY_CACHE_DURATION
+  PRICE_CACHE_DURATION
 );
 const indicatorCache = new BoundedLruCache<IndicatorSeries[]>(
   MAX_CACHE_ENTRIES,
-  INTRADAY_CACHE_DURATION
+  PRICE_CACHE_DURATION
 );
 const indicatorConfigCache = new BoundedLruCache<IndicatorConfig[]>(
   1,
@@ -144,13 +141,12 @@ export const getTickers = async (): Promise<Ticker[]> => {
 
 export const getCandleData = async (
   symbol: string,
-  timeframe: Timeframe = '15M',
   page: number = 0,
   size: number = CHART_WINDOW,
   forceFresh = false,
   endDate?: string
 ): Promise<DailyCandleData[]> => {
-  const cacheKey = `${symbol}:${timeframe}:${page}:${size ?? 'default'}:${endDate ?? 'latest'}`;
+  const cacheKey = `${symbol}:${page}:${size ?? 'default'}:${endDate ?? 'latest'}`;
   if (!forceFresh) {
     const cached = candleDataCache.get(cacheKey);
     if (cached !== undefined) return cached;
@@ -158,7 +154,6 @@ export const getCandleData = async (
 
   const url = `${API_BASE_URL}/tickers/${symbol}/candle`;
   const params: Record<string, string | number> = {
-    timeframe: timeframe.toLowerCase(),
     page,
     size,
   };
@@ -167,7 +162,7 @@ export const getCandleData = async (
   }
 
   const response = await axios.get<DailyCandleData[]>(url, { params });
-  const ttl = page > 0 ? HISTORICAL_CACHE_DURATION : INTRADAY_CACHE_DURATION;
+  const ttl = page > 0 ? HISTORICAL_CACHE_DURATION : PRICE_CACHE_DURATION;
   candleDataCache.set(cacheKey, response.data, ttl);
   return response.data;
 };
@@ -184,13 +179,12 @@ export const getIndicatorConfigs = async (): Promise<IndicatorConfig[]> => {
 
 export const getIndicatorSeries = async (
   symbol: string,
-  timeframe: Timeframe = '15M',
   page: number = 0,
   size: number = CHART_WINDOW,
   forceFresh = false,
   endDate?: string
 ): Promise<IndicatorSeries[]> => {
-  const cacheKey = `${symbol}:${timeframe}:${page}:${size ?? 'default'}:${endDate ?? 'latest'}`;
+  const cacheKey = `${symbol}:${page}:${size ?? 'default'}:${endDate ?? 'latest'}`;
   if (!forceFresh) {
     const cached = indicatorCache.get(cacheKey);
     if (cached !== undefined) return cached;
@@ -198,7 +192,6 @@ export const getIndicatorSeries = async (
 
   const url = `${API_BASE_URL}/tickers/${symbol}/indicators`;
   const params: Record<string, string | number> = {
-    timeframe: timeframe.toLowerCase(),
     page,
     size,
   };
@@ -207,7 +200,7 @@ export const getIndicatorSeries = async (
   }
 
   const response = await axios.get<IndicatorSeries[]>(url, { params });
-  const ttl = page > 0 ? HISTORICAL_CACHE_DURATION : INTRADAY_CACHE_DURATION;
+  const ttl = page > 0 ? HISTORICAL_CACHE_DURATION : PRICE_CACHE_DURATION;
   indicatorCache.set(cacheKey, response.data, ttl);
   return response.data;
 };

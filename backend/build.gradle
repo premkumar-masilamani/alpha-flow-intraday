@@ -15,7 +15,7 @@ plugins {
 
 group = 'com.alphaflow'
 version = '0.1.0-SNAPSHOT'
-description = 'Alpha Flow Intraday Application'
+description = 'Alpha Flow Application'
 
 java {
     toolchain {
@@ -173,5 +173,5 @@ bootRun {
 }
 
 springBoot {
-    mainClass = 'com.alphaflow.AlphaFlowIntradayApp'
+    mainClass = 'com.alphaflow.AlphaFlowApp'
 }

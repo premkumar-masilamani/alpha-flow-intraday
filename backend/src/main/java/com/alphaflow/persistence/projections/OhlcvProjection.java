@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 /** Database projection for lightweight OHLCV candle columns without full entity loading. */
-public record IntradayOhlcvProjection(
+public record OhlcvProjection(
     OffsetDateTime priceTime,
     BigDecimal priceOpen,
     BigDecimal priceHigh,

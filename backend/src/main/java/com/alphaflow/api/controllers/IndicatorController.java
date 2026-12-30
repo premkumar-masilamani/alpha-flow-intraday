@@ -4,7 +4,6 @@ import com.alphaflow.api.dtos.IndicatorConfigDto;
 import com.alphaflow.api.dtos.IndicatorSeriesDto;
 import com.alphaflow.api.services.IndicatorService;
 import com.alphaflow.api.services.TickerService;
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.persistence.entities.Ticker;
 import java.time.LocalDate;
@@ -39,7 +38,6 @@ public class IndicatorController {
   @GetMapping("/tickers/{symbol}/indicators")
   public List<IndicatorSeriesDto> getIndicatorSeries(
       @PathVariable String symbol,
-      @RequestParam(defaultValue = "15M") Timeframe timeframe,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "250") int size,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -48,6 +46,6 @@ public class IndicatorController {
     int finalSize = Math.clamp(size, 1, 1000);
     Ticker ticker = tickerService.getTicker(symbol);
     LocalDate resolvedEndDate = endDate != null ? endDate : LocalDate.now(MarketConfig.IST_ZONE);
-    return indicatorService.getIndicatorSeries(ticker, timeframe, resolvedEndDate, page, finalSize);
+    return indicatorService.getIndicatorSeries(ticker, resolvedEndDate, page, finalSize);
   }
 }

@@ -1,7 +1,6 @@
 package com.alphaflow.api.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,18 +10,17 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.IndicatorConfigDto;
 import com.alphaflow.api.dtos.IndicatorSeriesDto;
-import com.alphaflow.common.enums.Timeframe;
-import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
+import com.alphaflow.engine.calculators.IndicatorCalculator;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicatorValue;
-import com.alphaflow.persistence.entities.IntradayIndicatorValueId;
-import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.IndicatorValue;
+import com.alphaflow.persistence.entities.IndicatorValueId;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
-import com.alphaflow.persistence.repositories.IntradayIndicatorValueRepository;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.IndicatorValueRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -38,9 +36,9 @@ class IndicatorServiceTest {
   @Test
   void testGetConfiguredIndicators() {
     IndicatorDefinitions definitions = mock(IndicatorDefinitions.class);
-    IntradayPriceRepository priceRepo = mock(IntradayPriceRepository.class);
-    IntradayIndicatorValueRepository valueRepo = mock(IntradayIndicatorValueRepository.class);
-    IntradayIndicatorCalculator calculator = mock(IntradayIndicatorCalculator.class);
+    PriceRepository priceRepo = mock(PriceRepository.class);
+    IndicatorValueRepository valueRepo = mock(IndicatorValueRepository.class);
+    IndicatorCalculator calculator = mock(IndicatorCalculator.class);
 
     when(definitions.getDefinitions())
         .thenReturn(
@@ -70,20 +68,16 @@ class IndicatorServiceTest {
   @Test
   void testGetIndicatorSeriesComputesOnEmptyRowsAndHandlesEdgeCases() {
     IndicatorDefinitions definitions = mock(IndicatorDefinitions.class);
-    IntradayPriceRepository priceRepo = mock(IntradayPriceRepository.class);
-    IntradayIndicatorValueRepository valueRepo = mock(IntradayIndicatorValueRepository.class);
-    IntradayIndicatorCalculator calculator = mock(IntradayIndicatorCalculator.class);
+    PriceRepository priceRepo = mock(PriceRepository.class);
+    IndicatorValueRepository valueRepo = mock(IndicatorValueRepository.class);
+    IndicatorCalculator calculator = mock(IndicatorCalculator.class);
 
     IndicatorService service = new IndicatorService(definitions, priceRepo, valueRepo, calculator);
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
     LocalDate endDate = LocalDate.of(2026, 12, 17);
 
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> service.getIndicatorSeries(ticker, null, endDate, 0, 250));
-
     when(definitions.getDefinitions()).thenReturn(List.of());
-    assertTrue(service.getIndicatorSeries(ticker, Timeframe._15M, endDate, 0, 250).isEmpty());
+    assertTrue(service.getIndicatorSeries(ticker, endDate, 0, 250).isEmpty());
 
     IndicatorDefinition def =
         IndicatorDefinition.builder()
@@ -93,30 +87,25 @@ class IndicatorServiceTest {
             .params(Map.of("period", 7, "multiplier", 3))
             .build();
     when(definitions.getDefinitions()).thenReturn(List.of(def));
-    when(priceRepo.findLatestByTickerAndTimeframeAndEndDate(eq(ticker), eq("15M"), any(), any()))
-        .thenReturn(List.of());
-    assertTrue(service.getIndicatorSeries(ticker, Timeframe._15M, endDate, 0, 250).isEmpty());
+    when(priceRepo.findLatestByTickerAndEndDate(eq(ticker), any(), any())).thenReturn(List.of());
+    assertTrue(service.getIndicatorSeries(ticker, endDate, 0, 250).isEmpty());
 
     OffsetDateTime t1 = OffsetDateTime.of(2026, 12, 17, 9, 15, 0, 0, IST);
     OffsetDateTime t2 = OffsetDateTime.of(2026, 12, 17, 9, 30, 0, 0, IST);
-    List<IntradayPrice> prices =
-        List.of(
-            IntradayPrice.builder().priceTime(t2).build(),
-            IntradayPrice.builder().priceTime(t1).build());
-    when(priceRepo.findLatestByTickerAndTimeframeAndEndDate(eq(ticker), eq("15M"), any(), any()))
-        .thenReturn(prices);
+    List<Price> prices =
+        List.of(Price.builder().priceTime(t2).build(), Price.builder().priceTime(t1).build());
+    when(priceRepo.findLatestByTickerAndEndDate(eq(ticker), any(), any())).thenReturn(prices);
 
-    IntradayIndicatorValue row =
-        IntradayIndicatorValue.builder()
-            .id(new IntradayIndicatorValueId(1L, t2))
+    IndicatorValue row =
+        IndicatorValue.builder()
+            .id(new IndicatorValueId(1L, t2))
             .ticker(ticker)
             .supertrendClose73Val(BigDecimal.valueOf(24000))
             .supertrendClose73Dir((short) 1)
             .build();
     when(valueRepo.findSeriesBetween(1L, t1, t2)).thenReturn(List.of()).thenReturn(List.of(row));
 
-    List<IndicatorSeriesDto> series =
-        service.getIndicatorSeries(ticker, Timeframe._15M, endDate, 0, 250);
+    List<IndicatorSeriesDto> series = service.getIndicatorSeries(ticker, endDate, 0, 250);
     verify(calculator).calculateForTicker(ticker);
     assertEquals(1, series.size());
     assertEquals("SuperTrend (7, 3)", series.getFirst().label());

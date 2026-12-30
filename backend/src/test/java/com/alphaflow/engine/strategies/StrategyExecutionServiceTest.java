@@ -9,18 +9,17 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
-import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.TickerType;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.math.BigDecimal;
@@ -34,10 +33,10 @@ import org.junit.jupiter.api.Test;
 
 class StrategyExecutionServiceTest {
 
-  private static final String STRATEGY_NAME = "INTRADAY_70P_BOUNCE";
+  private static final String STRATEGY_NAME = "BOUNCE_70P";
 
   private TickerRepository tickerRepository;
-  private IntradayPriceRepository intradayPriceRepository;
+  private PriceRepository priceRepository;
   private StrategyRunRepository strategyRunRepository;
   private LiveQuoteRepository liveQuoteRepository;
   private Strategy strategy;
@@ -49,7 +48,7 @@ class StrategyExecutionServiceTest {
     TradingCalendarService.clearHolidays();
     TradingCalendarService.setTradingDayOverride(true);
     tickerRepository = mock(TickerRepository.class);
-    intradayPriceRepository = mock(IntradayPriceRepository.class);
+    priceRepository = mock(PriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
     liveQuoteRepository = mock(LiveQuoteRepository.class);
     strategy = mock(Strategy.class);
@@ -60,7 +59,7 @@ class StrategyExecutionServiceTest {
     service =
         new StrategyExecutionService(
             tickerRepository,
-            intradayPriceRepository,
+            priceRepository,
             strategyRunRepository,
             liveQuoteRepository,
             List.of(strategy));
@@ -121,10 +120,9 @@ class StrategyExecutionServiceTest {
     OffsetDateTime oldestTime =
         oldestDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
 
-    IntradayPrice oldestPrice =
-        IntradayPrice.builder()
+    Price oldestPrice =
+        Price.builder()
             .ticker(activeTicker)
-            .timeframe(Timeframe._15M.getValue())
             .priceTime(oldestTime)
             .priceOpen(new BigDecimal("24000"))
             .priceHigh(new BigDecimal("24100"))
@@ -133,12 +131,11 @@ class StrategyExecutionServiceTest {
             .volume(new BigDecimal("1000"))
             .build();
 
-    when(intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
-            eq(activeTicker), eq(Timeframe._15M.getValue())))
+    when(priceRepository.findFirstByTickerOrderByPriceTimeAsc(eq(activeTicker)))
         .thenReturn(Optional.of(oldestPrice));
 
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
-            eq(activeTicker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findByTickerAndPriceTimeBetweenOrderByPriceTimeAsc(
+            eq(activeTicker), any(), any()))
         .thenReturn(List.of(oldestPrice));
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
@@ -168,10 +165,9 @@ class StrategyExecutionServiceTest {
                 eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.of(existingRun));
 
-    IntradayPrice candle =
-        IntradayPrice.builder()
+    Price candle =
+        Price.builder()
             .ticker(activeTicker)
-            .timeframe(Timeframe._15M.getValue())
             .priceTime(exitDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
             .priceOpen(new BigDecimal("24000"))
             .priceHigh(new BigDecimal("24100"))
@@ -180,14 +176,13 @@ class StrategyExecutionServiceTest {
             .volume(new BigDecimal("1000"))
             .build();
 
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
-            eq(activeTicker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findByTickerAndPriceTimeBetweenOrderByPriceTimeAsc(
+            eq(activeTicker), any(), any()))
         .thenReturn(List.of(candle));
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
 
-    verify(intradayPriceRepository, never())
-        .findFirstByTickerAndTimeframeOrderByPriceTimeAsc(any(), any());
+    verify(priceRepository, never()).findFirstByTickerOrderByPriceTimeAsc(any());
     verify(strategy, times(1)).backtestSession(eq(activeTicker), eq(exitDate), any());
   }
 
@@ -210,10 +205,9 @@ class StrategyExecutionServiceTest {
                 eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.of(existingRun));
 
-    IntradayPrice candle =
-        IntradayPrice.builder()
+    Price candle =
+        Price.builder()
             .ticker(activeTicker)
-            .timeframe(Timeframe._15M.getValue())
             .priceTime(entryDate.atTime(9, 15).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
             .priceOpen(new BigDecimal("24000"))
             .priceHigh(new BigDecimal("24100"))
@@ -222,8 +216,8 @@ class StrategyExecutionServiceTest {
             .volume(new BigDecimal("1000"))
             .build();
 
-    when(intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
-            eq(activeTicker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findByTickerAndPriceTimeBetweenOrderByPriceTimeAsc(
+            eq(activeTicker), any(), any()))
         .thenReturn(List.of(candle));
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());
@@ -238,8 +232,7 @@ class StrategyExecutionServiceTest {
             .findFirstByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
                 eq(STRATEGY_NAME), eq(activeTicker)))
         .thenReturn(Optional.empty());
-    when(intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
-            eq(activeTicker), eq(Timeframe._15M.getValue())))
+    when(priceRepository.findFirstByTickerOrderByPriceTimeAsc(eq(activeTicker)))
         .thenReturn(Optional.empty());
 
     assertDoesNotThrow(() -> service.runAllStrategiesOnStartup());

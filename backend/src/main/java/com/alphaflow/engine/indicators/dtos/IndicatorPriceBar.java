@@ -1,6 +1,6 @@
 package com.alphaflow.engine.indicators.dtos;
 
-import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -13,7 +13,7 @@ public record IndicatorPriceBar(
     BigDecimal close,
     BigDecimal volume) {
 
-  public static IndicatorPriceBar from(IntradayPrice price) {
+  public static IndicatorPriceBar from(Price price) {
     return new IndicatorPriceBar(
         price.getPriceTime(),
         price.getPriceOpen(),

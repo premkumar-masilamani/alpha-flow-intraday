@@ -88,7 +88,7 @@ const Header: React.FC<HeaderProps> = ({ activeTab = 'chart', onSelectTab }) => 
             <div className="flex items-center gap-6">
                 <div className="flex items-center gap-2">
                     <TrendingUp className="text-blue-400" />
-                    <h1 className="text-xl font-bold tracking-tight" id="app-title">Alpha Flow Intraday</h1>
+                    <h1 className="text-xl font-bold tracking-tight" id="app-title">Alpha Flow</h1>
                 </div>
 
                 {onSelectTab && (

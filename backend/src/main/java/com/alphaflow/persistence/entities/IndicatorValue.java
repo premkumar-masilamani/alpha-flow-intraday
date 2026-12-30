@@ -33,9 +33,9 @@ import org.springframework.data.domain.Persistable;
 @Builder
 @ToString(exclude = {"ticker"})
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
-public class IntradayIndicatorValue implements Persistable<IntradayIndicatorValueId> {
+public class IndicatorValue implements Persistable<IndicatorValueId> {
 
-  @EqualsAndHashCode.Include @EmbeddedId private IntradayIndicatorValueId id;
+  @EqualsAndHashCode.Include @EmbeddedId private IndicatorValueId id;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @MapsId("tickerId")
@@ -70,7 +70,7 @@ public class IntradayIndicatorValue implements Persistable<IntradayIndicatorValu
   @Transient @Builder.Default private boolean isNewRecord = true;
 
   @Override
-  public IntradayIndicatorValueId getId() {
+  public IndicatorValueId getId() {
     return id;
   }
 

@@ -10,7 +10,6 @@ import com.alphaflow.api.dtos.IndicatorConfigDto;
 import com.alphaflow.api.dtos.IndicatorSeriesDto;
 import com.alphaflow.api.services.IndicatorService;
 import com.alphaflow.api.services.TickerService;
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.persistence.entities.Ticker;
 import java.time.LocalDate;
@@ -27,7 +26,6 @@ class IndicatorControllerTest {
 
     IndicatorConfigDto config =
         IndicatorConfigDto.builder()
-            .timeframe("15M")
             .type("SUPERTREND")
             .source("CLOSE")
             .params("multiplier=3,period=7")
@@ -50,20 +48,14 @@ class IndicatorControllerTest {
                 .label("SuperTrend (7, 3)")
                 .points(List.of())
                 .build());
-    when(indicatorService.getIndicatorSeries(ticker, Timeframe._15M, explicitDate, 0, 1000))
-        .thenReturn(expected);
+    when(indicatorService.getIndicatorSeries(ticker, explicitDate, 0, 1000)).thenReturn(expected);
 
     List<IndicatorSeriesDto> result =
-        controller.getIndicatorSeries("NIFTY50", Timeframe._15M, 0, 5000, explicitDate);
+        controller.getIndicatorSeries("NIFTY50", 0, 5000, explicitDate);
     assertEquals(1, result.size());
 
-    controller.getIndicatorSeries("NIFTY50", Timeframe._15M, 1, 250, null);
+    controller.getIndicatorSeries("NIFTY50", 1, 250, null);
     verify(indicatorService)
-        .getIndicatorSeries(
-            eq(ticker),
-            eq(Timeframe._15M),
-            eq(LocalDate.now(MarketConfig.IST_ZONE)),
-            eq(1),
-            eq(250));
+        .getIndicatorSeries(eq(ticker), eq(LocalDate.now(MarketConfig.IST_ZONE)), eq(1), eq(250));
   }
 }

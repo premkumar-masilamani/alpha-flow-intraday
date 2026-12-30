@@ -1,20 +1,19 @@
 package com.alphaflow.engine.calculators;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.engine.indicators.Indicator;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.IndicatorPriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorRegistry;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicatorValue;
-import com.alphaflow.persistence.entities.IntradayIndicatorValueId;
-import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.IndicatorValue;
+import com.alphaflow.persistence.entities.IndicatorValueId;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.projections.IndicatorColumnMaxTimeProjection;
-import com.alphaflow.persistence.projections.IntradayOhlcvProjection;
-import com.alphaflow.persistence.repositories.IntradayIndicatorValueRepository;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.projections.OhlcvProjection;
+import com.alphaflow.persistence.repositories.IndicatorValueRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -34,51 +33,49 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Slf4j
-public class IntradayIndicatorCalculator {
+public class IndicatorCalculator {
 
   private static final int SAVE_BATCH_SIZE = 1000;
 
   private final IndicatorDefinitions indicatorDefinitions;
   private final IndicatorRegistry indicatorRegistry;
-  private final IntradayPriceRepository intradayPriceRepository;
-  private final IntradayIndicatorValueRepository intradayIndicatorValueRepository;
+  private final PriceRepository priceRepository;
+  private final IndicatorValueRepository indicatorValueRepository;
   private final TickerRepository tickerRepository;
 
   @PersistenceContext private EntityManager entityManager;
 
-  @Autowired @Lazy private IntradayIndicatorCalculator self;
+  @Autowired @Lazy private IndicatorCalculator self;
 
-  public IntradayIndicatorCalculator(
+  public IndicatorCalculator(
       IndicatorDefinitions indicatorDefinitions,
       IndicatorRegistry indicatorRegistry,
-      IntradayPriceRepository intradayPriceRepository,
-      IntradayIndicatorValueRepository intradayIndicatorValueRepository,
+      PriceRepository priceRepository,
+      IndicatorValueRepository indicatorValueRepository,
       TickerRepository tickerRepository) {
     this.indicatorDefinitions = indicatorDefinitions;
     this.indicatorRegistry = indicatorRegistry;
-    this.intradayPriceRepository = intradayPriceRepository;
-    this.intradayIndicatorValueRepository = intradayIndicatorValueRepository;
+    this.priceRepository = priceRepository;
+    this.indicatorValueRepository = indicatorValueRepository;
     this.tickerRepository = tickerRepository;
   }
 
   public int calculateForAllActiveTickers() {
     List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
-    log.info(
-        "Starting intraday indicator calculation across {} active tickers...",
-        activeTickers.size());
-    IntradayIndicatorCalculator proxy = (self != null) ? self : this;
+    log.info("Starting indicator calculation across {} active tickers...", activeTickers.size());
+    IndicatorCalculator proxy = (self != null) ? self : this;
     int totalPersisted = 0;
     for (int i = 0; i < activeTickers.size(); i++) {
       Ticker ticker = activeTickers.get(i);
       log.info(
-          "Processing intraday indicators for ticker {}/{}: {}",
+          "Processing indicators for ticker {}/{}: {}",
           i + 1,
           activeTickers.size(),
           ticker.getTickerSymbol());
       totalPersisted += proxy.calculateForTicker(ticker);
     }
     log.info(
-        "Completed intraday indicator calculation for {} active tickers. Persisted rows: {}",
+        "Completed indicator calculation for {} active tickers. Persisted rows: {}",
         activeTickers.size(),
         totalPersisted);
     return totalPersisted;
@@ -94,21 +91,17 @@ public class IntradayIndicatorCalculator {
       return 0;
     }
 
-    String timeframeValue = Timeframe._15M.getValue();
-    Optional<IntradayPrice> latestPrice =
-        intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
-            ticker, timeframeValue);
+    Optional<Price> latestPrice = priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker);
     if (latestPrice.isEmpty()) {
       log.debug(
-          "No {} candles found for ticker {}; skipping indicator calculation.",
-          timeframeValue,
+          "No candles found for ticker {}; skipping indicator calculation.",
           ticker.getTickerSymbol());
       return 0;
     }
 
     OffsetDateTime latestPriceTime = latestPrice.get().getPriceTime();
     IndicatorColumnMaxTimeProjection maxTimes =
-        intradayIndicatorValueRepository.findColumnMaxTimes(ticker.getTickerId());
+        indicatorValueRepository.findColumnMaxTimes(ticker.getTickerId());
     OffsetDateTime overallMaxTime = maxTimes != null ? maxTimes.overallMaxTime() : null;
     boolean hasNewCandles = overallMaxTime == null || overallMaxTime.isBefore(latestPriceTime);
 
@@ -116,13 +109,13 @@ public class IntradayIndicatorCalculator {
         findSlotsToCompute(definitions, maxTimes, overallMaxTime, hasNewCandles);
     if (slotsToCompute.isEmpty()) {
       log.info(
-          "Ticker {}: all {} intraday indicators are up to date.",
+          "Ticker {}: all {} indicators are up to date.",
           ticker.getTickerSymbol(),
           definitions.size());
       return 0;
     }
 
-    List<IndicatorPriceBar> bars = loadPriceBars(ticker, timeframeValue);
+    List<IndicatorPriceBar> bars = loadPriceBars(ticker);
     Map<IndicatorColumnSlot, Map<OffsetDateTime, Map<String, BigDecimal>>> computedBySlot =
         computeInMemory(bars, slotsToCompute);
 
@@ -171,9 +164,8 @@ public class IntradayIndicatorCalculator {
     return slotsToCompute;
   }
 
-  private List<IndicatorPriceBar> loadPriceBars(Ticker ticker, String timeframeValue) {
-    List<IntradayOhlcvProjection> rawBars =
-        intradayPriceRepository.findOhlcvSeries(ticker, timeframeValue);
+  private List<IndicatorPriceBar> loadPriceBars(Ticker ticker) {
+    List<OhlcvProjection> rawBars = priceRepository.findOhlcvSeries(ticker);
     return rawBars.stream()
         .map(row ->
             new IndicatorPriceBar(
@@ -203,7 +195,7 @@ public class IntradayIndicatorCalculator {
       Ticker ticker,
       OffsetDateTime overallMaxTime,
       Map<IndicatorColumnSlot, Map<OffsetDateTime, Map<String, BigDecimal>>> computedBySlot) {
-    Map<OffsetDateTime, IntradayIndicatorValue> newRowsByTime = new LinkedHashMap<>();
+    Map<OffsetDateTime, IndicatorValue> newRowsByTime = new LinkedHashMap<>();
     for (Map.Entry<IndicatorColumnSlot, Map<OffsetDateTime, Map<String, BigDecimal>>> slotEntry :
         computedBySlot.entrySet()) {
       IndicatorColumnSlot slot = slotEntry.getKey();
@@ -211,12 +203,12 @@ public class IntradayIndicatorCalculator {
           slotEntry.getValue().entrySet()) {
         OffsetDateTime priceTime = pointEntry.getKey();
         if (overallMaxTime == null || priceTime.isAfter(overallMaxTime)) {
-          IntradayIndicatorValue row =
+          IndicatorValue row =
               newRowsByTime.computeIfAbsent(
                   priceTime,
                   time ->
-                      IntradayIndicatorValue.builder()
-                          .id(new IntradayIndicatorValueId(ticker.getTickerId(), time))
+                      IndicatorValue.builder()
+                          .id(new IndicatorValueId(ticker.getTickerId(), time))
                           .ticker(ticker)
                           .build());
           slot.apply(row, pointEntry.getValue(), ticker.getTickerSymbol(), priceTime);
@@ -261,10 +253,9 @@ public class IntradayIndicatorCalculator {
     for (int start = 0; start < timestamps.size(); start += SAVE_BATCH_SIZE) {
       int end = Math.min(start + SAVE_BATCH_SIZE, timestamps.size());
       List<OffsetDateTime> chunkTimes = timestamps.subList(start, end);
-      List<IntradayIndicatorValue> existingRows =
-          intradayIndicatorValueRepository.findByTickerIdAndPriceTimeIn(
-              ticker.getTickerId(), chunkTimes);
-      for (IntradayIndicatorValue existingRow : existingRows) {
+      List<IndicatorValue> existingRows =
+          indicatorValueRepository.findByTickerIdAndPriceTimeIn(ticker.getTickerId(), chunkTimes);
+      for (IndicatorValue existingRow : existingRows) {
         OffsetDateTime priceTime = existingRow.resolvePriceTime();
         Map<IndicatorColumnSlot, Map<String, BigDecimal>> slotUpdates =
             updatesByTime.get(priceTime);
@@ -280,7 +271,7 @@ public class IntradayIndicatorCalculator {
     return updatedCount;
   }
 
-  private int flushInBatches(List<IntradayIndicatorValue> rows) {
+  private int flushInBatches(List<IndicatorValue> rows) {
     int totalPersisted = 0;
     for (int start = 0; start < rows.size(); start += SAVE_BATCH_SIZE) {
       int end = Math.min(start + SAVE_BATCH_SIZE, rows.size());
@@ -289,10 +280,10 @@ public class IntradayIndicatorCalculator {
     return totalPersisted;
   }
 
-  private int flushBatch(List<IntradayIndicatorValue> batch) {
+  private int flushBatch(List<IndicatorValue> batch) {
     final int count = batch.size();
     if (count > 0) {
-      intradayIndicatorValueRepository.saveAll(batch);
+      indicatorValueRepository.saveAll(batch);
       if (entityManager != null) {
         entityManager.flush();
         entityManager.clear();

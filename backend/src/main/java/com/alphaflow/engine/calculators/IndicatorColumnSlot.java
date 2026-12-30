@@ -2,7 +2,7 @@ package com.alphaflow.engine.calculators;
 
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicatorValue;
+import com.alphaflow.persistence.entities.IndicatorValue;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.IndicatorValueKey;
@@ -79,7 +79,7 @@ public enum IndicatorColumnSlot {
   }
 
   public void apply(
-      IntradayIndicatorValue row,
+      IndicatorValue row,
       Map<String, BigDecimal> values,
       String tickerSymbol,
       OffsetDateTime priceTime) {
@@ -105,7 +105,7 @@ public enum IndicatorColumnSlot {
     }
   }
 
-  public Map<String, BigDecimal> extract(IntradayIndicatorValue row) {
+  public Map<String, BigDecimal> extract(IndicatorValue row) {
     return switch (this) {
       case SUPERTREND_CLOSE_7_3 ->
           buildSuperTrendMap(row.getSupertrendClose73Val(), row.getSupertrendClose73Dir());

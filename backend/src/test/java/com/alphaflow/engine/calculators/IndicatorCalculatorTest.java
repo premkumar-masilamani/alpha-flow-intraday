@@ -9,22 +9,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.engine.indicators.SmaIndicator;
 import com.alphaflow.engine.indicators.SuperTrendIndicator;
 import com.alphaflow.engine.indicators.utils.IndicatorRegistry;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicatorValue;
-import com.alphaflow.persistence.entities.IntradayIndicatorValueId;
-import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.IndicatorValue;
+import com.alphaflow.persistence.entities.IndicatorValueId;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import com.alphaflow.persistence.projections.IndicatorColumnMaxTimeProjection;
-import com.alphaflow.persistence.projections.IntradayOhlcvProjection;
-import com.alphaflow.persistence.repositories.IntradayIndicatorValueRepository;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.projections.OhlcvProjection;
+import com.alphaflow.persistence.repositories.IndicatorValueRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -36,22 +35,21 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-class IntradayIndicatorCalculatorTest {
+class IndicatorCalculatorTest {
 
   private static final ZoneOffset IST = ZoneOffset.ofHoursMinutes(5, 30);
 
   @Test
   void testCalculateForTickerPersistsMergedRowsIncrementally() {
-    IntradayPriceRepository priceRepository = mock(IntradayPriceRepository.class);
-    IntradayIndicatorValueRepository valueRepository = mock(IntradayIndicatorValueRepository.class);
+    PriceRepository priceRepository = mock(PriceRepository.class);
+    IndicatorValueRepository valueRepository = mock(IndicatorValueRepository.class);
 
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
-    List<IntradayOhlcvProjection> rawBars = buildBars(25);
+    List<OhlcvProjection> rawBars = buildBars(25);
 
     OffsetDateTime latestPriceTime = rawBars.getLast().priceTime();
-    when(priceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
-            ticker, Timeframe._15M.getValue()))
-        .thenReturn(Optional.of(IntradayPrice.builder().priceTime(latestPriceTime).build()));
+    when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
+        .thenReturn(Optional.of(Price.builder().priceTime(latestPriceTime).build()));
 
     OffsetDateTime lastComputedTime = rawBars.get(21).priceTime();
     when(valueRepository.findColumnMaxTimes(1L))
@@ -62,15 +60,15 @@ class IntradayIndicatorCalculatorTest {
                 lastComputedTime,
                 lastComputedTime,
                 lastComputedTime));
-    when(priceRepository.findOhlcvSeries(ticker, Timeframe._15M.getValue())).thenReturn(rawBars);
+    when(priceRepository.findOhlcvSeries(ticker)).thenReturn(rawBars);
 
-    IntradayIndicatorCalculator calculator = buildCalculator(priceRepository, valueRepository);
+    IndicatorCalculator calculator = buildCalculator(priceRepository, valueRepository);
 
     int savedCount = calculator.calculateForTicker(ticker);
     assertEquals(3, savedCount);
 
     @SuppressWarnings("unchecked")
-    ArgumentCaptor<List<IntradayIndicatorValue>> captor = ArgumentCaptor.forClass(List.class);
+    ArgumentCaptor<List<IndicatorValue>> captor = ArgumentCaptor.forClass(List.class);
     verify(valueRepository).saveAll(captor.capture());
     assertEquals(3, captor.getValue().size());
     assertEquals(rawBars.get(22).priceTime(), captor.getValue().getFirst().getId().getPriceTime());
@@ -78,31 +76,30 @@ class IntradayIndicatorCalculatorTest {
 
   @Test
   void testCalculateForTickerBackfillsNullColumnsOnExistingRows() {
-    IntradayPriceRepository priceRepository = mock(IntradayPriceRepository.class);
-    IntradayIndicatorValueRepository valueRepository = mock(IntradayIndicatorValueRepository.class);
+    PriceRepository priceRepository = mock(PriceRepository.class);
+    IndicatorValueRepository valueRepository = mock(IndicatorValueRepository.class);
 
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
-    List<IntradayOhlcvProjection> rawBars = buildBars(25);
+    List<OhlcvProjection> rawBars = buildBars(25);
     OffsetDateTime latestPriceTime = rawBars.getLast().priceTime();
 
-    when(priceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
-            ticker, Timeframe._15M.getValue()))
-        .thenReturn(Optional.of(IntradayPrice.builder().priceTime(latestPriceTime).build()));
+    when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
+        .thenReturn(Optional.of(Price.builder().priceTime(latestPriceTime).build()));
     when(valueRepository.findColumnMaxTimes(1L))
         .thenReturn(
             new IndicatorColumnMaxTimeProjection(
                 latestPriceTime, latestPriceTime, latestPriceTime, latestPriceTime, null));
-    when(priceRepository.findOhlcvSeries(ticker, Timeframe._15M.getValue())).thenReturn(rawBars);
+    when(priceRepository.findOhlcvSeries(ticker)).thenReturn(rawBars);
 
-    IntradayIndicatorValue existingRow =
-        IntradayIndicatorValue.builder()
-            .id(new IntradayIndicatorValueId(1L, rawBars.get(24).priceTime()))
+    IndicatorValue existingRow =
+        IndicatorValue.builder()
+            .id(new IndicatorValueId(1L, rawBars.get(24).priceTime()))
             .ticker(ticker)
             .build();
     when(valueRepository.findByTickerIdAndPriceTimeIn(eq(1L), any()))
         .thenReturn(List.of(existingRow));
 
-    IntradayIndicatorCalculator calculator = buildCalculator(priceRepository, valueRepository);
+    IndicatorCalculator calculator = buildCalculator(priceRepository, valueRepository);
     int updatedCount = calculator.calculateForTicker(ticker);
 
     assertEquals(1, updatedCount);
@@ -111,23 +108,22 @@ class IntradayIndicatorCalculatorTest {
 
   @Test
   void testCalculateForTickerSkipsWhenUpToDate() {
-    IntradayPriceRepository priceRepository = mock(IntradayPriceRepository.class);
-    IntradayIndicatorValueRepository valueRepository = mock(IntradayIndicatorValueRepository.class);
+    PriceRepository priceRepository = mock(PriceRepository.class);
+    IndicatorValueRepository valueRepository = mock(IndicatorValueRepository.class);
 
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
     OffsetDateTime latestTime = OffsetDateTime.of(2026, 12, 17, 15, 15, 0, 0, IST);
-    when(priceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
-            ticker, Timeframe._15M.getValue()))
-        .thenReturn(Optional.of(IntradayPrice.builder().priceTime(latestTime).build()));
+    when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
+        .thenReturn(Optional.of(Price.builder().priceTime(latestTime).build()));
     when(valueRepository.findColumnMaxTimes(1L))
         .thenReturn(
             new IndicatorColumnMaxTimeProjection(
                 latestTime, latestTime, latestTime, latestTime, latestTime));
 
-    IntradayIndicatorCalculator calculator = buildCalculator(priceRepository, valueRepository);
+    IndicatorCalculator calculator = buildCalculator(priceRepository, valueRepository);
 
     assertEquals(0, calculator.calculateForTicker(ticker));
-    verify(priceRepository, never()).findOhlcvSeries(ticker, Timeframe._15M.getValue());
+    verify(priceRepository, never()).findOhlcvSeries(ticker);
     verify(valueRepository, never()).saveAll(anyList());
   }
 
@@ -136,11 +132,11 @@ class IntradayIndicatorCalculatorTest {
     IndicatorDefinitions definitions = mock(IndicatorDefinitions.class);
     IndicatorRegistry registry =
         new IndicatorRegistry(List.of(new SuperTrendIndicator(), new SmaIndicator()));
-    IntradayPriceRepository priceRepository = mock(IntradayPriceRepository.class);
-    IntradayIndicatorValueRepository valueRepository = mock(IntradayIndicatorValueRepository.class);
+    PriceRepository priceRepository = mock(PriceRepository.class);
+    IndicatorValueRepository valueRepository = mock(IndicatorValueRepository.class);
     TickerRepository tickerRepository = mock(TickerRepository.class);
-    IntradayIndicatorCalculator calculator =
-        new IntradayIndicatorCalculator(
+    IndicatorCalculator calculator =
+        new IndicatorCalculator(
             definitions, registry, priceRepository, valueRepository, tickerRepository);
 
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
@@ -155,15 +151,13 @@ class IntradayIndicatorCalculatorTest {
             .params(Map.of("period", 99))
             .build();
     when(definitions.getDefinitions()).thenReturn(List.of(unknownDef));
-    when(priceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
-            ticker, Timeframe._15M.getValue()))
+    when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
         .thenReturn(Optional.empty());
     assertEquals(0, calculator.calculateForTicker(ticker));
 
     OffsetDateTime latestTime = OffsetDateTime.of(2026, 12, 17, 15, 15, 0, 0, IST);
-    when(priceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeDesc(
-            ticker, Timeframe._15M.getValue()))
-        .thenReturn(Optional.of(IntradayPrice.builder().priceTime(latestTime).build()));
+    when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
+        .thenReturn(Optional.of(Price.builder().priceTime(latestTime).build()));
     when(valueRepository.findColumnMaxTimes(1L)).thenReturn(null);
     assertEquals(0, calculator.calculateForTicker(ticker));
     verify(valueRepository, never()).saveAll(anyList());
@@ -172,8 +166,8 @@ class IntradayIndicatorCalculatorTest {
     assertEquals(0, calculator.calculateForAllActiveTickers());
   }
 
-  private static IntradayIndicatorCalculator buildCalculator(
-      IntradayPriceRepository priceRepository, IntradayIndicatorValueRepository valueRepository) {
+  private static IndicatorCalculator buildCalculator(
+      PriceRepository priceRepository, IndicatorValueRepository valueRepository) {
     IndicatorDefinitions definitions = mock(IndicatorDefinitions.class);
     when(definitions.getDefinitions())
         .thenReturn(
@@ -205,17 +199,17 @@ class IntradayIndicatorCalculatorTest {
     IndicatorRegistry registry =
         new IndicatorRegistry(List.of(new SuperTrendIndicator(), new SmaIndicator()));
     TickerRepository tickerRepository = mock(TickerRepository.class);
-    return new IntradayIndicatorCalculator(
+    return new IndicatorCalculator(
         definitions, registry, priceRepository, valueRepository, tickerRepository);
   }
 
-  private static List<IntradayOhlcvProjection> buildBars(int count) {
-    List<IntradayOhlcvProjection> rawBars = new ArrayList<>();
+  private static List<OhlcvProjection> buildBars(int count) {
+    List<OhlcvProjection> rawBars = new ArrayList<>();
     OffsetDateTime start = OffsetDateTime.of(2026, 12, 17, 9, 15, 0, 0, IST);
     for (int i = 0; i < count; i++) {
       BigDecimal base = BigDecimal.valueOf(24000 + i * 10L);
       rawBars.add(
-          new IntradayOhlcvProjection(
+          new OhlcvProjection(
               start.plusMinutes(i * 15L),
               base,
               base.add(BigDecimal.TEN),

@@ -18,7 +18,7 @@ make connect_database
 - Use DB migrations strictly for DDL only (schema changes).
 - Author migration files only; leave execution entirely to the user (all migrations are manual).
 - Author any schema updates, new columns, or alterations in a new, separately numbered migration script pair (`XXX_...up.sql` / `XXX_...down.sql`).
-- Name primary keys using the `<singular_table_name>_id` convention (e.g. `ticker_id`, `intraday_price_id`, `live_quote_id`), never a generic `id`.
+- Name primary keys using the `<singular_table_name>_id` convention (e.g. `ticker_id`, `price_id`, `live_quote_id`), never a generic `id`.
 - Ensure child tables enforce foreign keys with `ON DELETE CASCADE` from `tickers(ticker_id)`.
 - Keep ticker definitions in `database/data/seed_data.sql` in sync whenever new tickers are added (omit `ticker_id` so PostgreSQL auto-generates it via `IDENTITY`).
 

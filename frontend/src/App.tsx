@@ -131,7 +131,7 @@ function App() {
   const [showVolume, setShowVolume] = useState(false);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
-  const [intradayError, setIntradayError] = useState<string | null>(null);
+  const [priceError, setPriceError] = useState<string | null>(null);
   const [marketHolidays, setMarketHolidays] = useState<MarketHoliday[]>([]);
   const [specialSessions, setSpecialSessions] = useState<SpecialTradingSession[]>([]);
 
@@ -245,15 +245,15 @@ function App() {
     setChartIndicators([]);
     setLoadedSymbol(null);
 
-    const fetchIntraday = async (isInitial = false) => {
+    const fetchPrices = async (isInitial = false) => {
       if (isInitial) {
         setLoading(true);
-        setIntradayError(null);
+        setPriceError(null);
       }
       try {
         const [candles, indicators] = await Promise.all([
-          getCandleData(selectedTicker, "15M", 0, CHART_WINDOW, !isInitial),
-          getIndicatorSeries(selectedTicker, "15M", 0, CHART_WINDOW, !isInitial).catch(() => []),
+          getCandleData(selectedTicker, 0, CHART_WINDOW, !isInitial),
+          getIndicatorSeries(selectedTicker, 0, CHART_WINDOW, !isInitial).catch(() => []),
         ]);
 
         if (!active) return;
@@ -269,8 +269,8 @@ function App() {
         }
       } catch (err) {
         if (active && isInitial) {
-          console.error("Failed to load intraday data:", err);
-          setIntradayError("Failed to load intraday data");
+          console.error("Failed to load candle data:", err);
+          setPriceError("Failed to load candle data");
         }
       } finally {
         if (active && isInitial) {
@@ -279,7 +279,7 @@ function App() {
       }
     };
 
-    fetchIntraday(true);
+    fetchPrices(true);
 
     const intervalTimer = setInterval(() => {
       const status = getMarketStatus(
@@ -289,7 +289,7 @@ function App() {
         specialSessionsRef.current
       );
       if (status.isOpen) {
-        fetchIntraday(false);
+        fetchPrices(false);
       }
     }, 15_000);
 
@@ -308,8 +308,8 @@ function App() {
 
     try {
       const [olderCandles, olderIndicators] = await Promise.all([
-        getCandleData(targetTicker, "15M", nextPage, CHART_WINDOW),
-        getIndicatorSeries(targetTicker, "15M", nextPage, CHART_WINDOW).catch(() => []),
+        getCandleData(targetTicker, nextPage, CHART_WINDOW),
+        getIndicatorSeries(targetTicker, nextPage, CHART_WINDOW).catch(() => []),
       ]);
 
       if (selectedTickerRef.current !== targetTicker) return;
@@ -326,7 +326,7 @@ function App() {
         setHasMore(false);
       }
     } catch (err) {
-      console.warn("Failed to load older intraday data:", err);
+      console.warn("Failed to load older candle data:", err);
     } finally {
       loadingOlderRef.current = false;
       setLoadingOlder(false);
@@ -402,13 +402,13 @@ function App() {
             <StrategiesView selectedTicker={selectedTicker} />
           ) : !selectedTicker ? (
             <div className="flex-1 flex items-center justify-center text-slate-500 italic">
-              Select a ticker to view intraday charts
+              Select a ticker to view charts
             </div>
           ) : loading && chartCandleData.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center text-slate-500 gap-3">
               <Loader2 className="animate-spin text-blue-500" size={32} />
               <p className="text-sm font-semibold text-slate-400">
-                Loading intraday 15-minute data...
+                Loading 15-minute data...
               </p>
             </div>
           ) : (
@@ -431,7 +431,7 @@ function App() {
                   )}
                   <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-900 border border-slate-700 rounded-lg text-xs font-semibold text-blue-400 font-mono shadow-sm">
                     <Clock size={13} className="text-blue-400" />
-                    <span>15M Timeframe</span>
+                    <span>15M</span>
                   </div>
                 </div>
               </div>
@@ -478,7 +478,6 @@ function App() {
                       indicators={chartIndicators}
                       enabled={enabledIndicators}
                       symbol={loadedSymbol}
-                      timeframe="15M"
                       onLoadOlderData={handleLoadOlderData}
                       showVolume={showVolume}
                     />
@@ -488,14 +487,14 @@ function App() {
                     <div className="bg-amber-900/20 border border-amber-500/30 rounded-xl p-6 max-w-md w-full text-center">
                       <AlertCircle className="text-amber-500 mx-auto mb-4" size={48} />
                       <h3 className="text-lg font-bold text-white">
-                        {intradayError
-                          ? "Failed to Load Intraday Data"
-                          : "Intraday Data Unavailable"}
+                        {priceError
+                          ? "Failed to Load Candle Data"
+                          : "Candle Data Unavailable"}
                       </h3>
                       <p className="text-amber-200/70 mt-2 text-sm leading-relaxed">
-                        {intradayError
-                          ? `Failed to load 15-minute intraday data for ${selectedTicker}.`
-                          : `Intraday data is not available for ${selectedTicker}.`}
+                        {priceError
+                          ? `Failed to load 15-minute candle data for ${selectedTicker}.`
+                          : `Candle data is not available for ${selectedTicker}.`}
                       </p>
                     </div>
                   </div>

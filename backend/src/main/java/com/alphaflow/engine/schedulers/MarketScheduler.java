@@ -24,32 +24,32 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class IntradayScheduler {
+public class MarketScheduler {
 
   private final AngelOneConfig angelOneConfig;
   private final AngelOneScripMasterManager angelOneScripMasterManager;
   private final AngelOneWebSocketClient angelOneWebSocketClient;
   private final StrategyExecutionService strategyExecutionService;
   private final JobOperator jobOperator;
-  private final Job intradayCandleJob;
+  private final Job candleJob;
   private final Job liveQuoteJob;
   private final AtomicBoolean candleSyncRunning = new AtomicBoolean(false);
   private final AtomicBoolean liveQuoteRunning = new AtomicBoolean(false);
 
-  public IntradayScheduler(
+  public MarketScheduler(
       AngelOneConfig angelOneConfig,
       AngelOneScripMasterManager angelOneScripMasterManager,
       AngelOneWebSocketClient angelOneWebSocketClient,
       StrategyExecutionService strategyExecutionService,
       JobOperator jobOperator,
-      @Qualifier(PipelineConfig.INTRADAY_CANDLE_PIPELINE_JOB) Job intradayCandleJob,
+      @Qualifier(PipelineConfig.CANDLE_PIPELINE_JOB) Job candleJob,
       @Qualifier(PipelineConfig.LIVE_QUOTE_PIPELINE_JOB) Job liveQuoteJob) {
     this.angelOneConfig = angelOneConfig;
     this.angelOneScripMasterManager = angelOneScripMasterManager;
     this.angelOneWebSocketClient = angelOneWebSocketClient;
     this.strategyExecutionService = strategyExecutionService;
     this.jobOperator = jobOperator;
-    this.intradayCandleJob = intradayCandleJob;
+    this.candleJob = candleJob;
     this.liveQuoteJob = liveQuoteJob;
   }
 
@@ -64,8 +64,8 @@ public class IntradayScheduler {
     ZonedDateTime checkTime = ZonedDateTime.now(MarketConfig.IST_ZONE).minusMinutes(1);
     if (TradingCalendarService.isMarketSessionOpen(
         checkTime, angelOneConfig.getSessionStartTime(), angelOneConfig.getSessionEndTime())) {
-      log.info("Starting 15-minute scheduler - intraday candle data sync");
-      syncIntradayCandles();
+      log.info("Starting 15-minute scheduler - candle data sync");
+      syncCandles();
     } else {
       log.debug("Skipping scheduled candle sync: Indian market session is closed.");
     }
@@ -79,25 +79,25 @@ public class IntradayScheduler {
   @Async
   @EventListener(ApplicationReadyEvent.class)
   public void runOnStartup() {
-    log.info("Starting initial Angel One intraday sync upon startup...");
+    log.info("Starting initial Angel One sync upon startup...");
     angelOneScripMasterManager.syncScripMaster();
-    syncIntradayCandles();
+    syncCandles();
     strategyExecutionService.runAllStrategiesOnStartup();
     runLiveQuoteUpdate();
   }
 
-  public void syncIntradayCandles() {
+  public void syncCandles() {
     if (candleSyncRunning.compareAndSet(false, true)) {
       long start = System.currentTimeMillis();
       try {
-        log.info("Launching intradayCandleJob...");
-        jobOperator.start(intradayCandleJob, createUniqueJobParameters());
+        log.info("Launching candleJob...");
+        jobOperator.start(candleJob, createUniqueJobParameters());
         log.info(
-            "intradayCandleJob completed in {}.",
+            "candleJob completed in {}.",
             SchedulerUtils.formatDuration(System.currentTimeMillis() - start));
       } catch (Exception exception) {
         log.error(
-            "Error occurred during intradayCandleJob after {}",
+            "Error occurred during candleJob after {}",
             SchedulerUtils.formatDuration(System.currentTimeMillis() - start),
             exception);
       } finally {

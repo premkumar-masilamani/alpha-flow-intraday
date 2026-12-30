@@ -3,11 +3,10 @@ package com.alphaflow.api.mappers;
 import com.alphaflow.api.dtos.IndicatorConfigDto;
 import com.alphaflow.api.dtos.IndicatorPointDto;
 import com.alphaflow.api.dtos.IndicatorSeriesDto;
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.IndicatorColumnSlot;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicatorValue;
+import com.alphaflow.persistence.entities.IndicatorValue;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
@@ -19,11 +18,9 @@ import java.util.Optional;
 
 public class IndicatorMapper {
 
-  public static IndicatorConfigDto toConfigDto(
-      Timeframe timeframe, IndicatorDefinition definition) {
+  public static IndicatorConfigDto toConfigDto(IndicatorDefinition definition) {
     IndicatorParams params = IndicatorParams.of(definition.getParams());
     return IndicatorConfigDto.builder()
-        .timeframe(timeframe.getValue())
         .type(definition.getType().name())
         .source(definition.getSource().name())
         .params(params.canonical())
@@ -32,14 +29,14 @@ public class IndicatorMapper {
   }
 
   public static List<IndicatorSeriesDto> toSeries(
-      List<IntradayIndicatorValue> rows, List<IndicatorDefinition> definitions) {
+      List<IndicatorValue> rows, List<IndicatorDefinition> definitions) {
     List<IndicatorSeriesDto> seriesList = new ArrayList<>();
     for (IndicatorDefinition definition : definitions) {
       Optional<IndicatorColumnSlot> matchedSlot = IndicatorColumnSlot.match(definition);
       if (matchedSlot.isPresent()) {
         IndicatorColumnSlot slot = matchedSlot.get();
         List<IndicatorPointDto> points = new ArrayList<>();
-        for (IntradayIndicatorValue row : rows) {
+        for (IndicatorValue row : rows) {
           Map<String, BigDecimal> values = slot.extract(row);
           if (!values.isEmpty()) {
             points.add(

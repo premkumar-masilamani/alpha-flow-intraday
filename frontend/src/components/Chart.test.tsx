@@ -110,7 +110,6 @@ describe('Chart Component & Candle/Indicator Sanitization', () => {
           indicators={stSeries}
           enabled={enabled}
           symbol="NIFTY50"
-          timeframe="15M"
           onLoadOlderData={vi.fn()}
           showVolume={false}
         />
@@ -126,7 +125,6 @@ describe('Chart Component & Candle/Indicator Sanitization', () => {
           indicators={stSeries}
           enabled={enabled}
           symbol="NIFTY50"
-          timeframe="15M"
           onLoadOlderData={vi.fn()}
           showVolume={true}
         />
