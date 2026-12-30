@@ -14,8 +14,12 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.AngelOneConfig;
+import com.alphaflow.engine.configs.AngelOneWebSocketConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneClient;
+import com.alphaflow.engine.downloaders.angelone.AngelOneLiveQuoteCache;
+import com.alphaflow.engine.downloaders.angelone.AngelOneLiveQuoteCacheEntry;
+import com.alphaflow.engine.downloaders.angelone.AngelOneWebSocketClient;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneCandle;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneQuote;
 import com.alphaflow.engine.services.TradingCalendarService;
@@ -25,6 +29,7 @@ import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -43,7 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
 class AngelOneDownloaderTest {
 
   private AngelOneConfig config;
+  private AngelOneWebSocketConfig webSocketConfig;
   private AngelOneClient client;
+  private AngelOneWebSocketClient webSocketClient;
+  private AngelOneLiveQuoteCache liveQuoteCache;
   private IntradayPriceRepository intradayRepo;
   private TickerRepository tickerRepo;
   private LiveQuoteRepository liveQuoteRepo;
@@ -61,11 +69,27 @@ class AngelOneDownloaderTest {
     config.setSessionEndTime(LocalTime.of(15, 30));
     config.setBackfillStartDate(LocalDate.of(2015, 1, 1));
 
+    webSocketConfig = new AngelOneWebSocketConfig();
+    webSocketConfig.setUrl("wss://smartapisocket.angelone.in/smart-stream");
+    webSocketConfig.setHeartbeatSeconds(10L);
+    webSocketConfig.setStaleThresholdSeconds(90L);
+
     client = mock(AngelOneClient.class);
+    webSocketClient = mock(AngelOneWebSocketClient.class);
+    liveQuoteCache = new AngelOneLiveQuoteCache();
     intradayRepo = mock(IntradayPriceRepository.class);
     tickerRepo = mock(TickerRepository.class);
     liveQuoteRepo = mock(LiveQuoteRepository.class);
-    downloader = new AngelOneDownloader(config, client, intradayRepo, tickerRepo, liveQuoteRepo);
+    downloader =
+        new AngelOneDownloader(
+            config,
+            webSocketConfig,
+            client,
+            webSocketClient,
+            liveQuoteCache,
+            intradayRepo,
+            tickerRepo,
+            liveQuoteRepo);
   }
 
   @Test
@@ -594,5 +618,41 @@ class AngelOneDownloaderTest {
     }
 
     verify(intradayRepo, times(1)).saveAll(any());
+  }
+
+  @Test
+  void testDownloadLiveQuotesUsesFreshWebSocketCacheWithoutRestCalls() {
+    Ticker ticker =
+        Ticker.builder()
+            .tickerId(1L)
+            .tickerSymbol("NIFTY50")
+            .token("99926000")
+            .scripSymbol("NIFTY")
+            .isActive(true)
+            .build();
+    when(tickerRepo.findByIsActiveTrue()).thenReturn(List.of(ticker));
+    when(webSocketClient.isConnected()).thenReturn(true);
+
+    AngelOneQuote cachedQuote =
+        new AngelOneQuote(
+            new BigDecimal("24501.2500"),
+            new BigDecimal("24501.2500"),
+            new BigDecimal("24501.2500"),
+            new BigDecimal("24501.2500"),
+            new BigDecimal("24501.2500"),
+            BigDecimal.ZERO,
+            "2026-12-30T12:00:00+05:30");
+    liveQuoteCache.put(new AngelOneLiveQuoteCacheEntry("99926000", cachedQuote, Instant.now()));
+
+    when(liveQuoteRepo.findByTickerIn(any())).thenReturn(List.of());
+    when(liveQuoteRepo.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    List<LiveQuote> result =
+        downloader.downloadLiveQuotes(OffsetDateTime.parse("2026-12-30T12:00:00+05:30"));
+
+    assertEquals(1, result.size());
+    assertEquals(new BigDecimal("24501.2500"), result.getFirst().getLtp());
+    verify(client, never()).getMarketQuotes(any(), any());
+    verify(liveQuoteRepo, times(1)).saveAll(any());
   }
 }

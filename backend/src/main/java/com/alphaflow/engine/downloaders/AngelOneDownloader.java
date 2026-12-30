@@ -2,8 +2,11 @@ package com.alphaflow.engine.downloaders;
 
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.AngelOneConfig;
+import com.alphaflow.engine.configs.AngelOneWebSocketConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneClient;
+import com.alphaflow.engine.downloaders.angelone.AngelOneLiveQuoteCache;
+import com.alphaflow.engine.downloaders.angelone.AngelOneWebSocketClient;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneCandle;
 import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneQuote;
 import com.alphaflow.engine.services.TradingCalendarService;
@@ -14,13 +17,16 @@ import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
@@ -32,19 +38,28 @@ public class AngelOneDownloader {
   private static final int MAX_QUOTE_BATCH_SIZE = 50;
 
   private final AngelOneConfig config;
+  private final AngelOneWebSocketConfig webSocketConfig;
   private final AngelOneClient client;
+  private final AngelOneWebSocketClient webSocketClient;
+  private final AngelOneLiveQuoteCache liveQuoteCache;
   private final IntradayPriceRepository intradayPriceRepository;
   private final TickerRepository tickerRepository;
   private final LiveQuoteRepository liveQuoteRepository;
 
   public AngelOneDownloader(
       AngelOneConfig config,
+      AngelOneWebSocketConfig webSocketConfig,
       AngelOneClient client,
+      AngelOneWebSocketClient webSocketClient,
+      AngelOneLiveQuoteCache liveQuoteCache,
       IntradayPriceRepository intradayPriceRepository,
       TickerRepository tickerRepository,
       LiveQuoteRepository liveQuoteRepository) {
     this.config = config;
+    this.webSocketConfig = webSocketConfig;
     this.client = client;
+    this.webSocketClient = webSocketClient;
+    this.liveQuoteCache = liveQuoteCache;
     this.intradayPriceRepository = intradayPriceRepository;
     this.tickerRepository = tickerRepository;
     this.liveQuoteRepository = liveQuoteRepository;
@@ -167,7 +182,7 @@ public class AngelOneDownloader {
     List<Ticker> activeTickers = tickerRepository.findByIsActiveTrue();
     if (!activeTickers.isEmpty()) {
       Map<Ticker, String> tickerTokens = resolveTickerTokens(activeTickers);
-      Map<String, AngelOneQuote> quotesByToken = fetchQuotesInBatches(tickerTokens.values());
+      Map<String, AngelOneQuote> quotesByToken = collectLiveQuotes(tickerTokens.values());
       if (!quotesByToken.isEmpty()) {
         List<LiveQuote> quotesToSave =
             mergeLiveQuotes(activeTickers, tickerTokens, quotesByToken, currentTimestamp);
@@ -197,11 +212,35 @@ public class AngelOneDownloader {
     return tickerTokens;
   }
 
-  private Map<String, AngelOneQuote> fetchQuotesInBatches(Iterable<String> tokens) {
-    List<String> allTokens = new ArrayList<>();
-    for (String token : tokens) {
-      allTokens.add(token);
+  private Map<String, AngelOneQuote> collectLiveQuotes(Collection<String> tokens) {
+    List<String> allTokens = new ArrayList<>(tokens);
+    webSocketClient.ensureConnected(allTokens);
+    if (!webSocketClient.isConnected()) {
+      log.error("Angel One WebSocket is disconnected; falling back to REST getMarketQuotes.");
     }
+    Instant now = Instant.now();
+    long staleThresholdSeconds = webSocketConfig.getStaleThresholdSeconds();
+    Map<String, AngelOneQuote> quotesByToken = new LinkedHashMap<>();
+    List<String> staleOrMissingTokens = new ArrayList<>();
+    for (String token : allTokens) {
+      Optional<AngelOneQuote> cachedQuote =
+          liveQuoteCache.getFreshQuote(token, now, staleThresholdSeconds);
+      if (cachedQuote.isPresent()) {
+        quotesByToken.put(token, cachedQuote.get());
+      } else {
+        staleOrMissingTokens.add(token);
+      }
+    }
+    if (!staleOrMissingTokens.isEmpty()) {
+      log.warn(
+          "Falling back to REST getMarketQuotes for {} stale or missing tokens.",
+          staleOrMissingTokens.size());
+      quotesByToken.putAll(fetchQuotesInBatches(staleOrMissingTokens));
+    }
+    return quotesByToken;
+  }
+
+  private Map<String, AngelOneQuote> fetchQuotesInBatches(List<String> allTokens) {
     Map<String, AngelOneQuote> quotesByToken = new LinkedHashMap<>();
     for (int i = 0; i < allTokens.size(); i += MAX_QUOTE_BATCH_SIZE) {
       int endIndex = Math.min(i + MAX_QUOTE_BATCH_SIZE, allTokens.size());

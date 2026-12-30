@@ -156,4 +156,48 @@ class AngelOneAuthManagerTest {
     assertFalse(authManager.login());
     assertNull(authManager.getValidJwtToken());
   }
+
+  @Test
+  void testGetValidFeedTokenTriggersLoginAndCaches() {
+    java.util.concurrent.atomic.AtomicInteger loginCount =
+        new java.util.concurrent.atomic.AtomicInteger(0);
+    server.createContext(
+        "/rest/auth/angelbroking/user/v1/loginByPassword",
+        exchange -> {
+          int count = loginCount.incrementAndGet();
+          String response =
+              "{\"status\":true,\"message\":\"SUCCESS\",\"errorcode\":\"\",\"data\":{"
+                  + "\"jwtToken\":\"jwt-"
+                  + count
+                  + "\",\"refreshToken\":\"refresh-"
+                  + count
+                  + "\",\"feedToken\":\"feed-token-"
+                  + count
+                  + "\"}}";
+          byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, bytes.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+          }
+        });
+
+    String feedToken = authManager.getValidFeedToken();
+    assertEquals("feed-token-1", feedToken);
+    assertEquals(1, loginCount.get());
+
+    String cachedFeedToken = authManager.getValidFeedToken();
+    assertEquals("feed-token-1", cachedFeedToken);
+    assertEquals(1, loginCount.get());
+
+    authManager.invalidateSession();
+    String refreshedFeedToken = authManager.getValidFeedToken();
+    assertEquals("feed-token-2", refreshedFeedToken);
+    assertEquals(2, loginCount.get());
+
+    config.setTokenTtl(java.time.Duration.ZERO);
+    String expiredTtlFeedToken = authManager.getValidFeedToken();
+    assertEquals("feed-token-3", expiredTtlFeedToken);
+    assertEquals(3, loginCount.get());
+  }
 }

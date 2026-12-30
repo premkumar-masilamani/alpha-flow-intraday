@@ -116,7 +116,18 @@ public class AngelOneAuthManager {
     }
   }
 
-  public String getFeedToken() {
+  public synchronized String getFeedToken() {
+    return feedToken;
+  }
+
+  public synchronized String getValidFeedToken() {
+    if (feedToken != null
+        && tokenGeneratedAt != null
+        && Duration.between(tokenGeneratedAt, Instant.now()).compareTo(config.getTokenTtl()) < 0) {
+      return feedToken;
+    }
+    log.debug("Angel One feed token missing or expired; initiating login.");
+    login();
     return feedToken;
   }
 }
