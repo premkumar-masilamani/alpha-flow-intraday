@@ -8,10 +8,10 @@ import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicator;
+import com.alphaflow.persistence.entities.IntradayIndicatorValue;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayIndicatorRepository;
+import com.alphaflow.persistence.repositories.IntradayIndicatorValueRepository;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -29,17 +29,17 @@ public class IndicatorService {
 
   private final IndicatorDefinitions indicatorDefinitions;
   private final IntradayPriceRepository intradayPriceRepository;
-  private final IntradayIndicatorRepository intradayIndicatorRepository;
+  private final IntradayIndicatorValueRepository intradayIndicatorValueRepository;
   private final IntradayIndicatorCalculator intradayIndicatorCalculator;
 
   public IndicatorService(
       IndicatorDefinitions indicatorDefinitions,
       IntradayPriceRepository intradayPriceRepository,
-      IntradayIndicatorRepository intradayIndicatorRepository,
+      IntradayIndicatorValueRepository intradayIndicatorValueRepository,
       IntradayIndicatorCalculator intradayIndicatorCalculator) {
     this.indicatorDefinitions = indicatorDefinitions;
     this.intradayPriceRepository = intradayPriceRepository;
-    this.intradayIndicatorRepository = intradayIndicatorRepository;
+    this.intradayIndicatorValueRepository = intradayIndicatorValueRepository;
     this.intradayIndicatorCalculator = intradayIndicatorCalculator;
   }
 
@@ -84,12 +84,10 @@ public class IndicatorService {
 
       OffsetDateTime startTime = prices.getLast().getPriceTime();
       OffsetDateTime endTime = prices.getFirst().getPriceTime();
-      List<Long> indicatorIds =
-          definitions.stream().map(IndicatorDefinition::getIndicatorDefinitionId).toList();
 
-      List<IntradayIndicator> rows =
-          intradayIndicatorRepository.findSeriesBetween(
-              ticker, indicatorIds, timeframe.getValue(), startTime, endTime);
+      List<IntradayIndicatorValue> rows =
+          intradayIndicatorValueRepository.findSeriesBetween(
+              ticker.getTickerId(), startTime, endTime);
 
       if (rows.isEmpty()) {
         log.info(
@@ -98,11 +96,11 @@ public class IndicatorService {
             ticker.getTickerSymbol());
         intradayIndicatorCalculator.calculateForTicker(ticker);
         rows =
-            intradayIndicatorRepository.findSeriesBetween(
-                ticker, indicatorIds, timeframe.getValue(), startTime, endTime);
+            intradayIndicatorValueRepository.findSeriesBetween(
+                ticker.getTickerId(), startTime, endTime);
       }
 
-      return IndicatorMapper.toSeries(rows);
+      return IndicatorMapper.toSeries(rows, definitions);
     } else {
       log.error("Unsupported timeframe for fetching indicator series: {}", timeframe);
       throw new IllegalArgumentException("Unsupported timeframe: " + timeframe);
