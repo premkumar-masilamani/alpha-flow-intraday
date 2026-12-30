@@ -17,7 +17,7 @@ class TickerControllerTest {
 
     TickerDto dto =
         TickerDto.builder()
-            .id(1L)
+            .id((short) 1)
             .symbol("NIFTY50")
             .name("NIFTY 50")
             .token("99926000")
@@ -41,7 +41,7 @@ class TickerControllerTest {
 
     TickerDto dto =
         TickerDto.builder()
-            .id(1L)
+            .id((short) 1)
             .symbol("NIFTY50")
             .name("NIFTY 50")
             .token("99926000")

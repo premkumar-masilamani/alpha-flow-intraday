@@ -20,7 +20,7 @@ class MarketHolidayControllerTest {
     MarketHolidayService service = mock(MarketHolidayService.class);
     MarketHolidayDto dto =
         MarketHolidayDto.builder()
-            .id(1L)
+            .id((short) 1)
             .country("IN")
             .holidayDate(LocalDate.of(2026, 1, 26))
             .name("Republic Day")
@@ -41,7 +41,7 @@ class MarketHolidayControllerTest {
     MarketHolidayService service = mock(MarketHolidayService.class);
     MarketStatusDto dto =
         MarketStatusDto.builder()
-            .id(1L)
+            .id((short) 1)
             .country("IN")
             .sessionDate(LocalDate.of(2024, 11, 1))
             .tradingDay(true)

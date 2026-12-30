@@ -44,13 +44,13 @@ class IndicatorServiceTest {
         .thenReturn(
             List.of(
                 IndicatorDefinition.builder()
-                    .indicatorDefinitionId(1L)
+                    .indicatorDefinitionId((short) 1)
                     .indicatorType(IndicatorType.SUPERTREND)
                     .source(PriceSource.CLOSE)
                     .params(Map.of("period", 7, "multiplier", 3))
                     .build(),
                 IndicatorDefinition.builder()
-                    .indicatorDefinitionId(2L)
+                    .indicatorDefinitionId((short) 2)
                     .indicatorType(IndicatorType.SUPERTREND)
                     .source(PriceSource.CLOSE)
                     .params(Map.of("period", 21, "multiplier", 1))
@@ -73,7 +73,7 @@ class IndicatorServiceTest {
     IndicatorCalculator calculator = mock(IndicatorCalculator.class);
 
     IndicatorService service = new IndicatorService(definitions, priceRepo, valueRepo, calculator);
-    Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
+    Ticker ticker = Ticker.builder().tickerId((short) 1).tickerSymbol("NIFTY50").build();
     LocalDate endDate = LocalDate.of(2026, 12, 17);
 
     when(definitions.getDefinitions()).thenReturn(List.of());
@@ -81,7 +81,7 @@ class IndicatorServiceTest {
 
     IndicatorDefinition def =
         IndicatorDefinition.builder()
-            .indicatorDefinitionId(1L)
+            .indicatorDefinitionId((short) 1)
             .indicatorType(IndicatorType.SUPERTREND)
             .source(PriceSource.CLOSE)
             .params(Map.of("period", 7, "multiplier", 3))
@@ -98,12 +98,14 @@ class IndicatorServiceTest {
 
     IndicatorValue row =
         IndicatorValue.builder()
-            .id(new IndicatorValueId(1L, t2))
+            .id(new IndicatorValueId((short) 1, t2))
             .ticker(ticker)
             .supertrendClose73Val(BigDecimal.valueOf(24000))
             .supertrendClose73Dir((short) 1)
             .build();
-    when(valueRepo.findSeriesBetween(1L, t1, t2)).thenReturn(List.of()).thenReturn(List.of(row));
+    when(valueRepo.findSeriesBetween((short) 1, t1, t2))
+        .thenReturn(List.of())
+        .thenReturn(List.of(row));
 
     List<IndicatorSeriesDto> series = service.getIndicatorSeries(ticker, endDate, 0, 250);
     verify(calculator).calculateForTicker(ticker);

@@ -174,7 +174,7 @@ public class IndicatorCalculator {
                 row.priceHigh(),
                 row.priceLow(),
                 row.priceClose(),
-                row.volume()))
+                BigDecimal.valueOf(row.volume())))
         .toList();
   }
 

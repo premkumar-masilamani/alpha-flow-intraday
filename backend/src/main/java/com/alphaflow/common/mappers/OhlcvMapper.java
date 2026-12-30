@@ -2,6 +2,7 @@ package com.alphaflow.common.mappers;
 
 import com.alphaflow.api.dtos.OhlcvDto;
 import com.alphaflow.persistence.entities.Price;
+import java.math.BigDecimal;
 
 public class OhlcvMapper {
 
@@ -15,7 +16,7 @@ public class OhlcvMapper {
         .priceHigh(price.getPriceHigh())
         .priceLow(price.getPriceLow())
         .priceClose(price.getPriceClose())
-        .volume(price.getVolume())
+        .volume(BigDecimal.valueOf(price.getVolume()))
         .build();
   }
 }

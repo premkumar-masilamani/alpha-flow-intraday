@@ -7,6 +7,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SpecialTradingSessionRepository
-    extends JpaRepository<SpecialTradingSession, Long> {
+    extends JpaRepository<SpecialTradingSession, Short> {
   List<SpecialTradingSession> findAllByOrderBySessionDateAsc();
 }

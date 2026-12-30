@@ -10,4 +10,4 @@ public record OhlcvProjection(
     BigDecimal priceHigh,
     BigDecimal priceLow,
     BigDecimal priceClose,
-    BigDecimal volume) {}
+    Integer volume) {}

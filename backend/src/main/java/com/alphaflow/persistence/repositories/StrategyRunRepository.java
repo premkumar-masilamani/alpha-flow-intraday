@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface StrategyRunRepository extends JpaRepository<StrategyRun, Long> {
+public interface StrategyRunRepository extends JpaRepository<StrategyRun, Integer> {
 
   @Query(
       value =
@@ -32,7 +32,8 @@ public interface StrategyRunRepository extends JpaRepository<StrategyRun, Long> 
           GROUP BY sr.strategy_name
           """,
       nativeQuery = true)
-  List<StrategySummaryProjection> findStrategySummariesByTickerId(@Param("tickerId") Long tickerId);
+  List<StrategySummaryProjection> findStrategySummariesByTickerId(
+      @Param("tickerId") Short tickerId);
 
   Page<StrategyRun> findByStrategyNameAndTickerOrderByEntryDateDescStrategyRunIdDesc(
       String strategyName, Ticker ticker, Pageable pageable);

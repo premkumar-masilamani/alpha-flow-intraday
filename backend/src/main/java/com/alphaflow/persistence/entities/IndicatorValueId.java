@@ -21,7 +21,7 @@ public class IndicatorValueId implements Serializable {
   private static final long serialVersionUID = 1L;
 
   @Column(name = "ticker_id", nullable = false)
-  private Long tickerId;
+  private Short tickerId;
 
   @Column(name = "price_time", nullable = false)
   private OffsetDateTime priceTime;

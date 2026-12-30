@@ -66,7 +66,7 @@ class StrategyExecutionServiceTest {
 
     activeTicker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
@@ -95,7 +95,7 @@ class StrategyExecutionServiceTest {
   void testRunStrategyForTicker_SkipsUnsupportedTickerScope() {
     Ticker stockTicker =
         Ticker.builder()
-            .tickerId(2L)
+            .tickerId((short) 2)
             .tickerSymbol("RELIANCE")
             .tickerType(TickerType.STOCK)
             .isActive(true)
@@ -128,7 +128,7 @@ class StrategyExecutionServiceTest {
             .priceHigh(new BigDecimal("24100"))
             .priceLow(new BigDecimal("23900"))
             .priceClose(new BigDecimal("24050"))
-            .volume(new BigDecimal("1000"))
+            .volume(1000)
             .build();
 
     when(priceRepository.findFirstByTickerOrderByPriceTimeAsc(eq(activeTicker)))
@@ -149,7 +149,7 @@ class StrategyExecutionServiceTest {
     LocalDate exitDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(1);
     StrategyRun existingRun =
         StrategyRun.builder()
-            .strategyRunId(10L)
+            .strategyRunId(10)
             .strategyName(STRATEGY_NAME)
             .ticker(activeTicker)
             .entryDate(entryDate)
@@ -173,7 +173,7 @@ class StrategyExecutionServiceTest {
             .priceHigh(new BigDecimal("24100"))
             .priceLow(new BigDecimal("23900"))
             .priceClose(new BigDecimal("24050"))
-            .volume(new BigDecimal("1000"))
+            .volume(1000)
             .build();
 
     when(priceRepository.findByTickerAndPriceTimeBetweenOrderByPriceTimeAsc(
@@ -191,7 +191,7 @@ class StrategyExecutionServiceTest {
     LocalDate entryDate = LocalDate.now(MarketConfig.IST_ZONE).minusDays(1);
     StrategyRun existingRun =
         StrategyRun.builder()
-            .strategyRunId(11L)
+            .strategyRunId(11)
             .strategyName(STRATEGY_NAME)
             .ticker(activeTicker)
             .entryDate(entryDate)
@@ -213,7 +213,7 @@ class StrategyExecutionServiceTest {
             .priceHigh(new BigDecimal("24100"))
             .priceLow(new BigDecimal("23900"))
             .priceClose(new BigDecimal("24050"))
-            .volume(new BigDecimal("1000"))
+            .volume(1000)
             .build();
 
     when(priceRepository.findByTickerAndPriceTimeBetweenOrderByPriceTimeAsc(
@@ -244,7 +244,7 @@ class StrategyExecutionServiceTest {
   void testExecuteLiveStrategiesEvaluatesActiveQuotes() {
     LiveQuote liveQuote =
         LiveQuote.builder()
-            .liveQuoteId(10L)
+            .liveQuoteId((short) 10)
             .ticker(activeTicker)
             .lastPrice(new BigDecimal("25000.00"))
             .quoteTime(OffsetDateTime.now())
@@ -262,7 +262,7 @@ class StrategyExecutionServiceTest {
     when(strategy.getExecutionMode()).thenReturn(StrategyExecutionMode.BACKTEST_ONLY);
     LiveQuote liveQuote =
         LiveQuote.builder()
-            .liveQuoteId(10L)
+            .liveQuoteId((short) 10)
             .ticker(activeTicker)
             .lastPrice(new BigDecimal("25000.00"))
             .quoteTime(OffsetDateTime.now())
@@ -280,7 +280,7 @@ class StrategyExecutionServiceTest {
     when(strategy.getExecutionMode()).thenReturn(StrategyExecutionMode.NONE);
     LiveQuote liveQuote =
         LiveQuote.builder()
-            .liveQuoteId(10L)
+            .liveQuoteId((short) 10)
             .ticker(activeTicker)
             .lastPrice(new BigDecimal("25000.00"))
             .quoteTime(OffsetDateTime.now())

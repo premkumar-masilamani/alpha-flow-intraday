@@ -1,6 +1,8 @@
 package com.alphaflow.persistence.entities;
 
+import com.alphaflow.persistence.converters.PaiseBigDecimalConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -38,7 +40,7 @@ public class Price {
       sequenceName = "prices_price_id_seq",
       allocationSize = 50)
   @Column(name = "price_id")
-  private Long priceId;
+  private Integer priceId;
 
   @EqualsAndHashCode.Include
   @ManyToOne(fetch = FetchType.LAZY)
@@ -49,18 +51,22 @@ public class Price {
   @Column(name = "price_time", nullable = false)
   private OffsetDateTime priceTime;
 
-  @Column(name = "price_open", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "price_open", nullable = false)
   private BigDecimal priceOpen;
 
-  @Column(name = "price_high", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "price_high", nullable = false)
   private BigDecimal priceHigh;
 
-  @Column(name = "price_low", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "price_low", nullable = false)
   private BigDecimal priceLow;
 
-  @Column(name = "price_close", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "price_close", nullable = false)
   private BigDecimal priceClose;
 
-  @Column(name = "volume", nullable = false, precision = 18, scale = 4)
-  private BigDecimal volume;
+  @Column(name = "volume", nullable = false)
+  private Integer volume;
 }

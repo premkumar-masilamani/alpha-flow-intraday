@@ -19,14 +19,14 @@ class IndicatorDefinitionsTest {
     IndicatorDefinitionRepository repository = mock(IndicatorDefinitionRepository.class);
     IndicatorDefinition def1 =
         IndicatorDefinition.builder()
-            .indicatorDefinitionId(1L)
+            .indicatorDefinitionId((short) 1)
             .indicatorType(IndicatorType.SUPERTREND)
             .source(PriceSource.CLOSE)
             .params(Map.of("period", 7, "multiplier", 3))
             .build();
     IndicatorDefinition def2 =
         IndicatorDefinition.builder()
-            .indicatorDefinitionId(2L)
+            .indicatorDefinitionId((short) 2)
             .indicatorType(IndicatorType.SUPERTREND)
             .source(PriceSource.CLOSE)
             .params(Map.of("period", 21, "multiplier", 1))

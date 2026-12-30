@@ -48,7 +48,7 @@ public class AngelOneScrip {
       allocationSize = 50)
   @Column(name = "scrip_id")
   @EqualsAndHashCode.Include
-  private Long scripId;
+  private Integer scripId;
 
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "ticker_id", nullable = false)
@@ -57,31 +57,31 @@ public class AngelOneScrip {
   @Column(name = "session_date", nullable = false)
   private LocalDate sessionDate;
 
-  @Column(name = "token", length = 50, nullable = false)
+  @Column(name = "token", length = 20, nullable = false)
   private String token;
 
-  @Column(name = "symbol", length = 100, nullable = false)
+  @Column(name = "symbol", length = 50, nullable = false)
   private String symbol;
 
-  @Column(name = "name", length = 50, nullable = false)
+  @Column(name = "name", length = 20, nullable = false)
   private String name;
 
   @Column(name = "expiry_date", nullable = false)
   private LocalDate expiryDate;
 
-  @Column(name = "strike_price", precision = 18, scale = 4, nullable = false)
+  @Column(name = "strike_price", precision = 10, scale = 2, nullable = false)
   private BigDecimal strikePrice;
 
   @Column(name = "lot_size", nullable = false)
-  private Integer lotSize;
+  private Short lotSize;
 
-  @Column(name = "instrument_type", length = 20, nullable = false)
+  @Column(name = "instrument_type", length = 10, nullable = false)
   private String instrumentType;
 
-  @Column(name = "exchange", length = 20, nullable = false)
+  @Column(name = "exchange", length = 10, nullable = false)
   private String exchange;
 
-  @Column(name = "tick_size", precision = 10, scale = 4, nullable = false)
+  @Column(name = "tick_size", precision = 6, scale = 2, nullable = false)
   private BigDecimal tickSize;
 
   @Column(name = "created_at", nullable = false, updatable = false)

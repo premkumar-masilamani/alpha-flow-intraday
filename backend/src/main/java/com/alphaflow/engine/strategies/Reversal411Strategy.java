@@ -69,7 +69,7 @@ public class Reversal411Strategy implements Strategy {
   private final NotificationTemplateEngine notificationTemplateEngine;
   private final ObjectMapper objectMapper;
   private final TradeReturnCalculator tradeReturnCalculator;
-  private final ConcurrentMap<Long, Reversal411StrategyState> stateMap = new ConcurrentHashMap<>();
+  private final ConcurrentMap<Short, Reversal411StrategyState> stateMap = new ConcurrentHashMap<>();
 
   public Reversal411Strategy(
       PriceRepository priceRepository,

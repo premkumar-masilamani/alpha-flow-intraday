@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface MarketHolidayRepository extends JpaRepository<MarketHoliday, Long> {
+public interface MarketHolidayRepository extends JpaRepository<MarketHoliday, Short> {
 
   List<MarketHoliday> findAllByOrderByHolidayDateAsc();
 }

@@ -22,7 +22,7 @@ class OhlcvMapperTest {
             .priceHigh(new BigDecimal("25100.00"))
             .priceLow(new BigDecimal("24950.00"))
             .priceClose(new BigDecimal("25050.00"))
-            .volume(new BigDecimal("15000"))
+            .volume(15000)
             .build();
 
     OhlcvDto dto = OhlcvMapper.toDto(price);

@@ -20,7 +20,7 @@ public record IndicatorPriceBar(
         price.getPriceHigh(),
         price.getPriceLow(),
         price.getPriceClose(),
-        price.getVolume());
+        BigDecimal.valueOf(price.getVolume()));
   }
 
   public BigDecimal valueFor(PriceSource source) {

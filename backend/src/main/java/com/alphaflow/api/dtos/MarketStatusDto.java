@@ -6,7 +6,7 @@ import lombok.Builder;
 
 @Builder
 public record MarketStatusDto(
-    Long id,
+    Short id,
     String country,
     LocalDate sessionDate,
     boolean open,

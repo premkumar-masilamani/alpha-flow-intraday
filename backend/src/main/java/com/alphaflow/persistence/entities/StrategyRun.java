@@ -38,9 +38,9 @@ public class StrategyRun {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "strategy_run_id")
   @EqualsAndHashCode.Include
-  private Long strategyRunId;
+  private Integer strategyRunId;
 
-  @Column(name = "strategy_name", nullable = false, length = 100)
+  @Column(name = "strategy_name", nullable = false, length = 50)
   private String strategyName;
 
   @ManyToOne(fetch = FetchType.LAZY)
@@ -56,16 +56,16 @@ public class StrategyRun {
   @Column(name = "direction", nullable = false, length = 10)
   private String direction;
 
-  @Column(name = "entry_price", precision = 18, scale = 4, nullable = false)
+  @Column(name = "entry_price", precision = 12, scale = 2, nullable = false)
   private BigDecimal entryPrice;
 
-  @Column(name = "exit_price", precision = 18, scale = 4)
+  @Column(name = "exit_price", precision = 12, scale = 2)
   private BigDecimal exitPrice;
 
-  @Column(name = "invested_amount", precision = 18, scale = 4)
+  @Column(name = "invested_amount", precision = 12, scale = 2)
   private BigDecimal investedAmount;
 
-  @Column(name = "final_amount", precision = 18, scale = 4)
+  @Column(name = "final_amount", precision = 12, scale = 2)
   private BigDecimal finalAmount;
 
   @Column(name = "notification", nullable = false)

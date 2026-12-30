@@ -91,7 +91,7 @@ class AngelOneScripMasterManagerTest {
 
     niftyTicker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .tickerName("NIFTY 50")
             .token("99926000")
@@ -139,7 +139,7 @@ class AngelOneScripMasterManagerTest {
     LocalDate tradingDay = LocalDate.of(2026, 10, 16);
     Ticker blankScripTicker =
         Ticker.builder()
-            .tickerId(2L)
+            .tickerId((short) 2)
             .tickerSymbol("TEST")
             .scripSymbol("   ")
             .tickerType(TickerType.INDEX)
@@ -163,7 +163,7 @@ class AngelOneScripMasterManagerTest {
 
     AngelOneScrip savedScrip =
         AngelOneScrip.builder()
-            .scripId(10L)
+            .scripId(10)
             .ticker(niftyTicker)
             .sessionDate(tradingDay)
             .token("39756")
@@ -171,7 +171,7 @@ class AngelOneScripMasterManagerTest {
             .name("NIFTY")
             .expiryDate(LocalDate.of(2026, 11, 9))
             .strikePrice(new BigDecimal("20300.0000"))
-            .lotSize(65)
+            .lotSize((short) 65)
             .instrumentType("OPTIDX")
             .exchange("NFO")
             .tickSize(new BigDecimal("0.0500"))
@@ -336,13 +336,13 @@ class AngelOneScripMasterManagerTest {
     assertEquals("39756", first.getToken());
     assertEquals("NIFTY", first.getName());
     assertEquals(new BigDecimal("20300.0000"), first.getStrikePrice());
-    assertEquals(65, first.getLotSize());
+    assertEquals((short) 65, first.getLotSize());
     assertEquals(new BigDecimal("0.0500"), first.getTickSize());
 
     AngelOneScrip second = saved.get(1);
     assertEquals("39764", second.getToken());
     assertEquals(new BigDecimal("20400.0000"), second.getStrikePrice());
-    assertEquals(1, second.getLotSize());
+    assertEquals((short) 1, second.getLotSize());
     assertEquals(new BigDecimal("0.0000"), second.getTickSize());
   }
 

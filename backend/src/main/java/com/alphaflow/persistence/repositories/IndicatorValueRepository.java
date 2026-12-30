@@ -23,7 +23,7 @@ public interface IndicatorValueRepository extends JpaRepository<IndicatorValue, 
       ORDER BY v.id.priceTime ASC
       """)
   List<IndicatorValue> findSeriesBetween(
-      @Param("tickerId") Long tickerId,
+      @Param("tickerId") Short tickerId,
       @Param("startTime") OffsetDateTime startTime,
       @Param("endTime") OffsetDateTime endTime);
 
@@ -35,7 +35,8 @@ public interface IndicatorValueRepository extends JpaRepository<IndicatorValue, 
       ORDER BY v.id.priceTime ASC
       """)
   List<IndicatorValue> findByTickerIdAndPriceTimeIn(
-      @Param("tickerId") Long tickerId, @Param("priceTimes") Collection<OffsetDateTime> priceTimes);
+      @Param("tickerId") Short tickerId,
+      @Param("priceTimes") Collection<OffsetDateTime> priceTimes);
 
   @Query(
       """
@@ -51,5 +52,5 @@ public interface IndicatorValueRepository extends JpaRepository<IndicatorValue, 
       FROM IndicatorValue v
       WHERE v.id.tickerId = :tickerId
       """)
-  IndicatorColumnMaxTimeProjection findColumnMaxTimes(@Param("tickerId") Long tickerId);
+  IndicatorColumnMaxTimeProjection findColumnMaxTimes(@Param("tickerId") Short tickerId);
 }

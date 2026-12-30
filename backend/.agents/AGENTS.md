@@ -21,8 +21,9 @@ make format
 ## Boundaries
 
 ### Always do
-- Use `BigDecimal` for prices, monetary values, and volume.
-- Use `Long` for all IDs and `LocalDate` / `LocalDateTime` for dates.
+- Use `Short` for `tickers`, `market_holidays`, `special_trading_sessions`, `indicator_definitions`, and `live_quotes` IDs, and `Integer` for `prices`, `strategy_runs`, and `angel_one_scrips` IDs.
+- Use `PaiseBigDecimalConverter` on `prices` and `live_quotes` OHLC fields (`INTEGER` paise in SQL, `BigDecimal` in Java), and `Integer` for `prices.volume`.
+- Use `LocalDate` / `LocalDateTime` for dates.
 - Enforce strict boundaries: `api` depends on `engine`, `persistence`, and `common`; `engine` depends on `persistence` and `common`; `persistence` depends on `common`; `common` is completely self-contained and can be used by all layers.
 - Ensure all Java files contain exactly one Java type definition (only one class, record, interface, or enum per file) with no nested or extra package-private helper type definitions.
 - Ensure all code (including tests and newly generated files) fully conforms to Checkstyle, PMD, and Spotless formatting rules. Fix code quality warnings in the source code rather than suppressing them.

@@ -14,7 +14,7 @@ class TickerMapperTest {
   void testToDtoSuccess() {
     Ticker ticker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .tickerName("NIFTY 50")
             .token("99926000")
@@ -24,7 +24,7 @@ class TickerMapperTest {
 
     TickerDto dto = TickerMapper.toDto(ticker);
     assertNotNull(dto);
-    assertEquals(1L, dto.id());
+    assertEquals((short) 1, dto.id());
     assertEquals("NIFTY50", dto.symbol());
     assertEquals("NIFTY 50", dto.name());
     assertEquals("99926000", dto.token());

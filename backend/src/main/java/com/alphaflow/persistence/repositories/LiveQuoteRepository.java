@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface LiveQuoteRepository extends JpaRepository<LiveQuote, Long> {
+public interface LiveQuoteRepository extends JpaRepository<LiveQuote, Short> {
 
   @EntityGraph(attributePaths = {"ticker"})
   Optional<LiveQuote> findByTicker(Ticker ticker);

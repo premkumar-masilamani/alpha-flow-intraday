@@ -235,7 +235,7 @@ public class AngelOneScripMasterManager {
             .name(normalizedName)
             .expiryDate(expiryDate)
             .strikePrice(strikePrice)
-            .lotSize(parseIntOrDefault(rawLotSize, DEFAULT_LOT_SIZE))
+            .lotSize((short) parseIntOrDefault(rawLotSize, DEFAULT_LOT_SIZE))
             .instrumentType(instrumentType)
             .exchange(exchange)
             .tickSize(parseTickSize(rawTickSize))

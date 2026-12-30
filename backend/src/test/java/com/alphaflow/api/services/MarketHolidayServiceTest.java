@@ -37,7 +37,7 @@ class MarketHolidayServiceTest {
   void testGetHolidaysReturnsAllRecords() {
     MarketHoliday holiday =
         MarketHoliday.builder()
-            .marketHolidayId(1L)
+            .marketHolidayId((short) 1)
             .country("IN")
             .holidayDate(LocalDate.of(2026, 1, 26))
             .name("Republic Day")
@@ -48,7 +48,7 @@ class MarketHolidayServiceTest {
     List<MarketHolidayDto> result = marketHolidayService.getHolidays();
 
     assertEquals(1, result.size());
-    assertEquals(1L, result.getFirst().id());
+    assertEquals((short) 1, result.getFirst().id());
     assertEquals("IN", result.getFirst().country());
     assertEquals(LocalDate.of(2026, 1, 26), result.getFirst().holidayDate());
     assertEquals("Republic Day", result.getFirst().name());
@@ -59,7 +59,7 @@ class MarketHolidayServiceTest {
   void testGetSpecialSessionsReturnsAllRecords() {
     SpecialTradingSession session =
         SpecialTradingSession.builder()
-            .specialTradingSessionId(1L)
+            .specialTradingSessionId((short) 1)
             .country("IN")
             .sessionDate(LocalDate.of(2024, 11, 1))
             .sessionName("Diwali Muhurat Trading")
@@ -73,7 +73,7 @@ class MarketHolidayServiceTest {
     List<MarketStatusDto> result = marketHolidayService.getSpecialSessions();
 
     assertEquals(1, result.size());
-    assertEquals(1L, result.getFirst().id());
+    assertEquals((short) 1, result.getFirst().id());
     assertEquals("Diwali Muhurat Trading", result.getFirst().sessionName());
     assertEquals(LocalTime.of(18, 0), result.getFirst().sessionStartTime());
     assertEquals(LocalTime.of(19, 0), result.getFirst().sessionEndTime());

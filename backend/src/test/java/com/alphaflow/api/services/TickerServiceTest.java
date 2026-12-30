@@ -29,7 +29,7 @@ class TickerServiceTest {
     repo = mock(TickerRepository.class);
     niftyTicker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .tickerName("NIFTY 50")
             .token("99926000")
@@ -38,7 +38,7 @@ class TickerServiceTest {
             .build();
     bankNiftyTicker =
         Ticker.builder()
-            .tickerId(2L)
+            .tickerId((short) 2)
             .tickerSymbol("BANKNIFTY")
             .tickerName("BANK NIFTY")
             .token("99926009")

@@ -35,7 +35,7 @@ public class IndicatorDefinition {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "indicator_definition_id")
-  private Long indicatorDefinitionId;
+  private Short indicatorDefinitionId;
 
   @EqualsAndHashCode.Include
   @Enumerated(EnumType.STRING)
