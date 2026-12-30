@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
+import com.alphaflow.engine.downloaders.angelone.AngelOneWebSocketClient;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
 import com.alphaflow.persistence.entities.SpecialTradingSession;
@@ -32,6 +33,7 @@ class IntradaySchedulerTest {
 
   private AngelOneConfig config;
   private AngelOneScripMasterManager scripMasterManager;
+  private AngelOneWebSocketClient webSocketClient;
   private StrategyExecutionService strategyExecutionService;
   private JobOperator jobOperator;
   private Job intradayCandleJob;
@@ -47,6 +49,7 @@ class IntradaySchedulerTest {
     config.setSessionEndTime(LocalTime.MAX);
 
     scripMasterManager = mock(AngelOneScripMasterManager.class);
+    webSocketClient = mock(AngelOneWebSocketClient.class);
     strategyExecutionService = mock(StrategyExecutionService.class);
     jobOperator = mock(JobOperator.class);
     intradayCandleJob = mock(Job.class);
@@ -55,6 +58,7 @@ class IntradaySchedulerTest {
         new IntradayScheduler(
             config,
             scripMasterManager,
+            webSocketClient,
             strategyExecutionService,
             jobOperator,
             intradayCandleJob,
@@ -168,6 +172,7 @@ class IntradaySchedulerTest {
 
     scheduler.runLiveQuoteUpdate();
 
+    verify(webSocketClient, times(1)).disconnect();
     verify(jobOperator, never()).start(any(Job.class), any(JobParameters.class));
   }
 

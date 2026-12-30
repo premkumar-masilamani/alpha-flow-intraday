@@ -101,8 +101,10 @@ public class AngelOneClient {
                 ? candidateWindowEnd
                 : expectedCompletedTime;
 
-        String fromDateStr = currentWindowStart.format(CHUNK_DATE_TIME_FORMATTER);
-        String toDateStr = currentWindowEnd.format(CHUNK_DATE_TIME_FORMATTER);
+        String fromDateStr =
+            currentWindowStart.atZoneSameInstant(IST_ZONE).format(CHUNK_DATE_TIME_FORMATTER);
+        String toDateStr =
+            currentWindowEnd.atZoneSameInstant(IST_ZONE).format(CHUNK_DATE_TIME_FORMATTER);
 
         log.info(
             "Syncing 15m candles for token {} from {} to {}", symbolToken, fromDateStr, toDateStr);
@@ -193,7 +195,8 @@ public class AngelOneClient {
             String message = root.path("message").asText();
             String errorCode = root.path("errorcode").asText();
             if (isRateLimitError(message, errorCode) && attempt < maxAttempts) {
-              rateLimiter.applyBackoff(attempt, "getCandleData");
+              rateLimiter.applyBackoff(
+                  attempt, "getCandleData [code=" + errorCode + ", msg=" + message + "]");
               continue;
             }
             log.warn(
@@ -209,7 +212,8 @@ public class AngelOneClient {
         return null;
       } catch (HttpStatusCodeException exception) {
         if (isRateLimitException(exception) && attempt < maxAttempts) {
-          rateLimiter.applyBackoff(attempt, "getCandleData");
+          rateLimiter.applyBackoff(
+              attempt, "getCandleData [HTTP " + exception.getStatusCode().value() + "]");
         } else {
           log.warn("Failed to fetch candle data from Angel One: {}", exception.getMessage());
           return null;
@@ -292,7 +296,8 @@ public class AngelOneClient {
               String message = root.path("message").asText();
               String errorCode = root.path("errorcode").asText();
               if (isRateLimitError(message, errorCode) && attempt < maxAttempts) {
-                rateLimiter.applyBackoff(attempt, "getMarketQuotes");
+                rateLimiter.applyBackoff(
+                    attempt, "getMarketQuotes [code=" + errorCode + ", msg=" + message + "]");
                 continue;
               }
               if ("AG8001".equalsIgnoreCase(errorCode)) {
@@ -310,7 +315,8 @@ public class AngelOneClient {
           return Collections.emptyMap();
         } catch (HttpStatusCodeException exception) {
           if (isRateLimitException(exception) && attempt < maxAttempts) {
-            rateLimiter.applyBackoff(attempt, "getMarketQuotes");
+            rateLimiter.applyBackoff(
+                attempt, "getMarketQuotes [HTTP " + exception.getStatusCode().value() + "]");
           } else {
             log.warn("Failed to fetch quotes from Angel One: {}", exception.getMessage());
             return Collections.emptyMap();

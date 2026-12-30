@@ -4,6 +4,7 @@ import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.configs.PipelineConfig;
 import com.alphaflow.engine.downloaders.angelone.AngelOneScripMasterManager;
+import com.alphaflow.engine.downloaders.angelone.AngelOneWebSocketClient;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
 import com.alphaflow.engine.utils.SchedulerUtils;
@@ -27,6 +28,7 @@ public class IntradayScheduler {
 
   private final AngelOneConfig angelOneConfig;
   private final AngelOneScripMasterManager angelOneScripMasterManager;
+  private final AngelOneWebSocketClient angelOneWebSocketClient;
   private final StrategyExecutionService strategyExecutionService;
   private final JobOperator jobOperator;
   private final Job intradayCandleJob;
@@ -37,12 +39,14 @@ public class IntradayScheduler {
   public IntradayScheduler(
       AngelOneConfig angelOneConfig,
       AngelOneScripMasterManager angelOneScripMasterManager,
+      AngelOneWebSocketClient angelOneWebSocketClient,
       StrategyExecutionService strategyExecutionService,
       JobOperator jobOperator,
       @Qualifier(PipelineConfig.INTRADAY_CANDLE_PIPELINE_JOB) Job intradayCandleJob,
       @Qualifier(PipelineConfig.LIVE_QUOTE_PIPELINE_JOB) Job liveQuoteJob) {
     this.angelOneConfig = angelOneConfig;
     this.angelOneScripMasterManager = angelOneScripMasterManager;
+    this.angelOneWebSocketClient = angelOneWebSocketClient;
     this.strategyExecutionService = strategyExecutionService;
     this.jobOperator = jobOperator;
     this.intradayCandleJob = intradayCandleJob;
@@ -130,6 +134,7 @@ public class IntradayScheduler {
         log.warn("Live quote update skipped: a previous run is still in progress.");
       }
     } else {
+      angelOneWebSocketClient.disconnect();
       log.debug(
           "Skipping live quote update: Indian market session is closed at {}.", currentMarketTime);
     }

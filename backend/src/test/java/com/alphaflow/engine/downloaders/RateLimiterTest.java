@@ -39,6 +39,21 @@ class RateLimiterTest {
   }
 
   @Test
+  void testSharedThrottleAcrossEndpoints() {
+    RateLimiterConfig rateLimiterConfig =
+        RateLimiterConfig.builder().delayMilliseconds(25L).build();
+
+    RateLimiter rateLimiter = new RateLimiter(rateLimiterConfig);
+
+    long start = System.currentTimeMillis();
+    rateLimiter.throttleAngelOneLogin();
+    rateLimiter.throttleAngelOneCandles();
+    long elapsed = System.currentTimeMillis() - start;
+
+    assertTrue(elapsed >= 20, "Expected shared throttle delay >= 20ms, but was " + elapsed);
+  }
+
+  @Test
   void testThrottleExplicitDelayElapsedBranch() {
     RateLimiterConfig rateLimiterConfig = RateLimiterConfig.builder().delayMilliseconds(0L).build();
 
@@ -116,8 +131,8 @@ class RateLimiterTest {
     assertEquals(2500L, config.getDelayMilliseconds());
     assertEquals(0L, config.getInterChunkDelayMilliseconds());
     assertEquals(4, config.getMaxRateLimitRetries());
-    assertEquals(10000L, config.getInitialBackoffMs());
+    assertEquals(3000L, config.getInitialBackoffMs());
     assertEquals(2.0, config.getBackoffMultiplier());
-    assertEquals(2000L, config.getJitterRangeMs());
+    assertEquals(1000L, config.getJitterRangeMs());
   }
 }
