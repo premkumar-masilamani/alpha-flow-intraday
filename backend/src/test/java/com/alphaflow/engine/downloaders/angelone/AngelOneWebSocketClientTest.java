@@ -23,7 +23,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -154,6 +156,15 @@ class AngelOneWebSocketClientTest {
     when(webSocketBuilder.buildAsync(any(URI.class), any(WebSocket.Listener.class)))
         .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Handshake failed")));
     assertFalse(client.connectAndSubscribe(List.of("99926000")));
+
+    @SuppressWarnings("unchecked")
+    HttpResponse<Object> handshakeResponse = mock(HttpResponse.class);
+    when(handshakeResponse.statusCode()).thenReturn(403);
+    when(handshakeResponse.body()).thenReturn("Forbidden");
+    when(webSocketBuilder.buildAsync(any(URI.class), any(WebSocket.Listener.class)))
+        .thenReturn(
+            CompletableFuture.failedFuture(new WebSocketHandshakeException(handshakeResponse)));
+    assertFalse(client.connectAndSubscribe(List.of("99926000")));
     assertFalse(client.isConnected());
     verify(webSocket, never()).sendClose(anyInt(), anyString());
   }
@@ -164,7 +175,8 @@ class AngelOneWebSocketClientTest {
     verify(webSocket, times(1)).request(1);
 
     client.onText(webSocket, "pong", true);
-    verify(webSocket, times(2)).request(1);
+    client.onText(webSocket, "{\"error\":\"invalid\"}", true);
+    verify(webSocket, times(3)).request(1);
 
     byte[] packet = buildMode1Packet("99926000", 1735540200000L, 2450125L);
     byte[] firstHalf = new byte[20];

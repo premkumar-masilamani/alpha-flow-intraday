@@ -101,8 +101,10 @@ public class AngelOneClient {
                 ? candidateWindowEnd
                 : expectedCompletedTime;
 
-        String fromDateStr = currentWindowStart.format(CHUNK_DATE_TIME_FORMATTER);
-        String toDateStr = currentWindowEnd.format(CHUNK_DATE_TIME_FORMATTER);
+        String fromDateStr =
+            currentWindowStart.atZoneSameInstant(IST_ZONE).format(CHUNK_DATE_TIME_FORMATTER);
+        String toDateStr =
+            currentWindowEnd.atZoneSameInstant(IST_ZONE).format(CHUNK_DATE_TIME_FORMATTER);
 
         log.info(
             "Syncing 15m candles for token {} from {} to {}", symbolToken, fromDateStr, toDateStr);

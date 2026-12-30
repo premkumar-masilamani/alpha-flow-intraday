@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
 import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.List;
@@ -33,7 +34,7 @@ public class AngelOneWebSocketClient implements WebSocket.Listener {
   private static final int ACTION_SUBSCRIBE = 1;
   private static final int MODE_1_LTP = 1;
   private static final int EXCHANGE_TYPE_NSE_CM = 1;
-  private static final String CORRELATION_ID = "alphaflow-intraday-1";
+  private static final String CORRELATION_ID = "alphaflow1";
 
   private final AngelOneConfig angelOneConfig;
   private final AngelOneWebSocketConfig webSocketConfig;
@@ -111,7 +112,15 @@ public class AngelOneWebSocketClient implements WebSocket.Listener {
         } catch (RuntimeException exception) {
           connected.set(false);
           activeSocket.set(null);
-          log.error("Failed to connect to Angel One WebSocket v2: {}", exception.getMessage());
+          Throwable cause = exception.getCause() != null ? exception.getCause() : exception;
+          if (cause instanceof WebSocketHandshakeException handshakeException) {
+            log.error(
+                "Failed to connect to Angel One WebSocket v2 (HTTP {}): {}",
+                handshakeException.getResponse().statusCode(),
+                handshakeException.getResponse().body());
+          } else {
+            log.error("Failed to connect to Angel One WebSocket v2: {}", cause.getMessage());
+          }
           return false;
         }
       } else {
@@ -147,7 +156,12 @@ public class AngelOneWebSocketClient implements WebSocket.Listener {
 
   @Override
   public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-    log.debug("Angel One WebSocket text message: {}", data);
+    String message = data.toString();
+    if ("pong".equalsIgnoreCase(message.trim())) {
+      log.debug("Angel One WebSocket pong received.");
+    } else {
+      log.warn("Angel One WebSocket text message: {}", message);
+    }
     webSocket.request(1);
     return CompletableFuture.completedFuture(null);
   }
