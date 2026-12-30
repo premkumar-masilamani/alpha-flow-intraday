@@ -19,9 +19,9 @@ public class RateLimiterConfig {
 
   @Builder.Default private int maxRateLimitRetries = 4;
 
-  @Builder.Default private long initialBackoffMs = 10000L;
+  @Builder.Default private long initialBackoffMs = 3000L;
 
   @Builder.Default private double backoffMultiplier = 2.0;
 
-  @Builder.Default private long jitterRangeMs = 2000L;
+  @Builder.Default private long jitterRangeMs = 1000L;
 }

@@ -131,8 +131,8 @@ class RateLimiterTest {
     assertEquals(2500L, config.getDelayMilliseconds());
     assertEquals(0L, config.getInterChunkDelayMilliseconds());
     assertEquals(4, config.getMaxRateLimitRetries());
-    assertEquals(10000L, config.getInitialBackoffMs());
+    assertEquals(3000L, config.getInitialBackoffMs());
     assertEquals(2.0, config.getBackoffMultiplier());
-    assertEquals(2000L, config.getJitterRangeMs());
+    assertEquals(1000L, config.getJitterRangeMs());
   }
 }
