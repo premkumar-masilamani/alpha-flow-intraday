@@ -4,16 +4,18 @@ import com.alphaflow.api.dtos.IndicatorConfigDto;
 import com.alphaflow.api.dtos.IndicatorPointDto;
 import com.alphaflow.api.dtos.IndicatorSeriesDto;
 import com.alphaflow.common.enums.Timeframe;
+import com.alphaflow.engine.calculators.IndicatorColumnSlot;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicator;
+import com.alphaflow.persistence.entities.IntradayIndicatorValue;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
+import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public class IndicatorMapper {
 
@@ -29,30 +31,33 @@ public class IndicatorMapper {
         .build();
   }
 
-  public static List<IndicatorSeriesDto> toSeries(List<IntradayIndicator> rows) {
-    Map<String, List<IntradayIndicator>> byCombo = new LinkedHashMap<>();
-    for (IntradayIndicator row : rows) {
-      byCombo.computeIfAbsent(comboKey(row), key -> new ArrayList<>()).add(row);
-    }
-
+  public static List<IndicatorSeriesDto> toSeries(
+      List<IntradayIndicatorValue> rows, List<IndicatorDefinition> definitions) {
     List<IndicatorSeriesDto> seriesList = new ArrayList<>();
-    for (List<IntradayIndicator> combo : byCombo.values()) {
-      IntradayIndicator first = combo.getFirst();
-      IndicatorDefinition definition = first.getIndicatorDefinition();
-      IndicatorParams params = IndicatorParams.of(definition.getParams());
-      List<IndicatorPointDto> points = new ArrayList<>(combo.size());
-      for (IntradayIndicator row : combo) {
-        points.add(
-            IndicatorPointDto.builder().date(row.getPriceTime()).values(row.getValues()).build());
+    for (IndicatorDefinition definition : definitions) {
+      Optional<IndicatorColumnSlot> matchedSlot = IndicatorColumnSlot.match(definition);
+      if (matchedSlot.isPresent()) {
+        IndicatorColumnSlot slot = matchedSlot.get();
+        List<IndicatorPointDto> points = new ArrayList<>();
+        for (IntradayIndicatorValue row : rows) {
+          Map<String, BigDecimal> values = slot.extract(row);
+          if (!values.isEmpty()) {
+            points.add(
+                IndicatorPointDto.builder().date(row.resolvePriceTime()).values(values).build());
+          }
+        }
+        if (!points.isEmpty()) {
+          IndicatorParams params = IndicatorParams.of(definition.getParams());
+          seriesList.add(
+              IndicatorSeriesDto.builder()
+                  .type(definition.getIndicatorType().name())
+                  .source(definition.getSource().name())
+                  .params(params.canonical())
+                  .label(label(definition.getIndicatorType(), definition.getSource(), params))
+                  .points(points)
+                  .build());
+        }
       }
-      seriesList.add(
-          IndicatorSeriesDto.builder()
-              .type(definition.getIndicatorType().name())
-              .source(definition.getSource().name())
-              .params(params.canonical())
-              .label(label(definition.getIndicatorType(), definition.getSource(), params))
-              .points(points)
-              .build());
     }
     return seriesList;
   }
@@ -70,14 +75,5 @@ public class IndicatorMapper {
     } else {
       throw new IllegalArgumentException("Unsupported indicator type: " + type);
     }
-  }
-
-  private static String comboKey(IntradayIndicator row) {
-    IndicatorDefinition definition = row.getIndicatorDefinition();
-    return definition.getIndicatorType().name()
-        + "|"
-        + definition.getSource().name()
-        + "|"
-        + IndicatorParams.of(definition.getParams()).canonical();
   }
 }

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -16,12 +15,13 @@ import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicator;
+import com.alphaflow.persistence.entities.IntradayIndicatorValue;
+import com.alphaflow.persistence.entities.IntradayIndicatorValueId;
 import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
-import com.alphaflow.persistence.repositories.IntradayIndicatorRepository;
+import com.alphaflow.persistence.repositories.IntradayIndicatorValueRepository;
 import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -39,7 +39,7 @@ class IndicatorServiceTest {
   void testGetConfiguredIndicators() {
     IndicatorDefinitions definitions = mock(IndicatorDefinitions.class);
     IntradayPriceRepository priceRepo = mock(IntradayPriceRepository.class);
-    IntradayIndicatorRepository indicatorRepo = mock(IntradayIndicatorRepository.class);
+    IntradayIndicatorValueRepository valueRepo = mock(IntradayIndicatorValueRepository.class);
     IntradayIndicatorCalculator calculator = mock(IntradayIndicatorCalculator.class);
 
     when(definitions.getDefinitions())
@@ -58,8 +58,7 @@ class IndicatorServiceTest {
                     .params(Map.of("period", 21, "multiplier", 1))
                     .build()));
 
-    IndicatorService service =
-        new IndicatorService(definitions, priceRepo, indicatorRepo, calculator);
+    IndicatorService service = new IndicatorService(definitions, priceRepo, valueRepo, calculator);
     List<IndicatorConfigDto> configs = service.getConfiguredIndicators();
 
     assertEquals(2, configs.size());
@@ -72,11 +71,10 @@ class IndicatorServiceTest {
   void testGetIndicatorSeriesComputesOnEmptyRowsAndHandlesEdgeCases() {
     IndicatorDefinitions definitions = mock(IndicatorDefinitions.class);
     IntradayPriceRepository priceRepo = mock(IntradayPriceRepository.class);
-    IntradayIndicatorRepository indicatorRepo = mock(IntradayIndicatorRepository.class);
+    IntradayIndicatorValueRepository valueRepo = mock(IntradayIndicatorValueRepository.class);
     IntradayIndicatorCalculator calculator = mock(IntradayIndicatorCalculator.class);
 
-    IndicatorService service =
-        new IndicatorService(definitions, priceRepo, indicatorRepo, calculator);
+    IndicatorService service = new IndicatorService(definitions, priceRepo, valueRepo, calculator);
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
     LocalDate endDate = LocalDate.of(2026, 12, 17);
 
@@ -108,17 +106,14 @@ class IndicatorServiceTest {
     when(priceRepo.findLatestByTickerAndTimeframeAndEndDate(eq(ticker), eq("15M"), any(), any()))
         .thenReturn(prices);
 
-    IntradayIndicator row =
-        IntradayIndicator.builder()
-            .indicatorDefinition(def)
+    IntradayIndicatorValue row =
+        IntradayIndicatorValue.builder()
+            .id(new IntradayIndicatorValueId(1L, t2))
             .ticker(ticker)
-            .timeframe("15M")
-            .priceTime(t2)
-            .values(Map.of("v", BigDecimal.valueOf(24000), "d", BigDecimal.ONE))
+            .supertrendClose73Val(BigDecimal.valueOf(24000))
+            .supertrendClose73Dir((short) 1)
             .build();
-    when(indicatorRepo.findSeriesBetween(eq(ticker), anyList(), eq("15M"), eq(t1), eq(t2)))
-        .thenReturn(List.of())
-        .thenReturn(List.of(row));
+    when(valueRepo.findSeriesBetween(1L, t1, t2)).thenReturn(List.of()).thenReturn(List.of(row));
 
     List<IndicatorSeriesDto> series =
         service.getIndicatorSeries(ticker, Timeframe._15M, endDate, 0, 250);
