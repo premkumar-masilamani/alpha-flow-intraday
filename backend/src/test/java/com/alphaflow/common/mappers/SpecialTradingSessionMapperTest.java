@@ -18,7 +18,7 @@ class SpecialTradingSessionMapperTest {
   void testToDtoSuccess() {
     SpecialTradingSession session =
         SpecialTradingSession.builder()
-            .specialTradingSessionId(1L)
+            .specialTradingSessionId((short) 1)
             .country("IN")
             .sessionDate(LocalDate.of(2024, 11, 1))
             .sessionName("Diwali Muhurat Trading")
@@ -28,7 +28,7 @@ class SpecialTradingSessionMapperTest {
 
     MarketStatusDto dto = SpecialTradingSessionMapper.toDto(session);
     assertNotNull(dto);
-    assertEquals(1L, dto.id());
+    assertEquals((short) 1, dto.id());
     assertEquals("IN", dto.country());
     assertEquals(LocalDate.of(2024, 11, 1), dto.sessionDate());
     assertFalse(dto.open());

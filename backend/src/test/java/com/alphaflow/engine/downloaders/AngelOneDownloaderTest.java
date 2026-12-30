@@ -320,7 +320,7 @@ class AngelOneDownloaderTest {
   void testDownloadLiveQuotesBatchesThreeTickers() {
     Ticker ticker1 =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
@@ -328,7 +328,7 @@ class AngelOneDownloaderTest {
             .build();
     Ticker ticker2 =
         Ticker.builder()
-            .tickerId(2L)
+            .tickerId((short) 2)
             .tickerSymbol("BANKNIFTY")
             .token(null)
             .scripSymbol("BANKNIFTY")
@@ -336,7 +336,7 @@ class AngelOneDownloaderTest {
             .build();
     Ticker ticker3 =
         Ticker.builder()
-            .tickerId(3L)
+            .tickerId((short) 3)
             .tickerSymbol("RELIANCE")
             .token("2885")
             .scripSymbol("RELIANCE")
@@ -360,7 +360,7 @@ class AngelOneDownloaderTest {
     OffsetDateTime currentTimestamp = OffsetDateTime.now(MarketConfig.IST_ZONE);
     LiveQuote existingQuote1 =
         LiveQuote.builder()
-            .liveQuoteId(10L)
+            .liveQuoteId((short) 10)
             .ticker(ticker1)
             .lastPrice(new BigDecimal("25000.00"))
             .quoteTime(currentTimestamp.minusMinutes(1))
@@ -372,7 +372,7 @@ class AngelOneDownloaderTest {
     List<LiveQuote> results = downloader.downloadLiveQuotes(currentTimestamp);
 
     assertEquals(3, results.size());
-    assertEquals(10L, results.getFirst().getLiveQuoteId());
+    assertEquals((short) 10, results.getFirst().getLiveQuoteId());
     assertEquals(new BigDecimal("25125.75"), results.getFirst().getLastPrice());
     assertSame(ticker1, results.getFirst().getTicker());
     assertEquals(new BigDecimal("52000.50"), results.get(1).getLastPrice());
@@ -397,7 +397,7 @@ class AngelOneDownloaderTest {
       String token = "T" + index;
       Ticker ticker =
           Ticker.builder()
-              .tickerId((long) index)
+              .tickerId((short) index)
               .tickerSymbol("SYM" + index)
               .token(token)
               .scripSymbol("SYM" + index)
@@ -451,7 +451,7 @@ class AngelOneDownloaderTest {
   void testDownloadLiveQuotesPartialResponseAndExistingUpdate() {
     Ticker ticker1 =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
@@ -459,7 +459,7 @@ class AngelOneDownloaderTest {
             .build();
     Ticker ticker2 =
         Ticker.builder()
-            .tickerId(2L)
+            .tickerId((short) 2)
             .tickerSymbol("BANKNIFTY")
             .token("99926009")
             .scripSymbol("BANKNIFTY")
@@ -467,7 +467,7 @@ class AngelOneDownloaderTest {
             .build();
     Ticker ticker3 =
         Ticker.builder()
-            .tickerId(3L)
+            .tickerId((short) 3)
             .tickerSymbol("INFY")
             .token("1594")
             .scripSymbol("INFY")
@@ -488,7 +488,7 @@ class AngelOneDownloaderTest {
 
     LiveQuote existingQuote =
         LiveQuote.builder()
-            .liveQuoteId(10L)
+            .liveQuoteId((short) 10)
             .ticker(ticker1)
             .lastPrice(new BigDecimal("25000.00"))
             .quoteTime(currentTimestamp.minusMinutes(1))
@@ -509,7 +509,7 @@ class AngelOneDownloaderTest {
   void testDownloadLiveQuotesEmptyMarketResponse() {
     Ticker ticker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
@@ -563,14 +563,14 @@ class AngelOneDownloaderTest {
 
     Ticker firstTicker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
             .build();
     Ticker secondTicker =
         Ticker.builder()
-            .tickerId(2L)
+            .tickerId((short) 2)
             .tickerSymbol("BANKNIFTY")
             .token("99926009")
             .scripSymbol("BANKNIFTY")
@@ -615,7 +615,7 @@ class AngelOneDownloaderTest {
   void testDownloadLiveQuotesUsesFreshWebSocketCacheWithoutRestCalls() {
     Ticker ticker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")

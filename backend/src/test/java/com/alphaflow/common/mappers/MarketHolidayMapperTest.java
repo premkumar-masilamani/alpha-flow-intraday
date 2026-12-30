@@ -15,7 +15,7 @@ class MarketHolidayMapperTest {
   void testToDtoSuccess() {
     MarketHoliday holiday =
         MarketHoliday.builder()
-            .marketHolidayId(1L)
+            .marketHolidayId((short) 1)
             .country("IN")
             .holidayDate(LocalDate.of(2026, 1, 26))
             .name("Republic Day")
@@ -23,7 +23,7 @@ class MarketHolidayMapperTest {
 
     MarketHolidayDto dto = MarketHolidayMapper.toDto(holiday);
     assertNotNull(dto);
-    assertEquals(1L, dto.id());
+    assertEquals((short) 1, dto.id());
     assertEquals("IN", dto.country());
     assertEquals(LocalDate.of(2026, 1, 26), dto.holidayDate());
     assertEquals("Republic Day", dto.name());

@@ -56,7 +56,7 @@ class StrategyApiServiceTest {
 
     relianceTicker =
         Ticker.builder()
-            .tickerId(10L)
+            .tickerId((short) 10)
             .tickerSymbol("RELIANCE.NS")
             .tickerName("Reliance Industries")
             .tickerType(TickerType.STOCK)
@@ -85,7 +85,7 @@ class StrategyApiServiceTest {
     when(reversalProjection.getLatestExitDate()).thenReturn(latestDate);
     when(reversalProjection.getLatestFinalAmount()).thenReturn(new BigDecimal("104800.0000"));
 
-    when(strategyRunRepository.findStrategySummariesByTickerId(10L))
+    when(strategyRunRepository.findStrategySummariesByTickerId((short) 10))
         .thenReturn(List.of(reversalProjection));
     when(tradeReturnCalculator.calculateCagrPct(
             firstDate, latestDate, new BigDecimal("104800.0000")))
@@ -126,7 +126,7 @@ class StrategyApiServiceTest {
     BigDecimal exitPrice = new BigDecimal("1290.0000");
     StrategyRun run =
         StrategyRun.builder()
-            .strategyRunId(101L)
+            .strategyRunId(101)
             .strategyName("REVERSAL_4_1_1")
             .ticker(relianceTicker)
             .entryDate(entryDate)
@@ -153,7 +153,7 @@ class StrategyApiServiceTest {
     assertEquals(1L, result.totalElements());
     assertEquals(1, result.totalPages());
 
-    assertEquals(101L, result.content().getFirst().id());
+    assertEquals(101, result.content().getFirst().id());
     assertEquals("REVERSAL_4_1_1", result.content().getFirst().strategyName());
     assertEquals("RELIANCE.NS", result.content().getFirst().tickerSymbol());
     assertEquals(entryDate, result.content().getFirst().entryDate());

@@ -43,7 +43,7 @@ class StrategyControllerTest {
     StrategyApiService service = mock(StrategyApiService.class);
     StrategyRunDto runDto =
         StrategyRunDto.builder()
-            .id(101L)
+            .id(101)
             .strategyName("REVERSAL_4_1_1")
             .tickerSymbol("RELIANCE.NS")
             .entryDate(LocalDate.of(2026, 12, 24))
@@ -68,6 +68,6 @@ class StrategyControllerTest {
         controller.getStrategyRuns("REVERSAL_4_1_1", "RELIANCE.NS", 0, 50);
 
     assertEquals(1, response.content().size());
-    assertEquals(101L, response.content().getFirst().id());
+    assertEquals(101, response.content().getFirst().id());
   }
 }

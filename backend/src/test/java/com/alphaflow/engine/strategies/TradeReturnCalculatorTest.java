@@ -23,7 +23,7 @@ class TradeReturnCalculatorTest {
   void setUp() {
     strategyRunRepository = mock(StrategyRunRepository.class);
     calculator = new TradeReturnCalculator(strategyRunRepository);
-    ticker = Ticker.builder().tickerId(1L).tickerSymbol("RELIANCE").build();
+    ticker = Ticker.builder().tickerId((short) 1).tickerSymbol("RELIANCE").build();
   }
 
   @Test
@@ -39,7 +39,7 @@ class TradeReturnCalculatorTest {
 
   @Test
   void testResolveEntryCapital_DefaultsToOneLakhWhenPriorFinalAmountNull() {
-    StrategyRun closedWithoutAmount = StrategyRun.builder().strategyRunId(5L).build();
+    StrategyRun closedWithoutAmount = StrategyRun.builder().strategyRunId(5).build();
     when(strategyRunRepository
             .findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
                 "REVERSAL_4_1_1", ticker))
@@ -52,7 +52,7 @@ class TradeReturnCalculatorTest {
   @Test
   void testResolveEntryCapital_CompoundsFromPriorClosedTradeFinalAmount() {
     StrategyRun priorClosed =
-        StrategyRun.builder().strategyRunId(5L).finalAmount(new BigDecimal("112500.0000")).build();
+        StrategyRun.builder().strategyRunId(5).finalAmount(new BigDecimal("112500.0000")).build();
     when(strategyRunRepository
             .findFirstByStrategyNameAndTickerAndExitDateIsNotNullOrderByExitDateDescStrategyRunIdDesc(
                 "REVERSAL_4_1_1", ticker))

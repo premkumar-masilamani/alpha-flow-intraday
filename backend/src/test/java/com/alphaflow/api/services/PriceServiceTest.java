@@ -62,7 +62,7 @@ class PriceServiceTest {
             .priceHigh(new BigDecimal("25050.0000"))
             .priceLow(new BigDecimal("24990.0000"))
             .priceClose(new BigDecimal("25040.0000"))
-            .volume(BigDecimal.ZERO)
+            .volume(0)
             .build();
 
     Price secondBar =
@@ -73,7 +73,7 @@ class PriceServiceTest {
             .priceHigh(new BigDecimal("25080.0000"))
             .priceLow(new BigDecimal("25030.0000"))
             .priceClose(new BigDecimal("25075.0000"))
-            .volume(BigDecimal.ZERO)
+            .volume(0)
             .build();
 
     when(priceRepository.findLatestByTickerAndEndDate(ticker, endDateTime, PageRequest.of(0, 250)))
@@ -98,7 +98,7 @@ class PriceServiceTest {
             .priceHigh(new BigDecimal("25050.0000"))
             .priceLow(new BigDecimal("24990.0000"))
             .priceClose(new BigDecimal("25040.0000"))
-            .volume(BigDecimal.ZERO)
+            .volume(0)
             .build();
 
     OffsetDateTime quoteTime = OffsetDateTime.of(2026, 9, 23, 9, 37, 25, 0, IST_OFFSET);
@@ -160,7 +160,7 @@ class PriceServiceTest {
             .priceHigh(new BigDecimal("25050.0000"))
             .priceLow(new BigDecimal("24990.0000"))
             .priceClose(new BigDecimal("25040.0000"))
-            .volume(new BigDecimal("500.0000"))
+            .volume(500)
             .build();
 
     OffsetDateTime quoteTime = OffsetDateTime.of(2026, 9, 23, 9, 22, 0, 0, IST_OFFSET);
@@ -185,7 +185,7 @@ class PriceServiceTest {
     assertEquals(new BigDecimal("25080.0000"), updatedCandle.priceHigh());
     assertEquals(new BigDecimal("24990.0000"), updatedCandle.priceLow());
     assertEquals(new BigDecimal("25080.0000"), updatedCandle.priceClose());
-    assertEquals(new BigDecimal("500.0000"), updatedCandle.volume());
+    assertEquals(new BigDecimal("500"), updatedCandle.volume());
   }
 
   @Test
@@ -199,7 +199,7 @@ class PriceServiceTest {
             .priceHigh(new BigDecimal("25050.0000"))
             .priceLow(new BigDecimal("24990.0000"))
             .priceClose(new BigDecimal("25040.0000"))
-            .volume(new BigDecimal("500.0000"))
+            .volume(500)
             .build();
 
     OffsetDateTime quoteTime = OffsetDateTime.of(2026, 9, 23, 9, 22, 0, 0, IST_OFFSET);
@@ -224,7 +224,7 @@ class PriceServiceTest {
     assertEquals(new BigDecimal("25050.0000"), updatedCandle.priceHigh());
     assertEquals(new BigDecimal("24980.0000"), updatedCandle.priceLow());
     assertEquals(new BigDecimal("24980.0000"), updatedCandle.priceClose());
-    assertEquals(new BigDecimal("500.0000"), updatedCandle.volume());
+    assertEquals(new BigDecimal("500"), updatedCandle.volume());
   }
 
   @Test
@@ -238,7 +238,7 @@ class PriceServiceTest {
             .priceHigh(new BigDecimal("25050.0000"))
             .priceLow(new BigDecimal("24990.0000"))
             .priceClose(new BigDecimal("25040.0000"))
-            .volume(BigDecimal.ZERO)
+            .volume(0)
             .build();
 
     OffsetDateTime olderQuoteTime = OffsetDateTime.of(2026, 9, 23, 9, 35, 0, 0, IST_OFFSET);

@@ -44,7 +44,7 @@ class IndicatorCalculatorTest {
     PriceRepository priceRepository = mock(PriceRepository.class);
     IndicatorValueRepository valueRepository = mock(IndicatorValueRepository.class);
 
-    Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
+    Ticker ticker = Ticker.builder().tickerId((short) 1).tickerSymbol("NIFTY50").build();
     List<OhlcvProjection> rawBars = buildBars(25);
 
     OffsetDateTime latestPriceTime = rawBars.getLast().priceTime();
@@ -52,7 +52,7 @@ class IndicatorCalculatorTest {
         .thenReturn(Optional.of(Price.builder().priceTime(latestPriceTime).build()));
 
     OffsetDateTime lastComputedTime = rawBars.get(21).priceTime();
-    when(valueRepository.findColumnMaxTimes(1L))
+    when(valueRepository.findColumnMaxTimes((short) 1))
         .thenReturn(
             new IndicatorColumnMaxTimeProjection(
                 lastComputedTime,
@@ -79,13 +79,13 @@ class IndicatorCalculatorTest {
     PriceRepository priceRepository = mock(PriceRepository.class);
     IndicatorValueRepository valueRepository = mock(IndicatorValueRepository.class);
 
-    Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
+    Ticker ticker = Ticker.builder().tickerId((short) 1).tickerSymbol("NIFTY50").build();
     List<OhlcvProjection> rawBars = buildBars(25);
     OffsetDateTime latestPriceTime = rawBars.getLast().priceTime();
 
     when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
         .thenReturn(Optional.of(Price.builder().priceTime(latestPriceTime).build()));
-    when(valueRepository.findColumnMaxTimes(1L))
+    when(valueRepository.findColumnMaxTimes((short) 1))
         .thenReturn(
             new IndicatorColumnMaxTimeProjection(
                 latestPriceTime, latestPriceTime, latestPriceTime, latestPriceTime, null));
@@ -93,10 +93,10 @@ class IndicatorCalculatorTest {
 
     IndicatorValue existingRow =
         IndicatorValue.builder()
-            .id(new IndicatorValueId(1L, rawBars.get(24).priceTime()))
+            .id(new IndicatorValueId((short) 1, rawBars.get(24).priceTime()))
             .ticker(ticker)
             .build();
-    when(valueRepository.findByTickerIdAndPriceTimeIn(eq(1L), any()))
+    when(valueRepository.findByTickerIdAndPriceTimeIn(eq((short) 1), any()))
         .thenReturn(List.of(existingRow));
 
     IndicatorCalculator calculator = buildCalculator(priceRepository, valueRepository);
@@ -111,11 +111,11 @@ class IndicatorCalculatorTest {
     PriceRepository priceRepository = mock(PriceRepository.class);
     IndicatorValueRepository valueRepository = mock(IndicatorValueRepository.class);
 
-    Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
+    Ticker ticker = Ticker.builder().tickerId((short) 1).tickerSymbol("NIFTY50").build();
     OffsetDateTime latestTime = OffsetDateTime.of(2026, 12, 17, 15, 15, 0, 0, IST);
     when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
         .thenReturn(Optional.of(Price.builder().priceTime(latestTime).build()));
-    when(valueRepository.findColumnMaxTimes(1L))
+    when(valueRepository.findColumnMaxTimes((short) 1))
         .thenReturn(
             new IndicatorColumnMaxTimeProjection(
                 latestTime, latestTime, latestTime, latestTime, latestTime));
@@ -139,13 +139,13 @@ class IndicatorCalculatorTest {
         new IndicatorCalculator(
             definitions, registry, priceRepository, valueRepository, tickerRepository);
 
-    Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
+    Ticker ticker = Ticker.builder().tickerId((short) 1).tickerSymbol("NIFTY50").build();
     when(definitions.getDefinitions()).thenReturn(List.of());
     assertEquals(0, calculator.calculateForTicker(ticker));
 
     IndicatorDefinition unknownDef =
         IndicatorDefinition.builder()
-            .indicatorDefinitionId(99L)
+            .indicatorDefinitionId((short) 99)
             .indicatorType(IndicatorType.SMA)
             .source(PriceSource.CLOSE)
             .params(Map.of("period", 99))
@@ -158,7 +158,7 @@ class IndicatorCalculatorTest {
     OffsetDateTime latestTime = OffsetDateTime.of(2026, 12, 17, 15, 15, 0, 0, IST);
     when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(ticker))
         .thenReturn(Optional.of(Price.builder().priceTime(latestTime).build()));
-    when(valueRepository.findColumnMaxTimes(1L)).thenReturn(null);
+    when(valueRepository.findColumnMaxTimes((short) 1)).thenReturn(null);
     assertEquals(0, calculator.calculateForTicker(ticker));
     verify(valueRepository, never()).saveAll(anyList());
 
@@ -173,25 +173,25 @@ class IndicatorCalculatorTest {
         .thenReturn(
             List.of(
                 IndicatorDefinition.builder()
-                    .indicatorDefinitionId(1L)
+                    .indicatorDefinitionId((short) 1)
                     .indicatorType(IndicatorType.SUPERTREND)
                     .source(PriceSource.CLOSE)
                     .params(Map.of("period", 7, "multiplier", 3))
                     .build(),
                 IndicatorDefinition.builder()
-                    .indicatorDefinitionId(2L)
+                    .indicatorDefinitionId((short) 2)
                     .indicatorType(IndicatorType.SUPERTREND)
                     .source(PriceSource.CLOSE)
                     .params(Map.of("period", 14, "multiplier", 2))
                     .build(),
                 IndicatorDefinition.builder()
-                    .indicatorDefinitionId(3L)
+                    .indicatorDefinitionId((short) 3)
                     .indicatorType(IndicatorType.SUPERTREND)
                     .source(PriceSource.CLOSE)
                     .params(Map.of("period", 21, "multiplier", 1))
                     .build(),
                 IndicatorDefinition.builder()
-                    .indicatorDefinitionId(4L)
+                    .indicatorDefinitionId((short) 4)
                     .indicatorType(IndicatorType.SMA)
                     .source(PriceSource.VOLUME)
                     .params(Map.of("period", 20))
@@ -215,7 +215,7 @@ class IndicatorCalculatorTest {
               base.add(BigDecimal.TEN),
               base.subtract(BigDecimal.TEN),
               base.add(BigDecimal.valueOf(5)),
-              BigDecimal.valueOf(1000 + i * 10L)));
+              1000 + i * 10));
     }
     return rawBars;
   }

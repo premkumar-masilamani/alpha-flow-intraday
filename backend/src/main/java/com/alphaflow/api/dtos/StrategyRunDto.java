@@ -8,7 +8,7 @@ import lombok.Builder;
 
 @Builder
 public record StrategyRunDto(
-    @JsonProperty("id") Long id,
+    @JsonProperty("id") Integer id,
     @JsonProperty("strategyName") String strategyName,
     @JsonProperty("tickerSymbol") String tickerSymbol,
     @JsonProperty("entryDate") LocalDate entryDate,

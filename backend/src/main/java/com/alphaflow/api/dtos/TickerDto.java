@@ -6,7 +6,7 @@ import lombok.Builder;
 
 @Builder
 public record TickerDto(
-    @JsonProperty("id") Long id,
+    @JsonProperty("id") Short id,
     @JsonProperty("symbol") String symbol,
     @JsonProperty("name") String name,
     @JsonProperty("token") String token,
@@ -14,7 +14,7 @@ public record TickerDto(
     @JsonProperty("type") TickerType type,
     @JsonProperty("isActive") Boolean isActive) {
 
-  public Long tickerId() {
+  public Short tickerId() {
     return id;
   }
 
@@ -27,7 +27,7 @@ public record TickerDto(
   }
 
   public static class TickerDtoBuilder {
-    public TickerDtoBuilder tickerId(Long tickerId) {
+    public TickerDtoBuilder tickerId(Short tickerId) {
       this.id = tickerId;
       return this;
     }

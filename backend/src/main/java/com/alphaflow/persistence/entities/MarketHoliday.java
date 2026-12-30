@@ -29,7 +29,7 @@ public class MarketHoliday {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "market_holiday_id")
-  private Long marketHolidayId;
+  private Short marketHolidayId;
 
   @EqualsAndHashCode.Include
   @Column(name = "country", nullable = false, length = 10)

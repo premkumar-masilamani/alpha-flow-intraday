@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface AngelOneScripRepository extends JpaRepository<AngelOneScrip, Long> {
+public interface AngelOneScripRepository extends JpaRepository<AngelOneScrip, Integer> {
 
   boolean existsByTickerAndSessionDate(Ticker ticker, LocalDate sessionDate);
 

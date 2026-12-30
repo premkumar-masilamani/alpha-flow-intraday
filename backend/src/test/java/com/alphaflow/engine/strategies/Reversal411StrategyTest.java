@@ -76,7 +76,7 @@ class Reversal411StrategyTest {
 
     stockTicker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("RELIANCE")
             .tickerName("Reliance Industries Ltd.")
             .tickerType(TickerType.STOCK)
@@ -85,7 +85,7 @@ class Reversal411StrategyTest {
 
     indexTicker =
         Ticker.builder()
-            .tickerId(2L)
+            .tickerId((short) 2)
             .tickerSymbol("NIFTY50")
             .tickerName("NIFTY 50")
             .tickerType(TickerType.INDEX)
@@ -114,7 +114,7 @@ class Reversal411StrategyTest {
     LiveQuote quote =
         buildQuote(stockTicker, LocalDate.of(2026, 12, 24), LocalTime.of(15, 20), "98.50");
     Ticker untypedTicker =
-        Ticker.builder().tickerId(99L).tickerSymbol("UNTYPED").tickerType(null).build();
+        Ticker.builder().tickerId((short) 99).tickerSymbol("UNTYPED").tickerType(null).build();
     strategy.execute(null, quote);
     strategy.execute(untypedTicker, quote);
     verifyNoInteractions(priceRepository, strategyRunRepository, notificationService);
@@ -802,7 +802,7 @@ class Reversal411StrategyTest {
         .priceHigh(new BigDecimal(open).max(new BigDecimal(close)))
         .priceLow(new BigDecimal(open).min(new BigDecimal(close)))
         .priceClose(new BigDecimal(close))
-        .volume(new BigDecimal("1000"))
+        .volume(1000)
         .build();
   }
 }

@@ -144,7 +144,7 @@ public class AngelOneDownloader {
                   .priceHigh(candle.high())
                   .priceLow(candle.low())
                   .priceClose(candle.close())
-                  .volume(candle.volume())
+                  .volume(candle.volume().intValue())
                   .build());
         }
       }
@@ -254,7 +254,7 @@ public class AngelOneDownloader {
       Map<String, AngelOneQuote> quotesByToken,
       OffsetDateTime currentTimestamp) {
     List<LiveQuote> existingQuotes = liveQuoteRepository.findByTickerIn(activeTickers);
-    Map<Long, LiveQuote> existingByTickerId = new LinkedHashMap<>();
+    Map<Short, LiveQuote> existingByTickerId = new LinkedHashMap<>();
     for (LiveQuote existingQuote : existingQuotes) {
       existingByTickerId.put(existingQuote.getTicker().getTickerId(), existingQuote);
     }

@@ -35,7 +35,7 @@ class IndicatorControllerTest {
 
     assertEquals(1, controller.getConfiguredIndicators().size());
 
-    Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("NIFTY50").build();
+    Ticker ticker = Ticker.builder().tickerId((short) 1).tickerSymbol("NIFTY50").build();
     when(tickerService.getTicker("NIFTY50")).thenReturn(ticker);
 
     LocalDate explicitDate = LocalDate.of(2026, 12, 17);

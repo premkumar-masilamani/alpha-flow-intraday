@@ -16,7 +16,7 @@ class StrategyRunTest {
   void testStrategyRunBuilderAndGetters() {
     Ticker ticker =
         Ticker.builder()
-            .tickerId(1L)
+            .tickerId((short) 1)
             .tickerSymbol("NIFTY50")
             .token("99926000")
             .scripSymbol("NIFTY")
@@ -35,7 +35,7 @@ class StrategyRunTest {
 
     StrategyRun run =
         StrategyRun.builder()
-            .strategyRunId(100L)
+            .strategyRunId(100)
             .strategyName("BOUNCE_70P")
             .ticker(ticker)
             .entryDate(entryDate)
@@ -47,7 +47,7 @@ class StrategyRunTest {
             .state(state)
             .build();
 
-    assertEquals(100L, run.getStrategyRunId());
+    assertEquals(100, run.getStrategyRunId());
     assertEquals("BOUNCE_70P", run.getStrategyName());
     assertEquals(ticker, run.getTicker());
     assertEquals(entryDate, run.getEntryDate());
@@ -62,9 +62,9 @@ class StrategyRunTest {
 
   @Test
   void testStrategyRunEqualsAndHashCode() {
-    StrategyRun run1 = StrategyRun.builder().strategyRunId(1L).build();
-    StrategyRun run2 = StrategyRun.builder().strategyRunId(1L).build();
-    StrategyRun run3 = StrategyRun.builder().strategyRunId(2L).build();
+    StrategyRun run1 = StrategyRun.builder().strategyRunId(1).build();
+    StrategyRun run2 = StrategyRun.builder().strategyRunId(1).build();
+    StrategyRun run3 = StrategyRun.builder().strategyRunId(2).build();
 
     assertEquals(run1, run2);
     assertEquals(run1.hashCode(), run2.hashCode());

@@ -30,22 +30,22 @@ public class Ticker {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "ticker_id")
   @EqualsAndHashCode.Include
-  private Long tickerId;
+  private Short tickerId;
 
-  @Column(name = "ticker_symbol", length = 50, nullable = false, unique = true)
+  @Column(name = "ticker_symbol", length = 20, nullable = false, unique = true)
   private String tickerSymbol;
 
-  @Column(name = "ticker_name", length = 255, nullable = false)
+  @Column(name = "ticker_name", length = 100, nullable = false)
   private String tickerName;
 
-  @Column(name = "token", length = 50, nullable = false)
+  @Column(name = "token", length = 20, nullable = false)
   private String token;
 
-  @Column(name = "scrip_symbol", length = 50, nullable = false)
+  @Column(name = "scrip_symbol", length = 20, nullable = false)
   private String scripSymbol;
 
   @Enumerated(EnumType.STRING)
-  @Column(name = "ticker_type", length = 20, nullable = false)
+  @Column(name = "ticker_type", length = 10, nullable = false)
   @Builder.Default
   private TickerType tickerType = TickerType.STOCK;
 

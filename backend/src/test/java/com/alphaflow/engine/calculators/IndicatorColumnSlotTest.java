@@ -85,7 +85,7 @@ class IndicatorColumnSlotTest {
     assertEquals(t3, IndicatorColumnSlot.SUPERTREND_CLOSE_21_1.maxTime(projection));
     assertEquals(t4, IndicatorColumnSlot.SMA_VOLUME_20.maxTime(projection));
 
-    IndicatorValue row = IndicatorValue.builder().id(new IndicatorValueId(1L, t1)).build();
+    IndicatorValue row = IndicatorValue.builder().id(new IndicatorValueId((short) 1, t1)).build();
     assertTrue(IndicatorColumnSlot.SUPERTREND_CLOSE_7_3.extract(row).isEmpty());
     assertTrue(IndicatorColumnSlot.SMA_VOLUME_20.extract(row).isEmpty());
 

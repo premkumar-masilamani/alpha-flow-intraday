@@ -1,6 +1,8 @@
 package com.alphaflow.persistence.entities;
 
+import com.alphaflow.persistence.converters.PaiseBigDecimalConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -39,31 +41,36 @@ public class LiveQuote {
       allocationSize = 50)
   @Column(name = "live_quote_id")
   @EqualsAndHashCode.Include
-  private Long liveQuoteId;
+  private Short liveQuoteId;
 
   @OneToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "ticker_id", nullable = false, unique = true)
   private Ticker ticker;
 
-  @Column(name = "ltp", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "ltp", nullable = false)
   private BigDecimal ltp;
 
-  @Column(name = "high", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "high", nullable = false)
   private BigDecimal high;
 
-  @Column(name = "low", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "low", nullable = false)
   private BigDecimal low;
 
-  @Column(name = "close", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "close", nullable = false)
   private BigDecimal close;
 
-  @Column(name = "open", nullable = false, precision = 18, scale = 4)
+  @Convert(converter = PaiseBigDecimalConverter.class)
+  @Column(name = "open", nullable = false)
   private BigDecimal open;
 
   @Column(name = "quote_time", nullable = false)
   private OffsetDateTime quoteTime;
 
-  @Column(name = "change_percent", nullable = false, precision = 18, scale = 4)
+  @Column(name = "change_percent", nullable = false, precision = 7, scale = 4)
   private BigDecimal changePercent;
 
   public BigDecimal getLastPrice() {

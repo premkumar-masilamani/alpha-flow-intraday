@@ -30,7 +30,7 @@ public class SpecialTradingSession {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "special_trading_session_id")
-  private Long specialTradingSessionId;
+  private Short specialTradingSessionId;
 
   @EqualsAndHashCode.Include
   @Column(name = "country", nullable = false, length = 10)
