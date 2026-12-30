@@ -220,6 +220,10 @@ if (dailyBars.size() >= MIN_BARS) {
   - When combining finalized candles from `intraday_prices` with the latest quote snapshot from `live_quotes`, merge whenever `candles.isEmpty()` or the quote timestamp is after the latest candle's timestamp (`liveQuote.getQuoteTime().isAfter(candles.getLast().priceDate())`). Floor the quote timestamp in the ticker's market timezone to the timeframe boundary (`(minute / 15) * 15`). Append a new candle when the bucket exceeds the latest closed candle's timestamp, or update `high`/`low`/`close` in-place when matching the latest bucket.
 - **Batched Live Quote Polling and Bulk Upsert**:
   - Partition active ticker tokens into 50-token chunks (`MAX_QUOTE_BATCH_SIZE = 50`) for `AngelOneClient.getMarketQuotes`. Load existing rows with `LiveQuoteRepository.findByTickerIn` and persist all updates with one `saveAll` call.
+- **Angel One WebSocket v2 Mode 1 (`LTP`) Streaming**:
+  - Use Java 27 `HttpClient` WebSocket (`AngelOneWebSocketClient`) with `AngelOneBinaryTickParser` and `AngelOneLiveQuoteCache` to stream NSE `LTP` ticks in Mode 1.
+  - Synchronize `AngelOneAuthManager.getValidFeedToken()` alongside `getValidJwtToken()` to keep session tokens consistent.
+  - Log an error when the WebSocket is disconnected, and fall back to REST `getMarketQuotes` only for stale or missing tokens.
 - **Chunked Intraday Backfill Contiguity and Transaction Scope**:
   - Return `null` from `AngelOneClient.getCandleData` on API or network failures, and return an empty list on `status: true` with empty or `null` `data`.
   - Stop the 200-day chunk loop in `AngelOneClient.fetch15mCandles` on the first `null` chunk to preserve contiguous prefix checkpoints.
