@@ -21,7 +21,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 @Entity
-@Table(name = "intraday_prices")
+@Table(name = "prices")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -29,25 +29,21 @@ import lombok.ToString;
 @Builder
 @ToString(exclude = "ticker")
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
-public class IntradayPrice {
+public class Price {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "intraday_prices_seq_gen")
+  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "prices_seq_gen")
   @SequenceGenerator(
-      name = "intraday_prices_seq_gen",
-      sequenceName = "intraday_prices_intraday_price_id_seq",
+      name = "prices_seq_gen",
+      sequenceName = "prices_price_id_seq",
       allocationSize = 50)
-  @Column(name = "intraday_price_id")
-  private Long intradayPriceId;
+  @Column(name = "price_id")
+  private Long priceId;
 
   @EqualsAndHashCode.Include
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "ticker_id", nullable = false)
   private Ticker ticker;
-
-  @EqualsAndHashCode.Include
-  @Column(name = "timeframe", nullable = false, length = 20)
-  private String timeframe;
 
   @EqualsAndHashCode.Include
   @Column(name = "price_time", nullable = false)

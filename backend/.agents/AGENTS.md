@@ -26,7 +26,6 @@ make format
 - Enforce strict boundaries: `api` depends on `engine`, `persistence`, and `common`; `engine` depends on `persistence` and `common`; `persistence` depends on `common`; `common` is completely self-contained and can be used by all layers.
 - Ensure all Java files contain exactly one Java type definition (only one class, record, interface, or enum per file) with no nested or extra package-private helper type definitions.
 - Ensure all code (including tests and newly generated files) fully conforms to Checkstyle, PMD, and Spotless formatting rules. Fix code quality warnings in the source code rather than suppressing them.
-- Explicitly branch on `Timeframe`: always use `if (timeframe == Timeframe.DAILY)` followed by `else if (timeframe == Timeframe.WEEKLY)`. The terminal `else` block must explicitly log an error (`log.error(...)`) and throw `new IllegalArgumentException("Unsupported timeframe: " + timeframe)`.
 - Use descriptive variable and parameter names: Always use full, readable domain names (e.g. `bucket` instead of `b`, `bar` instead of `b`, `dailyPrice` / `weeklyPrice` instead of `d` / `w`, `pivot` instead of `p`, `bucketWidth` instead of `w`, and descriptive lambda parameters like `match`, `candle`, `record`). Standard loop counters (`i`, `j`, `k`) are permitted for indexed loops.
 - Structure conditional branching so the `if` block executes the primary business logic (happy path), while the `else` block handles error, warning, fallback, or insufficient data conditions (the `else` portion should handle the error/warning conditions; the `if` condition should do the actual logic).
 - Fail fast immediately on application startup or execution if any required configuration, environment variable, or parameter is missing or unexpanded (e.g. `${VAR}`).
@@ -40,7 +39,6 @@ make format
 - Bypass `BigDecimal` for price data types (never use `double` or `float`).
 - Use JPA `ddl-auto` to generate schemas.
 - Omit `@Column(length = N)` on Strings or `precision` / `scale` on BigDecimals.
-- Use a fallback `else` or ternary default for `Timeframe` branches without explicit validation.
 - Use cryptic or single-letter variable names (such as `b`, `d`, `w`, `p`, `v`, `r`) for domain models, method parameters, or stream/lambda expressions.
 - Place error, warning, or insufficient data handling inside the `if` block while relegating the actual business logic to the `else` block.
 - Define default values for configuration variables, environment variables, entity fields, method parameters, or request parameters unless explicitly requested. Silent fallbacks and default property values are strictly forbidden.
@@ -88,16 +86,6 @@ public void execute() {
     proxy.transactionalMethod();
 }
 
-// Explicit Timeframe Branching Pattern
-if (timeframe == Timeframe.DAILY) {
-    // daily logic
-} else if (timeframe == Timeframe.WEEKLY) {
-    // weekly logic
-} else {
-    log.error("Unsupported timeframe: {}", timeframe);
-    throw new IllegalArgumentException("Unsupported timeframe: " + timeframe);
-}
-
 // Descriptive Variable Naming Conventions
 for (Bucket bucket : buckets) {
     // 'bucket' instead of 'b'
@@ -137,10 +125,10 @@ if (dailyBars.size() >= MIN_BARS) {
 ## API Design & Naming
 - **Enum URL Parameters**: Use full lowercase words (e.g., `?timeframe=daily`) for readability.
 - **Enum String Lookup via Enum Method**: Add a static `from(String)` method directly in the enum to convert string parameters (case-insensitively) to the enum, rather than maintaining separate `Converter<String, EnumType>` classes.
-- **Endpoint Clarity**: Keep static config endpoints (e.g., `/api/indicator-definitions`) distinct from computed data endpoints (e.g., `/api/tickers/{symbol}/indicators`). Keep intraday candle and live quote endpoints grouped under `IntradayPriceController` (`/api/tickers/{symbol}/candle` and `/api/tickers/{symbol}/quote`).
+- **Endpoint Clarity**: Keep static config endpoints (e.g., `/api/indicator-definitions`) distinct from computed data endpoints (e.g., `/api/tickers/{symbol}/indicators`). Keep candle and live quote endpoints grouped under `PriceController` (`/api/tickers/{symbol}/candle` and `/api/tickers/{symbol}/quote`).
 
 ## Backend Architecture & Package Structure
-- **Shared Domain Concepts**: Enums and classes used across multiple boundaries (like `Timeframe`) must reside in a shared package (e.g., `com.alphaflow.common.enums`) rather than a specific layer like `persistence`.
+- **Shared Domain Concepts**: Enums and classes used across multiple boundaries must reside in a shared package (e.g., `com.alphaflow.common.enums`) rather than a specific layer like `persistence`.
 - **Algorithm Configurability & Clean Architecture**: Avoid littering with `@Value` annotations inside the core engine classes; instead, use a config class and inject it. Keep a single constructor on Spring `@Component` / `@Service` beans by injecting dedicated `@Configuration` classes (such as `ChartPatternConfig`) rather than adding overloaded constructors.
 - **JPA Property Paths in JPQL**: Always use exact Java entity field names (e.g. `iv.indicatorDefinition.indicatorDefinitionId`) in `@Query` JPQL definitions rather than DB column names to avoid `QueryCreationException` on context startup.
 - **DTO Isolation from Schema Renames**: When refactoring entity primary keys to `<entity>_id` formats, maintain existing DTO property names (e.g. `ChartPatternDto.id`) to avoid breaking frontend REST clients.
@@ -207,27 +195,27 @@ if (dailyBars.size() >= MIN_BARS) {
 
 ## Real-Time Market Data & Live Quote Pipelines
 - **Self-Contained Market-Hours Schedulers**:
-  - Resolve the current market time (`ZonedDateTime.now(MarketConfig.IST_ZONE)`) directly inside the scheduled method (`IntradayScheduler.runLiveQuoteUpdate()`) rather than passing time parameters through intermediate methods.
-- **Once-Per-Session State Initialization in Intraday Strategies**:
-  - In stateful intraday strategies (`Intraday70PBounceStrategy`), fetch previous trading day reference data (`fetchPreviousTradingDayData` returning `Optional<PriceBar>`) inside the `stateMap.compute(...)` initialization block and pass the expanded `PriceBar` fields into the `Intraday70PBounceStrategyState` constructor. Never query the database on every minute tick after the session state is initialized.
+  - Resolve the current market time (`ZonedDateTime.now(MarketConfig.IST_ZONE)`) directly inside the scheduled method (`MarketScheduler.runLiveQuoteUpdate()`) rather than passing time parameters through intermediate methods.
+- **Once-Per-Session State Initialization in Strategies**:
+  - In stateful strategies (`Bounce70pStrategy`), fetch previous trading day reference data (`fetchPreviousTradingDayData` returning `Optional<PriceBar>`) inside the `stateMap.compute(...)` initialization block and pass the expanded `PriceBar` fields into the `Bounce70pStrategyState` constructor. Never query the database on every minute tick after the session state is initialized.
 - **Interface-Level Strategy Execution Mode**:
   - Declare live and backtest eligibility on `Strategy.getExecutionMode()` with `StrategyExecutionMode` (`LIVE_ONLY`, `BACKTEST_ONLY`, `BOTH`, `NONE`).
   - `StrategyExecutionService` checks `isLiveEnabled()` in `executeLiveStrategies()` and `isBacktestEnabled()` in `runStrategyForTicker(...)`.
   - `StrategyApiService` maps `StrategySummaryDto.backtestEligible` from `isBacktestEnabled()` to keep REST clients compatible.
 - **Late-Session Gating and Multi-Day 15M Synthesis (`Reversal411Strategy`)**:
-  - Gate late-session strategies inside `execute(...)` (such as `15:15:00` to `15:30:00` IST) before querying the database, synthesize prior daily Open and Close prices from `intraday_prices` (`Timeframe._15M`) once per session in `stateMap`, and set `strategy_runs.notification` to `true` after dispatch to prevent duplicate alerts.
-- **In-Progress Intraday Candle Synthesis from Snapshot Quotes**:
-  - When combining finalized candles from `intraday_prices` with the latest quote snapshot from `live_quotes`, merge whenever `candles.isEmpty()` or the quote timestamp is after the latest candle's timestamp (`liveQuote.getQuoteTime().isAfter(candles.getLast().priceDate())`). Floor the quote timestamp in the ticker's market timezone to the timeframe boundary (`(minute / 15) * 15`). Append a new candle when the bucket exceeds the latest closed candle's timestamp, or update `high`/`low`/`close` in-place when matching the latest bucket.
+  - Gate late-session strategies inside `execute(...)` (such as `15:15:00` to `15:30:00` IST) before querying the database, synthesize prior daily Open and Close prices from `prices` once per session in `stateMap`, and set `strategy_runs.notification` to `true` after dispatch to prevent duplicate alerts.
+- **In-Progress Candle Synthesis from Snapshot Quotes**:
+  - When combining finalized candles from `prices` with the latest quote snapshot from `live_quotes`, merge whenever `candles.isEmpty()` or the quote timestamp is after the latest candle's timestamp (`liveQuote.getQuoteTime().isAfter(candles.getLast().priceDate())`). Floor the quote timestamp in the ticker's market timezone to the 15-minute boundary (`(minute / 15) * 15`). Append a new candle when the bucket exceeds the latest closed candle's timestamp, or update `high`/`low`/`close` in-place when matching the latest bucket.
 - **Batched Live Quote Polling and Bulk Upsert**:
   - Partition active ticker tokens into 50-token chunks (`MAX_QUOTE_BATCH_SIZE = 50`) for `AngelOneClient.getMarketQuotes`. Load existing rows with `LiveQuoteRepository.findByTickerIn` and persist all updates with one `saveAll` call.
 - **Angel One WebSocket v2 Mode 1 (`LTP`) Streaming**:
   - Use Java 27 `HttpClient` WebSocket (`AngelOneWebSocketClient`) with `AngelOneBinaryTickParser` and `AngelOneLiveQuoteCache` to stream NSE `LTP` ticks in Mode 1.
   - Synchronize `AngelOneAuthManager.getValidFeedToken()` alongside `getValidJwtToken()` to keep session tokens consistent.
   - Log an error when the WebSocket is disconnected, and fall back to REST `getMarketQuotes` only for stale or missing tokens.
-- **Chunked Intraday Backfill Contiguity and Transaction Scope**:
+- **Chunked Backfill Contiguity and Transaction Scope**:
   - Return `null` from `AngelOneClient.getCandleData` on API or network failures, and return an empty list on `status: true` with empty or `null` `data`.
   - Stop the 200-day chunk loop in `AngelOneClient.fetch15mCandles` on the first `null` chunk to preserve contiguous prefix checkpoints.
-  - Keep `AngelOneDownloader.downloadAndPersistIntradayPrices` free of outer `@Transactional` annotations so each ticker persists independently without holding database connections across HTTP calls.
+  - Keep `AngelOneDownloader.downloadAndPersistPrices` free of outer `@Transactional` annotations so each ticker persists independently without holding database connections across HTTP calls.
 
 ## Derivatives & Options Analytics
 - **Angel One Scrip Master Strike Price Scaling**:

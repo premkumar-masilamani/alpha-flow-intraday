@@ -36,7 +36,7 @@ class StrategyRunTest {
     StrategyRun run =
         StrategyRun.builder()
             .strategyRunId(100L)
-            .strategyName("INTRADAY_70P_BOUNCE")
+            .strategyName("BOUNCE_70P")
             .ticker(ticker)
             .entryDate(entryDate)
             .exitDate(exitDate)
@@ -48,7 +48,7 @@ class StrategyRunTest {
             .build();
 
     assertEquals(100L, run.getStrategyRunId());
-    assertEquals("INTRADAY_70P_BOUNCE", run.getStrategyName());
+    assertEquals("BOUNCE_70P", run.getStrategyName());
     assertEquals(ticker, run.getTicker());
     assertEquals(entryDate, run.getEntryDate());
     assertEquals(exitDate, run.getExitDate());

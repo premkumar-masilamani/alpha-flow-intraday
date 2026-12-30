@@ -1,6 +1,6 @@
 package com.alphaflow.engine.configs;
 
-import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
+import com.alphaflow.engine.calculators.IndicatorCalculator;
 import com.alphaflow.engine.downloaders.AngelOneDownloader;
 import com.alphaflow.engine.pipeline.PipelineJob;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
@@ -23,50 +23,48 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Configures and assembles in-memory Spring Batch pipeline jobs and steps for intraday candle,
- * indicator, live quote, and strategy evaluation flows.
+ * Configures and assembles in-memory Spring Batch pipeline jobs and steps for candle, indicator,
+ * live quote, and strategy evaluation flows.
  */
 @Configuration
 @Slf4j
 @Getter
 public class PipelineConfig {
 
-  public static final String INTRADAY_CANDLE_PIPELINE_JOB = "intradayCandlePipelineJob";
+  public static final String CANDLE_PIPELINE_JOB = "candlePipelineJob";
   public static final String LIVE_QUOTE_PIPELINE_JOB = "liveQuotePipelineJob";
 
-  public static final String STEP_ANGEL_ONE_INTRADAY_DOWNLOAD = "ANGEL_ONE_INTRADAY_DOWNLOAD";
-  public static final String STEP_INTRADAY_INDICATOR_CALCULATION = "INTRADAY_INDICATOR_CALCULATION";
+  public static final String STEP_ANGEL_ONE_DOWNLOAD = "ANGEL_ONE_DOWNLOAD";
+  public static final String STEP_INDICATOR_CALCULATION = "INDICATOR_CALCULATION";
   public static final String STEP_ANGEL_ONE_LIVE_QUOTE_DOWNLOAD = "ANGEL_ONE_LIVE_QUOTE_DOWNLOAD";
-  public static final String STEP_INTRADAY_STRATEGY_EVALUATION = "INTRADAY_STRATEGY_EVALUATION";
+  public static final String STEP_STRATEGY_EVALUATION = "STRATEGY_EVALUATION";
 
   private final AngelOneDownloader angelOneDownloader;
-  private final IntradayIndicatorCalculator intradayIndicatorCalculator;
+  private final IndicatorCalculator indicatorCalculator;
   private final StrategyExecutionService strategyExecutionService;
   private final ResourcelessTransactionManager batchTransactionManager =
       new ResourcelessTransactionManager();
 
   public PipelineConfig(
       AngelOneDownloader angelOneDownloader,
-      IntradayIndicatorCalculator intradayIndicatorCalculator,
+      IndicatorCalculator indicatorCalculator,
       StrategyExecutionService strategyExecutionService) {
     this.angelOneDownloader = angelOneDownloader;
-    this.intradayIndicatorCalculator = intradayIndicatorCalculator;
+    this.indicatorCalculator = indicatorCalculator;
     this.strategyExecutionService = strategyExecutionService;
   }
 
   @Bean
-  public Step angelOneIntradayDownloadStep(JobRepository jobRepository) {
+  public Step angelOneDownloadStep(JobRepository jobRepository) {
     return buildStep(
-        STEP_ANGEL_ONE_INTRADAY_DOWNLOAD,
-        angelOneDownloader::downloadAndPersistIntradayPrices,
-        jobRepository);
+        STEP_ANGEL_ONE_DOWNLOAD, angelOneDownloader::downloadAndPersistPrices, jobRepository);
   }
 
   @Bean
-  public Step intradayIndicatorCalculationStep(JobRepository jobRepository) {
+  public Step indicatorCalculationStep(JobRepository jobRepository) {
     return buildStep(
-        STEP_INTRADAY_INDICATOR_CALCULATION,
-        intradayIndicatorCalculator::calculateForAllActiveTickers,
+        STEP_INDICATOR_CALCULATION,
+        indicatorCalculator::calculateForAllActiveTickers,
         jobRepository);
   }
 
@@ -81,32 +79,28 @@ public class PipelineConfig {
   }
 
   @Bean
-  public Step intradayStrategyEvaluationStep(JobRepository jobRepository) {
+  public Step strategyEvaluationStep(JobRepository jobRepository) {
     return buildStep(
-        STEP_INTRADAY_STRATEGY_EVALUATION,
-        strategyExecutionService::executeLiveStrategies,
-        jobRepository);
+        STEP_STRATEGY_EVALUATION, strategyExecutionService::executeLiveStrategies, jobRepository);
   }
 
-  @Bean(name = INTRADAY_CANDLE_PIPELINE_JOB)
-  public Job intradayCandlePipelineJob(
-      JobRepository jobRepository,
-      Step angelOneIntradayDownloadStep,
-      Step intradayIndicatorCalculationStep) {
+  @Bean(name = CANDLE_PIPELINE_JOB)
+  public Job candlePipelineJob(
+      JobRepository jobRepository, Step angelOneDownloadStep, Step indicatorCalculationStep) {
     NavigableMap<Integer, Step> steps = new TreeMap<>();
-    steps.put(1, angelOneIntradayDownloadStep);
-    steps.put(2, intradayIndicatorCalculationStep);
-    return buildJob(INTRADAY_CANDLE_PIPELINE_JOB, steps, jobRepository);
+    steps.put(1, angelOneDownloadStep);
+    steps.put(2, indicatorCalculationStep);
+    return buildJob(CANDLE_PIPELINE_JOB, steps, jobRepository);
   }
 
   @Bean(name = LIVE_QUOTE_PIPELINE_JOB)
   public Job liveQuotePipelineJob(
       JobRepository jobRepository,
       Step angelOneLiveQuoteDownloadStep,
-      Step intradayStrategyEvaluationStep) {
+      Step strategyEvaluationStep) {
     NavigableMap<Integer, Step> steps = new TreeMap<>();
     steps.put(1, angelOneLiveQuoteDownloadStep);
-    steps.put(2, intradayStrategyEvaluationStep);
+    steps.put(2, strategyEvaluationStep);
     return buildJob(LIVE_QUOTE_PIPELINE_JOB, steps, jobRepository);
   }
 

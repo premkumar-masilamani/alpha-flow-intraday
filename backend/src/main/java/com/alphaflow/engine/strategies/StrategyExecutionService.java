@@ -1,14 +1,13 @@
 package com.alphaflow.engine.strategies;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.TradingCalendarService;
-import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.time.LocalDate;
@@ -27,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class StrategyExecutionService {
 
   private final TickerRepository tickerRepository;
-  private final IntradayPriceRepository intradayPriceRepository;
+  private final PriceRepository priceRepository;
   private final StrategyRunRepository strategyRunRepository;
   private final LiveQuoteRepository liveQuoteRepository;
   private final List<Strategy> strategies;
@@ -36,12 +35,12 @@ public class StrategyExecutionService {
 
   public StrategyExecutionService(
       TickerRepository tickerRepository,
-      IntradayPriceRepository intradayPriceRepository,
+      PriceRepository priceRepository,
       StrategyRunRepository strategyRunRepository,
       LiveQuoteRepository liveQuoteRepository,
       List<Strategy> strategies) {
     this.tickerRepository = tickerRepository;
-    this.intradayPriceRepository = intradayPriceRepository;
+    this.priceRepository = priceRepository;
     this.strategyRunRepository = strategyRunRepository;
     this.liveQuoteRepository = liveQuoteRepository;
     this.strategies = strategies;
@@ -107,9 +106,7 @@ public class StrategyExecutionService {
             resumeDate);
         executeHistoricalRange(strategy, ticker, resumeDate, today);
       } else {
-        Optional<IntradayPrice> oldestPrice =
-            intradayPriceRepository.findFirstByTickerAndTimeframeOrderByPriceTimeAsc(
-                ticker, Timeframe._15M.getValue());
+        Optional<Price> oldestPrice = priceRepository.findFirstByTickerOrderByPriceTimeAsc(ticker);
 
         if (oldestPrice.isPresent()) {
           LocalDate oldestDate =
@@ -153,9 +150,9 @@ public class StrategyExecutionService {
         OffsetDateTime endOfDay =
             currentDate.atTime(LocalTime.MAX).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
 
-        List<IntradayPrice> sessionCandles =
-            intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc(
-                ticker, Timeframe._15M.getValue(), startOfDay, endOfDay);
+        List<Price> sessionCandles =
+            priceRepository.findByTickerAndPriceTimeBetweenOrderByPriceTimeAsc(
+                ticker, startOfDay, endOfDay);
 
         if (!sessionCandles.isEmpty()) {
           strategy.backtestSession(ticker, currentDate, sessionCandles);

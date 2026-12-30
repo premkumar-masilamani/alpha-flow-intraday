@@ -201,7 +201,7 @@ export const getMarketStatus = (
     };
 };
 
-export const getExpectedIntradayDateKey = (
+export const getExpectedTradingDateKey = (
     now: Date,
     country: MarketCountry
 ): string => {

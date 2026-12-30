@@ -1,6 +1,5 @@
 package com.alphaflow.engine.downloaders.angelone;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.downloaders.RateLimiter;
@@ -34,6 +33,7 @@ import org.springframework.web.client.RestClientException;
 public class AngelOneClient {
 
   private static final ZoneId IST_ZONE = MarketConfig.IST_ZONE;
+  private static final String ANGEL_ONE_15M_INTERVAL = "FIFTEEN_MINUTE";
   private static final DateTimeFormatter CANDLE_TIMESTAMP_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
 
@@ -70,13 +70,6 @@ public class AngelOneClient {
     return symbol;
   }
 
-  public static String mapToAngelOneInterval(Timeframe timeframe) {
-    if (timeframe == Timeframe._15M) {
-      return "FIFTEEN_MINUTE";
-    }
-    return timeframe != null ? timeframe.getValue() : "";
-  }
-
   public static final int ANGEL_ONE_15M_MAX_CHUNK_DAYS = 200;
 
   private static final DateTimeFormatter CHUNK_DATE_TIME_FORMATTER =
@@ -109,8 +102,7 @@ public class AngelOneClient {
         log.info(
             "Syncing 15m candles for token {} from {} to {}", symbolToken, fromDateStr, toDateStr);
 
-        List<AngelOneCandle> chunk =
-            getCandleData(exchange, symbolToken, Timeframe._15M, fromDateStr, toDateStr);
+        List<AngelOneCandle> chunk = getCandleData(exchange, symbolToken, fromDateStr, toDateStr);
         if (chunk != null) {
           for (AngelOneCandle candle : chunk) {
             candleMap.putIfAbsent(candle.timestamp(), candle);
@@ -137,14 +129,12 @@ public class AngelOneClient {
   }
 
   public List<AngelOneCandle> getCandleData(
-      String exchange, String symbolToken, Timeframe timeframe, String fromDate, String toDate) {
-
-    String angelOneInterval = mapToAngelOneInterval(timeframe);
+      String exchange, String symbolToken, String fromDate, String toDate) {
 
     Map<String, String> body = new HashMap<>();
     body.put("exchange", exchange);
     body.put("symboltoken", symbolToken);
-    body.put("interval", angelOneInterval);
+    body.put("interval", ANGEL_ONE_15M_INTERVAL);
     body.put("fromdate", fromDate);
     body.put("todate", toDate);
 

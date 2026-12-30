@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.alphaflow.api.dtos.OhlcvDto;
-import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.Price;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
@@ -15,8 +15,8 @@ class OhlcvMapperTest {
   @Test
   void testToDtoSuccess() {
     OffsetDateTime now = OffsetDateTime.now();
-    IntradayPrice price =
-        IntradayPrice.builder()
+    Price price =
+        Price.builder()
             .priceTime(now)
             .priceOpen(new BigDecimal("25000.00"))
             .priceHigh(new BigDecimal("25100.00"))

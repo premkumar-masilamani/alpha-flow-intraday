@@ -46,7 +46,7 @@ describe('StrategiesView Component', () => {
         cagrPct: null,
       },
       {
-        name: 'INTRADAY_70P_BOUNCE',
+        name: 'BOUNCE_70P',
         tickerScope: 'INDICES',
         executionMode: 'LIVE_ONLY',
         backtestEligible: false,
@@ -118,7 +118,7 @@ describe('StrategiesView Component', () => {
       ])
       .mockResolvedValueOnce([
         {
-          name: 'INTRADAY_70P_BOUNCE',
+          name: 'BOUNCE_70P',
           tickerScope: 'INDICES',
           executionMode: 'LIVE_ONLY',
           backtestEligible: false,
@@ -141,7 +141,7 @@ describe('StrategiesView Component', () => {
         content: [
           {
             id: 202,
-            strategyName: 'INTRADAY_70P_BOUNCE',
+            strategyName: 'BOUNCE_70P',
             tickerSymbol: 'NIFTY50',
             entryDate: '2026-12-24',
             exitDate: '2026-12-24',
@@ -171,7 +171,7 @@ describe('StrategiesView Component', () => {
 
     await waitFor(() => {
       expect(api.getStrategies).toHaveBeenCalledWith('NIFTY50');
-      expect(api.getStrategyRuns).toHaveBeenCalledWith('INTRADAY_70P_BOUNCE', 'NIFTY50', 0, 25);
+      expect(api.getStrategyRuns).toHaveBeenCalledWith('BOUNCE_70P', 'NIFTY50', 0, 25);
       expect(screen.getByText('Mode: Live Only')).toBeInTheDocument();
       expect(screen.getByText('entryTime')).toBeInTheDocument();
       expect(screen.getByText('24090.50')).toBeInTheDocument();

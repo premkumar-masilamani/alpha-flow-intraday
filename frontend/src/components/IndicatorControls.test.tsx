@@ -6,21 +6,18 @@ import { indicatorKey, type IndicatorConfig } from '../services/api';
 describe('IndicatorControls Component', () => {
     const configs: IndicatorConfig[] = [
         {
-            timeframe: '15M',
             type: 'SUPERTREND',
             source: 'CLOSE',
             params: 'multiplier=3,period=7',
             label: 'SuperTrend (7, 3)',
         },
         {
-            timeframe: '15M',
             type: 'SUPERTREND',
             source: 'CLOSE',
             params: 'multiplier=1,period=21',
             label: 'SuperTrend (21, 1)',
         },
         {
-            timeframe: '15M',
             type: 'SUPERTREND',
             source: 'CLOSE',
             params: 'multiplier=2,period=14',

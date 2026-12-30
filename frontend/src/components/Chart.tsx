@@ -21,7 +21,6 @@ interface ChartProps {
     indicators?: IndicatorSeries[];
     enabled?: Set<string>;
     symbol: string;
-    timeframe: string;
     onLoadOlderData?: () => void;
     showVolume?: boolean;
 }
@@ -34,7 +33,6 @@ const Chart: React.FC<ChartProps> = ({
     indicators = [],
     enabled = new Set<string>(),
     symbol,
-    timeframe,
     onLoadOlderData,
     showVolume = false,
 }) => {
@@ -42,7 +40,7 @@ const Chart: React.FC<ChartProps> = ({
     const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
     const visibleLogicalRangeRef = useRef<LogicalRange | null>(null);
     const prevDataLengthRef = useRef<number>(0);
-    const prevSymbolTimeframeRef = useRef<string>('');
+    const prevSymbolRef = useRef<string>('');
     const isSettingRangeRef = useRef<boolean>(false);
     const [legend, setLegend] = useState<LegendEntry[]>([]);
 
@@ -67,9 +65,8 @@ const Chart: React.FC<ChartProps> = ({
         const container = chartContainerRef.current;
         if (!container) return;
 
-        const key = `${symbol}:${timeframe}`;
-        if (prevSymbolTimeframeRef.current !== key) {
-            prevSymbolTimeframeRef.current = key;
+        if (prevSymbolRef.current !== symbol) {
+            prevSymbolRef.current = symbol;
             visibleLogicalRangeRef.current = null;
             prevDataLengthRef.current = 0;
         }
@@ -263,7 +260,7 @@ const Chart: React.FC<ChartProps> = ({
                 console.error('Failed to clean up chart:', err);
             }
         };
-    }, [data, indicators, enabled, symbol, timeframe, onLoadOlderData, showVolume]);
+    }, [data, indicators, enabled, symbol, onLoadOlderData, showVolume]);
 
     const handleResetZoom = () => {
         if (!chartRef.current || data.length === 0) return;

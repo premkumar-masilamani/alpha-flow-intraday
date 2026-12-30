@@ -75,21 +75,18 @@ describe('App 15M Technical Chart View', () => {
 
   const sampleConfigs: IndicatorConfig[] = [
     {
-      timeframe: '15M',
       type: 'SUPERTREND',
       source: 'CLOSE',
       params: 'multiplier=3,period=7',
       label: 'SuperTrend (7, 3)',
     },
     {
-      timeframe: '15M',
       type: 'SUPERTREND',
       source: 'CLOSE',
       params: 'multiplier=1,period=21',
       label: 'SuperTrend (21, 1)',
     },
     {
-      timeframe: '15M',
       type: 'SUPERTREND',
       source: 'CLOSE',
       params: 'multiplier=2,period=14',
@@ -136,7 +133,7 @@ describe('App 15M Technical Chart View', () => {
       expect(screen.getByTestId('mock-chart')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('15M Timeframe')).toBeInTheDocument();
+    expect(screen.getByText('15M')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'SuperTrend (7, 3)' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -196,7 +193,7 @@ describe('App 15M Technical Chart View', () => {
     fireEvent.click(screen.getByRole('button', { name: /trigger load older/i }));
 
     await waitFor(() => {
-      expect(api.getCandleData).toHaveBeenCalledWith('NIFTY50', '15M', 1, 250);
+      expect(api.getCandleData).toHaveBeenCalledWith('NIFTY50', 1, 250);
     });
   });
 

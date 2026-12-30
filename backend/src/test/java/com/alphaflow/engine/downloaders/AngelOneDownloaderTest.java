@@ -12,7 +12,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.AngelOneConfig;
 import com.alphaflow.engine.configs.AngelOneWebSocketConfig;
 import com.alphaflow.engine.configs.MarketConfig;
@@ -25,8 +24,8 @@ import com.alphaflow.engine.downloaders.angelone.dtos.AngelOneQuote;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.persistence.entities.LiveQuote;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -52,7 +51,7 @@ class AngelOneDownloaderTest {
   private AngelOneClient client;
   private AngelOneWebSocketClient webSocketClient;
   private AngelOneLiveQuoteCache liveQuoteCache;
-  private IntradayPriceRepository intradayRepo;
+  private PriceRepository priceRepo;
   private TickerRepository tickerRepo;
   private LiveQuoteRepository liveQuoteRepo;
   private AngelOneDownloader downloader;
@@ -77,7 +76,7 @@ class AngelOneDownloaderTest {
     client = mock(AngelOneClient.class);
     webSocketClient = mock(AngelOneWebSocketClient.class);
     liveQuoteCache = new AngelOneLiveQuoteCache();
-    intradayRepo = mock(IntradayPriceRepository.class);
+    priceRepo = mock(PriceRepository.class);
     tickerRepo = mock(TickerRepository.class);
     liveQuoteRepo = mock(LiveQuoteRepository.class);
     downloader =
@@ -87,17 +86,16 @@ class AngelOneDownloaderTest {
             client,
             webSocketClient,
             liveQuoteCache,
-            intradayRepo,
+            priceRepo,
             tickerRepo,
             liveQuoteRepo);
   }
 
   @Test
   void testDownloadEmptyActiveTickers() {
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(Map.of());
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(Map.of());
 
-    int result = downloader.downloadAndPersistIntradayPrices();
+    int result = downloader.downloadAndPersistPrices();
 
     assertEquals(0, result);
     verify(client, never()).fetch15mCandles(any(), any(), any(), any());
@@ -110,10 +108,9 @@ class AngelOneDownloaderTest {
 
     // Latest saved time is far in future (greater than expected completed time)
     OffsetDateTime futureTime = OffsetDateTime.now(istZone).plusDays(1);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(Map.of(ticker, futureTime));
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(Map.of(ticker, futureTime));
 
-    int result = downloader.downloadAndPersistIntradayPrices();
+    int result = downloader.downloadAndPersistPrices();
 
     assertEquals(0, result);
     verify(client, never()).fetch15mCandles(any(), any(), any(), any());
@@ -131,8 +128,7 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(Map.of(ticker, latestTime));
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(Map.of(ticker, latestTime));
 
     // Candle 1: older than latestTime (filtered out by timestamp > effectiveMinTime)
     AngelOneCandle oldCandle =
@@ -167,10 +163,10 @@ class AngelOneDownloaderTest {
     when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
         .thenReturn(List.of(oldCandle, validCandle, futureCandle));
 
-    int result = downloader.downloadAndPersistIntradayPrices();
+    int result = downloader.downloadAndPersistPrices();
 
     assertEquals(1, result);
-    verify(intradayRepo, times(1)).saveAll(any());
+    verify(priceRepo, times(1)).saveAll(any());
   }
 
   @Test
@@ -181,8 +177,7 @@ class AngelOneDownloaderTest {
     // No existing candles (latestSavedTime == null)
     Map<Ticker, OffsetDateTime> tickerMap = new LinkedHashMap<>();
     tickerMap.put(ticker, null);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(tickerMap);
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(tickerMap);
 
     OffsetDateTime expectedCompletedTime =
         TradingCalendarService.getExpectedLatestCompletedCandleTime(
@@ -217,11 +212,11 @@ class AngelOneDownloaderTest {
     when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
         .thenReturn(List.of(candleChunk1, candleChunk2));
 
-    int result = downloader.downloadAndPersistIntradayPrices();
+    int result = downloader.downloadAndPersistPrices();
 
     assertEquals(2, result);
     verify(client, times(1)).fetch15mCandles(any(), any(), any(), any());
-    verify(intradayRepo, times(1)).saveAll(any());
+    verify(priceRepo, times(1)).saveAll(any());
   }
 
   @Test
@@ -236,8 +231,7 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(Map.of(ticker, latestTime));
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(Map.of(ticker, latestTime));
 
     OffsetDateTime candleTime = expectedCompletedTime.minusMinutes(15);
     AngelOneCandle candle1 =
@@ -260,10 +254,10 @@ class AngelOneDownloaderTest {
     when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
         .thenReturn(List.of(candle1, candleDuplicate));
 
-    int result = downloader.downloadAndPersistIntradayPrices();
+    int result = downloader.downloadAndPersistPrices();
 
     assertEquals(1, result);
-    verify(intradayRepo, times(1)).saveAll(any());
+    verify(priceRepo, times(1)).saveAll(any());
   }
 
   @Test
@@ -278,16 +272,15 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(Map.of(ticker, latestTime));
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(Map.of(ticker, latestTime));
 
     when(client.fetch15mCandles(any(), any(), any(), any())).thenReturn(List.of());
 
-    int result = downloader.downloadAndPersistIntradayPrices();
+    int result = downloader.downloadAndPersistPrices();
 
     assertEquals(0, result);
     verify(client, times(1)).fetch15mCandles(any(), any(), any(), any());
-    verify(intradayRepo, never()).saveAll(any());
+    verify(priceRepo, never()).saveAll(any());
   }
 
   @Test
@@ -302,8 +295,7 @@ class AngelOneDownloaderTest {
             config.getSessionEndTime(),
             15);
     OffsetDateTime latestTime = expectedCompletedTime.minusMinutes(30);
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(Map.of(ticker, latestTime));
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(Map.of(ticker, latestTime));
 
     // Candle equal to latestTime -> timestamp.isAfter(latestTime) is false
     AngelOneCandle oldCandle =
@@ -317,11 +309,11 @@ class AngelOneDownloaderTest {
 
     when(client.fetch15mCandles(any(), any(), any(), any())).thenReturn(List.of(oldCandle));
 
-    int result = downloader.downloadAndPersistIntradayPrices();
+    int result = downloader.downloadAndPersistPrices();
 
     assertEquals(0, result);
     verify(client, times(1)).fetch15mCandles(any(), any(), any(), any());
-    verify(intradayRepo, never()).saveAll(any());
+    verify(priceRepo, never()).saveAll(any());
   }
 
   @Test
@@ -543,12 +535,12 @@ class AngelOneDownloaderTest {
     OffsetDateTime latestSavedTime =
         OffsetDateTime.of(2026, 11, 6, 15, 15, 0, 0, ZoneOffset.of("+05:30"));
 
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
+    when(priceRepo.findLatestPriceTimesForActiveTickers())
         .thenReturn(Map.of(ticker, latestSavedTime));
     when(client.fetch15mCandles(eq(MarketConfig.EXCHANGE_NSE), eq("99926000"), any(), any()))
         .thenReturn(List.of());
 
-    downloader.downloadAndPersistIntradayPrices();
+    downloader.downloadAndPersistPrices();
 
     ArgumentCaptor<OffsetDateTime> startWindowCaptor =
         ArgumentCaptor.forClass(OffsetDateTime.class);
@@ -565,9 +557,9 @@ class AngelOneDownloaderTest {
         "AngelOneDownloader class must not be annotated with @Transactional");
     assertFalse(
         AngelOneDownloader.class
-            .getMethod("downloadAndPersistIntradayPrices")
+            .getMethod("downloadAndPersistPrices")
             .isAnnotationPresent(Transactional.class),
-        "downloadAndPersistIntradayPrices must not have an outer @Transactional annotation");
+        "downloadAndPersistPrices must not have an outer @Transactional annotation");
 
     Ticker firstTicker =
         Ticker.builder()
@@ -595,8 +587,7 @@ class AngelOneDownloaderTest {
     latestTimes.put(firstTicker, latestTime);
     latestTimes.put(secondTicker, latestTime);
 
-    when(intradayRepo.findLatestPriceTimesForActiveTickers(Timeframe._15M.getValue()))
-        .thenReturn(latestTimes);
+    when(priceRepo.findLatestPriceTimesForActiveTickers()).thenReturn(latestTimes);
 
     AngelOneCandle firstCandle =
         new AngelOneCandle(
@@ -612,12 +603,12 @@ class AngelOneDownloaderTest {
         .thenThrow(new IllegalStateException("Simulated downstream failure"));
 
     try {
-      downloader.downloadAndPersistIntradayPrices();
+      downloader.downloadAndPersistPrices();
     } catch (IllegalStateException expected) {
       // Expected exception on second ticker
     }
 
-    verify(intradayRepo, times(1)).saveAll(any());
+    verify(priceRepo, times(1)).saveAll(any());
   }
 
   @Test

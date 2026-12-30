@@ -3,16 +3,15 @@ package com.alphaflow.api.services;
 import com.alphaflow.api.dtos.IndicatorConfigDto;
 import com.alphaflow.api.dtos.IndicatorSeriesDto;
 import com.alphaflow.api.mappers.IndicatorMapper;
-import com.alphaflow.common.enums.Timeframe;
-import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
+import com.alphaflow.engine.calculators.IndicatorCalculator;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
-import com.alphaflow.persistence.entities.IntradayIndicatorValue;
-import com.alphaflow.persistence.entities.IntradayPrice;
+import com.alphaflow.persistence.entities.IndicatorValue;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayIndicatorValueRepository;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.IndicatorValueRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -28,82 +27,70 @@ import org.springframework.transaction.annotation.Transactional;
 public class IndicatorService {
 
   private final IndicatorDefinitions indicatorDefinitions;
-  private final IntradayPriceRepository intradayPriceRepository;
-  private final IntradayIndicatorValueRepository intradayIndicatorValueRepository;
-  private final IntradayIndicatorCalculator intradayIndicatorCalculator;
+  private final PriceRepository priceRepository;
+  private final IndicatorValueRepository indicatorValueRepository;
+  private final IndicatorCalculator indicatorCalculator;
 
   public IndicatorService(
       IndicatorDefinitions indicatorDefinitions,
-      IntradayPriceRepository intradayPriceRepository,
-      IntradayIndicatorValueRepository intradayIndicatorValueRepository,
-      IntradayIndicatorCalculator intradayIndicatorCalculator) {
+      PriceRepository priceRepository,
+      IndicatorValueRepository indicatorValueRepository,
+      IndicatorCalculator indicatorCalculator) {
     this.indicatorDefinitions = indicatorDefinitions;
-    this.intradayPriceRepository = intradayPriceRepository;
-    this.intradayIndicatorValueRepository = intradayIndicatorValueRepository;
-    this.intradayIndicatorCalculator = intradayIndicatorCalculator;
+    this.priceRepository = priceRepository;
+    this.indicatorValueRepository = indicatorValueRepository;
+    this.indicatorCalculator = indicatorCalculator;
   }
 
   public List<IndicatorConfigDto> getConfiguredIndicators() {
     List<IndicatorConfigDto> configs = new ArrayList<>();
     for (IndicatorDefinition definition : indicatorDefinitions.getDefinitions()) {
-      configs.add(IndicatorMapper.toConfigDto(Timeframe._15M, definition));
+      configs.add(IndicatorMapper.toConfigDto(definition));
     }
     return configs;
   }
 
   @Transactional
   public List<IndicatorSeriesDto> getIndicatorSeries(
-      Ticker ticker, Timeframe timeframe, LocalDate endDate, int page, int size) {
-    if (timeframe == Timeframe._15M) {
-      log.debug(
-          "Fetching {} indicators for ticker: {} up to {} (page={}, size={})",
-          timeframe,
-          ticker.getTickerSymbol(),
-          endDate,
-          page,
-          size);
+      Ticker ticker, LocalDate endDate, int page, int size) {
+    log.debug(
+        "Fetching indicators for ticker: {} up to {} (page={}, size={})",
+        ticker.getTickerSymbol(),
+        endDate,
+        page,
+        size);
 
-      List<IndicatorDefinition> definitions = indicatorDefinitions.getDefinitions();
-      if (definitions.isEmpty()) {
-        log.warn(
-            "No indicator definitions cached; returning empty series for {}.",
-            ticker.getTickerSymbol());
-        return List.of();
-      }
-
-      OffsetDateTime endDateTime =
-          endDate.atTime(LocalTime.MAX).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
-      List<IntradayPrice> prices =
-          intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-              ticker, timeframe.getValue(), endDateTime, PageRequest.of(page, size));
-      if (prices.isEmpty()) {
-        log.debug(
-            "No {} prices found for {} up to {}.", timeframe, ticker.getTickerSymbol(), endDate);
-        return List.of();
-      }
-
-      OffsetDateTime startTime = prices.getLast().getPriceTime();
-      OffsetDateTime endTime = prices.getFirst().getPriceTime();
-
-      List<IntradayIndicatorValue> rows =
-          intradayIndicatorValueRepository.findSeriesBetween(
-              ticker.getTickerId(), startTime, endTime);
-
-      if (rows.isEmpty()) {
-        log.info(
-            "No persisted {} indicators found for {}; computing on demand.",
-            timeframe,
-            ticker.getTickerSymbol());
-        intradayIndicatorCalculator.calculateForTicker(ticker);
-        rows =
-            intradayIndicatorValueRepository.findSeriesBetween(
-                ticker.getTickerId(), startTime, endTime);
-      }
-
-      return IndicatorMapper.toSeries(rows, definitions);
-    } else {
-      log.error("Unsupported timeframe for fetching indicator series: {}", timeframe);
-      throw new IllegalArgumentException("Unsupported timeframe: " + timeframe);
+    List<IndicatorDefinition> definitions = indicatorDefinitions.getDefinitions();
+    if (definitions.isEmpty()) {
+      log.warn(
+          "No indicator definitions cached; returning empty series for {}.",
+          ticker.getTickerSymbol());
+      return List.of();
     }
+
+    OffsetDateTime endDateTime =
+        endDate.atTime(LocalTime.MAX).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
+    List<Price> prices =
+        priceRepository.findLatestByTickerAndEndDate(
+            ticker, endDateTime, PageRequest.of(page, size));
+    if (prices.isEmpty()) {
+      log.debug("No prices found for {} up to {}.", ticker.getTickerSymbol(), endDate);
+      return List.of();
+    }
+
+    OffsetDateTime startTime = prices.getLast().getPriceTime();
+    OffsetDateTime endTime = prices.getFirst().getPriceTime();
+
+    List<IndicatorValue> rows =
+        indicatorValueRepository.findSeriesBetween(ticker.getTickerId(), startTime, endTime);
+
+    if (rows.isEmpty()) {
+      log.info(
+          "No persisted indicators found for {}; computing on demand.", ticker.getTickerSymbol());
+      indicatorCalculator.calculateForTicker(ticker);
+      rows = indicatorValueRepository.findSeriesBetween(ticker.getTickerId(), startTime, endTime);
+    }
+
+    return IndicatorMapper.toSeries(rows, definitions);
   }
 }

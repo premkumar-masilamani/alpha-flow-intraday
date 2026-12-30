@@ -11,7 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.alphaflow.engine.calculators.IntradayIndicatorCalculator;
+import com.alphaflow.engine.calculators.IndicatorCalculator;
 import com.alphaflow.engine.downloaders.AngelOneDownloader;
 import com.alphaflow.engine.pipeline.PipelineJob;
 import com.alphaflow.engine.strategies.StrategyExecutionService;
@@ -36,7 +36,7 @@ import org.springframework.batch.core.step.Step;
 class PipelineConfigTest {
 
   private AngelOneDownloader angelOneDownloader;
-  private IntradayIndicatorCalculator intradayIndicatorCalculator;
+  private IndicatorCalculator indicatorCalculator;
   private StrategyExecutionService strategyExecutionService;
   private PipelineConfig pipelineConfig;
   private JobRepository jobRepository;
@@ -45,11 +45,10 @@ class PipelineConfigTest {
   @BeforeEach
   void setUp() throws Exception {
     angelOneDownloader = mock(AngelOneDownloader.class);
-    intradayIndicatorCalculator = mock(IntradayIndicatorCalculator.class);
+    indicatorCalculator = mock(IndicatorCalculator.class);
     strategyExecutionService = mock(StrategyExecutionService.class);
     pipelineConfig =
-        new PipelineConfig(
-            angelOneDownloader, intradayIndicatorCalculator, strategyExecutionService);
+        new PipelineConfig(angelOneDownloader, indicatorCalculator, strategyExecutionService);
     jobRepository = new ResourcelessJobRepository();
     TaskExecutorJobOperator operator = new TaskExecutorJobOperator();
     operator.setJobRepository(jobRepository);
@@ -64,19 +63,19 @@ class PipelineConfigTest {
   }
 
   @Test
-  void testIntradayCandlePipelineJobExecutesInOrder() throws Exception {
-    when(angelOneDownloader.downloadAndPersistIntradayPrices()).thenReturn(3);
-    when(intradayIndicatorCalculator.calculateForAllActiveTickers()).thenReturn(6);
+  void testCandlePipelineJobExecutesInOrder() throws Exception {
+    when(angelOneDownloader.downloadAndPersistPrices()).thenReturn(3);
+    when(indicatorCalculator.calculateForAllActiveTickers()).thenReturn(6);
 
-    Step step1 = pipelineConfig.angelOneIntradayDownloadStep(jobRepository);
-    Step step2 = pipelineConfig.intradayIndicatorCalculationStep(jobRepository);
-    Job job = pipelineConfig.intradayCandlePipelineJob(jobRepository, step1, step2);
+    Step step1 = pipelineConfig.angelOneDownloadStep(jobRepository);
+    Step step2 = pipelineConfig.indicatorCalculationStep(jobRepository);
+    Job job = pipelineConfig.candlePipelineJob(jobRepository, step1, step2);
 
     JobExecution execution = jobOperator.start(job, uniqueJobParameters());
 
     assertEquals(ExitStatus.COMPLETED, execution.getExitStatus());
-    verify(angelOneDownloader, times(1)).downloadAndPersistIntradayPrices();
-    verify(intradayIndicatorCalculator, times(1)).calculateForAllActiveTickers();
+    verify(angelOneDownloader, times(1)).downloadAndPersistPrices();
+    verify(indicatorCalculator, times(1)).calculateForAllActiveTickers();
   }
 
   @Test
@@ -84,7 +83,7 @@ class PipelineConfigTest {
     when(angelOneDownloader.downloadLiveQuotes(any())).thenReturn(List.of(new LiveQuote()));
 
     Step step1 = pipelineConfig.angelOneLiveQuoteDownloadStep(jobRepository);
-    Step step2 = pipelineConfig.intradayStrategyEvaluationStep(jobRepository);
+    Step step2 = pipelineConfig.strategyEvaluationStep(jobRepository);
     Job job = pipelineConfig.liveQuotePipelineJob(jobRepository, step1, step2);
 
     JobExecution execution = jobOperator.start(job, uniqueJobParameters());
@@ -101,7 +100,7 @@ class PipelineConfigTest {
         .downloadLiveQuotes(any());
 
     Step step1 = pipelineConfig.angelOneLiveQuoteDownloadStep(jobRepository);
-    Step step2 = pipelineConfig.intradayStrategyEvaluationStep(jobRepository);
+    Step step2 = pipelineConfig.strategyEvaluationStep(jobRepository);
     Job job = pipelineConfig.liveQuotePipelineJob(jobRepository, step1, step2);
 
     JobExecution execution = jobOperator.start(job, uniqueJobParameters());
@@ -134,7 +133,7 @@ class PipelineConfigTest {
     JobExecution execution = jobOperator.start(job, uniqueJobParameters());
 
     assertEquals(ExitStatus.COMPLETED, execution.getExitStatus());
-    verify(angelOneDownloader, never()).downloadAndPersistIntradayPrices();
+    verify(angelOneDownloader, never()).downloadAndPersistPrices();
   }
 
   @Test

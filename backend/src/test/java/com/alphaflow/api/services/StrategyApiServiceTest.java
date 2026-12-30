@@ -50,7 +50,7 @@ class StrategyApiServiceTest {
     when(reversalStrategy.getTickerScope()).thenReturn(StrategyTickerScope.BOTH);
     when(reversalStrategy.getExecutionMode()).thenReturn(StrategyExecutionMode.BACKTEST_ONLY);
 
-    when(bounceStrategy.getStrategyName()).thenReturn("INTRADAY_70P_BOUNCE");
+    when(bounceStrategy.getStrategyName()).thenReturn("BOUNCE_70P");
     when(bounceStrategy.getTickerScope()).thenReturn(StrategyTickerScope.INDICES);
     when(bounceStrategy.getExecutionMode()).thenReturn(StrategyExecutionMode.LIVE_ONLY);
 

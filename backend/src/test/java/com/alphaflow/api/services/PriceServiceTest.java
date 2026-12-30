@@ -5,13 +5,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.OhlcvDto;
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
-import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -23,22 +22,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
 
-class IntradayPriceServiceTest {
+class PriceServiceTest {
 
   private static final ZoneOffset IST_OFFSET = ZoneOffset.ofHoursMinutes(5, 30);
 
-  private IntradayPriceRepository intradayPriceRepository;
+  private PriceRepository priceRepository;
   private LiveQuoteRepository liveQuoteRepository;
-  private IntradayPriceService intradayPriceService;
+  private PriceService priceService;
   private Ticker ticker;
   private LocalDate testDate;
   private OffsetDateTime endDateTime;
 
   @BeforeEach
   void setUp() {
-    intradayPriceRepository = mock(IntradayPriceRepository.class);
+    priceRepository = mock(PriceRepository.class);
     liveQuoteRepository = mock(LiveQuoteRepository.class);
-    intradayPriceService = new IntradayPriceService(intradayPriceRepository, liveQuoteRepository);
+    priceService = new PriceService(priceRepository, liveQuoteRepository);
     ticker =
         Ticker.builder()
             .tickerSymbol("NIFTY50")
@@ -51,14 +50,13 @@ class IntradayPriceServiceTest {
   }
 
   @Test
-  void testGetIntradayPriceWithoutLiveQuote() {
+  void testGetPricesWithoutLiveQuote() {
     OffsetDateTime firstTime = OffsetDateTime.of(2026, 9, 23, 9, 15, 0, 0, IST_OFFSET);
     OffsetDateTime secondTime = OffsetDateTime.of(2026, 9, 23, 9, 30, 0, 0, IST_OFFSET);
 
-    IntradayPrice firstBar =
-        IntradayPrice.builder()
+    Price firstBar =
+        Price.builder()
             .ticker(ticker)
-            .timeframe("15M")
             .priceTime(firstTime)
             .priceOpen(new BigDecimal("25000.0000"))
             .priceHigh(new BigDecimal("25050.0000"))
@@ -67,10 +65,9 @@ class IntradayPriceServiceTest {
             .volume(BigDecimal.ZERO)
             .build();
 
-    IntradayPrice secondBar =
-        IntradayPrice.builder()
+    Price secondBar =
+        Price.builder()
             .ticker(ticker)
-            .timeframe("15M")
             .priceTime(secondTime)
             .priceOpen(new BigDecimal("25040.0000"))
             .priceHigh(new BigDecimal("25080.0000"))
@@ -79,13 +76,11 @@ class IntradayPriceServiceTest {
             .volume(BigDecimal.ZERO)
             .build();
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, Timeframe._15M.getValue(), endDateTime, PageRequest.of(0, 250)))
+    when(priceRepository.findLatestByTickerAndEndDate(ticker, endDateTime, PageRequest.of(0, 250)))
         .thenReturn(List.of(secondBar, firstBar));
     when(liveQuoteRepository.findByTicker(ticker)).thenReturn(Optional.empty());
 
-    List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, testDate, 0, 250);
+    List<OhlcvDto> result = priceService.getPrices(ticker, testDate, 0, 250);
 
     assertEquals(2, result.size());
     assertEquals(firstTime, result.getFirst().priceDate());
@@ -93,12 +88,11 @@ class IntradayPriceServiceTest {
   }
 
   @Test
-  void testGetIntradayPriceAppendsNewInProgressCandleWhenQuoteInNewBucket() {
+  void testGetPricesAppendsNewInProgressCandleWhenQuoteInNewBucket() {
     OffsetDateTime firstTime = OffsetDateTime.of(2026, 9, 23, 9, 15, 0, 0, IST_OFFSET);
-    IntradayPrice firstBar =
-        IntradayPrice.builder()
+    Price firstBar =
+        Price.builder()
             .ticker(ticker)
-            .timeframe("15M")
             .priceTime(firstTime)
             .priceOpen(new BigDecimal("25000.0000"))
             .priceHigh(new BigDecimal("25050.0000"))
@@ -116,13 +110,11 @@ class IntradayPriceServiceTest {
             .quoteTime(quoteTime)
             .build();
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, Timeframe._15M.getValue(), endDateTime, PageRequest.of(0, 250)))
+    when(priceRepository.findLatestByTickerAndEndDate(ticker, endDateTime, PageRequest.of(0, 250)))
         .thenReturn(List.of(firstBar));
     when(liveQuoteRepository.findByTicker(ticker)).thenReturn(Optional.of(liveQuote));
 
-    List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, testDate, 0, 250);
+    List<OhlcvDto> result = priceService.getPrices(ticker, testDate, 0, 250);
 
     assertEquals(2, result.size());
     OhlcvDto liveCandle = result.getLast();
@@ -135,7 +127,7 @@ class IntradayPriceServiceTest {
   }
 
   @Test
-  void testGetIntradayPriceSynthesizesCandleWhenClosedCandlesListEmpty() {
+  void testGetPricesSynthesizesCandleWhenClosedCandlesListEmpty() {
     OffsetDateTime quoteTime = OffsetDateTime.of(2026, 9, 23, 9, 18, 0, 0, IST_OFFSET);
     LiveQuote liveQuote =
         LiveQuote.builder()
@@ -145,13 +137,11 @@ class IntradayPriceServiceTest {
             .quoteTime(quoteTime)
             .build();
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, Timeframe._15M.getValue(), endDateTime, PageRequest.of(0, 250)))
+    when(priceRepository.findLatestByTickerAndEndDate(ticker, endDateTime, PageRequest.of(0, 250)))
         .thenReturn(List.of());
     when(liveQuoteRepository.findByTicker(ticker)).thenReturn(Optional.of(liveQuote));
 
-    List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, testDate, 0, 250);
+    List<OhlcvDto> result = priceService.getPrices(ticker, testDate, 0, 250);
 
     assertEquals(1, result.size());
     assertEquals(
@@ -160,12 +150,11 @@ class IntradayPriceServiceTest {
   }
 
   @Test
-  void testGetIntradayPriceUpdatesExistingCandleWhenQuoteInSameBucket() {
+  void testGetPricesUpdatesExistingCandleWhenQuoteInSameBucket() {
     OffsetDateTime bucketTime = OffsetDateTime.of(2026, 9, 23, 9, 15, 0, 0, IST_OFFSET);
-    IntradayPrice existingBar =
-        IntradayPrice.builder()
+    Price existingBar =
+        Price.builder()
             .ticker(ticker)
-            .timeframe("15M")
             .priceTime(bucketTime)
             .priceOpen(new BigDecimal("25000.0000"))
             .priceHigh(new BigDecimal("25050.0000"))
@@ -183,13 +172,11 @@ class IntradayPriceServiceTest {
             .quoteTime(quoteTime)
             .build();
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, Timeframe._15M.getValue(), endDateTime, PageRequest.of(0, 250)))
+    when(priceRepository.findLatestByTickerAndEndDate(ticker, endDateTime, PageRequest.of(0, 250)))
         .thenReturn(List.of(existingBar));
     when(liveQuoteRepository.findByTicker(ticker)).thenReturn(Optional.of(liveQuote));
 
-    List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, testDate, 0, 250);
+    List<OhlcvDto> result = priceService.getPrices(ticker, testDate, 0, 250);
 
     assertEquals(1, result.size());
     OhlcvDto updatedCandle = result.getFirst();
@@ -202,12 +189,11 @@ class IntradayPriceServiceTest {
   }
 
   @Test
-  void testGetIntradayPriceUpdatesExistingCandleWhenQuoteLowerThanCandleLow() {
+  void testGetPricesUpdatesExistingCandleWhenQuoteLowerThanCandleLow() {
     OffsetDateTime bucketTime = OffsetDateTime.of(2026, 9, 23, 9, 15, 0, 0, IST_OFFSET);
-    IntradayPrice existingBar =
-        IntradayPrice.builder()
+    Price existingBar =
+        Price.builder()
             .ticker(ticker)
-            .timeframe("15M")
             .priceTime(bucketTime)
             .priceOpen(new BigDecimal("25000.0000"))
             .priceHigh(new BigDecimal("25050.0000"))
@@ -225,13 +211,11 @@ class IntradayPriceServiceTest {
             .quoteTime(quoteTime)
             .build();
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, Timeframe._15M.getValue(), endDateTime, PageRequest.of(0, 250)))
+    when(priceRepository.findLatestByTickerAndEndDate(ticker, endDateTime, PageRequest.of(0, 250)))
         .thenReturn(List.of(existingBar));
     when(liveQuoteRepository.findByTicker(ticker)).thenReturn(Optional.of(liveQuote));
 
-    List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, testDate, 0, 250);
+    List<OhlcvDto> result = priceService.getPrices(ticker, testDate, 0, 250);
 
     assertEquals(1, result.size());
     OhlcvDto updatedCandle = result.getFirst();
@@ -244,12 +228,11 @@ class IntradayPriceServiceTest {
   }
 
   @Test
-  void testGetIntradayPriceIgnoresStaleLiveQuoteOlderThanOrEqualLatestClosedCandle() {
+  void testGetPricesIgnoresStaleLiveQuoteOlderThanOrEqualLatestClosedCandle() {
     OffsetDateTime latestBarTime = OffsetDateTime.of(2026, 9, 23, 10, 0, 0, 0, IST_OFFSET);
-    IntradayPrice latestBar =
-        IntradayPrice.builder()
+    Price latestBar =
+        Price.builder()
             .ticker(ticker)
-            .timeframe("15M")
             .priceTime(latestBarTime)
             .priceOpen(new BigDecimal("25000.0000"))
             .priceHigh(new BigDecimal("25050.0000"))
@@ -267,13 +250,11 @@ class IntradayPriceServiceTest {
             .quoteTime(olderQuoteTime)
             .build();
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, Timeframe._15M.getValue(), endDateTime, PageRequest.of(0, 250)))
+    when(priceRepository.findLatestByTickerAndEndDate(ticker, endDateTime, PageRequest.of(0, 250)))
         .thenReturn(List.of(latestBar));
     when(liveQuoteRepository.findByTicker(ticker)).thenReturn(Optional.of(staleQuote));
 
-    List<OhlcvDto> result =
-        intradayPriceService.getIntradayPrice(ticker, Timeframe._15M, testDate, 0, 250);
+    List<OhlcvDto> result = priceService.getPrices(ticker, testDate, 0, 250);
 
     assertEquals(1, result.size());
     assertEquals(latestBarTime, result.getFirst().priceDate());

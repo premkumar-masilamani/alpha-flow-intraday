@@ -31,7 +31,7 @@ class NotificationTemplateEngineTest {
             "referencePrice", "24800",
             "timestamp", "2026-10-17 18:30:00");
 
-    String result = engine.render("notifications/intraday_70p_bounce/entry.md", vars);
+    String result = engine.render("notifications/bounce_70p/entry.md", vars);
     assertNotNull(result);
     assertTrue(result.contains("BULLISH REVERSAL"));
     assertTrue(result.contains("NIFTY50\\.NS"));
@@ -41,12 +41,12 @@ class NotificationTemplateEngineTest {
 
   @Test
   void testRenderNullOrEmptyVariables() {
-    String resultWithNull = engine.render("notifications/intraday_70p_bounce/entry.md", null);
+    String resultWithNull = engine.render("notifications/bounce_70p/entry.md", null);
     assertNotNull(resultWithNull);
     assertTrue(resultWithNull.contains("*Ticker:*"));
 
     String resultWithEmpty =
-        engine.render("notifications/intraday_70p_bounce/entry.md", Collections.emptyMap());
+        engine.render("notifications/bounce_70p/entry.md", Collections.emptyMap());
     assertNotNull(resultWithEmpty);
     assertTrue(resultWithEmpty.contains("*Ticker:*"));
   }
@@ -54,7 +54,7 @@ class NotificationTemplateEngineTest {
   @Test
   void testRenderWithNullValueRendersEmptyString() {
     Map<String, String> vars = Collections.singletonMap("ticker", null);
-    String result = engine.render("notifications/intraday_70p_bounce/entry.md", vars);
+    String result = engine.render("notifications/bounce_70p/entry.md", vars);
     assertNotNull(result);
     assertTrue(result.contains("*Ticker:* \n"));
   }
@@ -69,10 +69,10 @@ class NotificationTemplateEngineTest {
 
   @Test
   void testClearCache() {
-    engine.render("notifications/intraday_70p_bounce/entry.md", Map.of("ticker", "NIFTY"));
+    engine.render("notifications/bounce_70p/entry.md", Map.of("ticker", "NIFTY"));
     assertDoesNotThrow(() -> engine.clearCache());
     String resultAfterClear =
-        engine.render("notifications/intraday_70p_bounce/entry.md", Map.of("ticker", "NIFTY"));
+        engine.render("notifications/bounce_70p/entry.md", Map.of("ticker", "NIFTY"));
     assertNotNull(resultAfterClear);
   }
 }

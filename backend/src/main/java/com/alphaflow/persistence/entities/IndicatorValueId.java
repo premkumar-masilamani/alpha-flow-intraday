@@ -16,7 +16,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode
-public class IntradayIndicatorValueId implements Serializable {
+public class IndicatorValueId implements Serializable {
 
   private static final long serialVersionUID = 1L;
 

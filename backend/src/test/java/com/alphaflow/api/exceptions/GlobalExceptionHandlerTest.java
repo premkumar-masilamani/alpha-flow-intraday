@@ -76,7 +76,7 @@ class GlobalExceptionHandlerTest {
 
     GlobalExceptionHandler handler = new GlobalExceptionHandler();
     MissingServletRequestParameterException ex =
-        new MissingServletRequestParameterException("timeframe", "Timeframe");
+        new MissingServletRequestParameterException("endDate", "LocalDate");
 
     ResponseEntity<ApiErrorResponse> response = handler.handleMissingParams(ex, request);
 

@@ -13,7 +13,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.common.exceptions.NotificationException;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
@@ -21,12 +20,12 @@ import com.alphaflow.engine.services.TelegramNotificationService;
 import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
-import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.enums.TickerType;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -49,7 +48,7 @@ class Reversal411StrategyTest {
 
   private static final ZoneOffset IST_OFFSET = ZoneOffset.of("+05:30");
 
-  private IntradayPriceRepository intradayPriceRepository;
+  private PriceRepository priceRepository;
   private StrategyRunRepository strategyRunRepository;
   private TelegramNotificationService notificationService;
   private NotificationTemplateEngine templateEngine;
@@ -60,7 +59,7 @@ class Reversal411StrategyTest {
 
   @BeforeEach
   void setUp() {
-    intradayPriceRepository = mock(IntradayPriceRepository.class);
+    priceRepository = mock(PriceRepository.class);
     strategyRunRepository = mock(StrategyRunRepository.class);
     notificationService = mock(TelegramNotificationService.class);
     templateEngine = new NotificationTemplateEngine();
@@ -68,7 +67,7 @@ class Reversal411StrategyTest {
 
     strategy =
         new Reversal411Strategy(
-            intradayPriceRepository,
+            priceRepository,
             strategyRunRepository,
             notificationService,
             templateEngine,
@@ -118,7 +117,7 @@ class Reversal411StrategyTest {
         Ticker.builder().tickerId(99L).tickerSymbol("UNTYPED").tickerType(null).build();
     strategy.execute(null, quote);
     strategy.execute(untypedTicker, quote);
-    verifyNoInteractions(intradayPriceRepository, strategyRunRepository, notificationService);
+    verifyNoInteractions(priceRepository, strategyRunRepository, notificationService);
   }
 
   @Test
@@ -131,7 +130,7 @@ class Reversal411StrategyTest {
     strategy.execute(stockTicker, earlyQuote);
     strategy.execute(stockTicker, lateQuote);
 
-    verifyNoInteractions(intradayPriceRepository, strategyRunRepository, notificationService);
+    verifyNoInteractions(priceRepository, strategyRunRepository, notificationService);
   }
 
   @Test
@@ -194,9 +193,7 @@ class Reversal411StrategyTest {
     strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 17), "98.00"));
 
     verify(notificationService, times(1)).sendNotification(any());
-    verify(intradayPriceRepository, times(1))
-        .findLatestByTickerAndTimeframeAndEndDate(
-            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any());
+    verify(priceRepository, times(1)).findLatestByTickerAndEndDate(eq(stockTicker), any(), any());
   }
 
   @Test
@@ -277,8 +274,7 @@ class Reversal411StrategyTest {
     when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", stockTicker, nextDay))
         .thenReturn(List.of(unnotifiedRun));
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findLatestByTickerAndEndDate(eq(stockTicker), any(), any()))
         .thenReturn(Collections.emptyList());
     strategy.execute(stockTicker, buildQuote(stockTicker, nextDay, LocalTime.of(15, 20), "98.00"));
   }
@@ -312,8 +308,7 @@ class Reversal411StrategyTest {
     when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", stockTicker, today))
         .thenReturn(List.of());
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findLatestByTickerAndEndDate(eq(stockTicker), any(), any()))
         .thenReturn(Collections.emptyList());
 
     strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
@@ -370,7 +365,7 @@ class Reversal411StrategyTest {
     mockPriorDaysAndTodayOpen(
         stockTicker, sessionDate, List.of("G", "R", "R", "R", "R", "R"), "100.00");
 
-    List<IntradayPrice> sessionCandles =
+    List<Price> sessionCandles =
         List.of(
             buildCandle(stockTicker, sessionDate, LocalTime.of(9, 15), "100.00", "99.50"),
             buildCandle(stockTicker, sessionDate, LocalTime.of(15, 15), "99.50", "98.25"));
@@ -378,14 +373,12 @@ class Reversal411StrategyTest {
     strategy.backtestSession(stockTicker, sessionDate, sessionCandles);
 
     LocalDate nextSessionDate = sessionDate.plusDays(1);
-    List<IntradayPrice> nextSessionCandles =
+    List<Price> nextSessionCandles =
         List.of(buildCandle(stockTicker, nextSessionDate, LocalTime.of(9, 15), "98.00", "99.00"));
     strategy.backtestSession(stockTicker, nextSessionDate, nextSessionCandles);
 
     verifyNoInteractions(notificationService);
-    verify(intradayPriceRepository, times(1))
-        .findLatestByTickerAndTimeframeAndEndDate(
-            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any());
+    verify(priceRepository, times(1)).findLatestByTickerAndEndDate(eq(stockTicker), any(), any());
     ArgumentCaptor<StrategyRun> runCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(runCaptor.capture());
     assertFalse(runCaptor.getValue().getNotification());
@@ -400,8 +393,7 @@ class Reversal411StrategyTest {
     strategy.backtestSession(stockTicker, sessionDate, null);
     strategy.backtestSession(stockTicker, sessionDate, Collections.emptyList());
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findLatestByTickerAndEndDate(eq(stockTicker), any(), any()))
         .thenReturn(Collections.emptyList());
     strategy.backtestSession(
         stockTicker,
@@ -425,11 +417,10 @@ class Reversal411StrategyTest {
     when(strategyRunRepository.findByStrategyNameAndTickerAndEntryDate(
             "REVERSAL_4_1_1", stockTicker, today))
         .thenReturn(List.of());
-    List<IntradayPrice> onlyPriorDayCandles =
+    List<Price> onlyPriorDayCandles =
         List.of(
             buildCandle(stockTicker, today.minusDays(1), LocalTime.of(15, 15), "100.00", "99.00"));
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            eq(stockTicker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findLatestByTickerAndEndDate(eq(stockTicker), any(), any()))
         .thenReturn(onlyPriorDayCandles);
 
     strategy.execute(stockTicker, buildQuote(stockTicker, today, LocalTime.of(15, 20), "98.50"));
@@ -767,7 +758,7 @@ class Reversal411StrategyTest {
             "REVERSAL_4_1_1", ticker, today))
         .thenReturn(List.of());
 
-    List<IntradayPrice> candlesDesc = new ArrayList<>();
+    List<Price> candlesDesc = new ArrayList<>();
     candlesDesc.add(buildCandle(ticker, today, LocalTime.of(9, 15), todayOpen, todayOpen));
 
     LocalDate cursor = today.minusDays(1);
@@ -789,8 +780,7 @@ class Reversal411StrategyTest {
       cursor = cursor.minusDays(1);
     }
 
-    when(intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            eq(ticker), eq(Timeframe._15M.getValue()), any(), any()))
+    when(priceRepository.findLatestByTickerAndEndDate(eq(ticker), any(), any()))
         .thenReturn(candlesDesc);
   }
 
@@ -803,11 +793,10 @@ class Reversal411StrategyTest {
         .build();
   }
 
-  private IntradayPrice buildCandle(
+  private Price buildCandle(
       Ticker ticker, LocalDate date, LocalTime time, String open, String close) {
-    return IntradayPrice.builder()
+    return Price.builder()
         .ticker(ticker)
-        .timeframe(Timeframe._15M.getValue())
         .priceTime(date.atTime(time).atZone(MarketConfig.IST_ZONE).toOffsetDateTime())
         .priceOpen(new BigDecimal(open))
         .priceHigh(new BigDecimal(open).max(new BigDecimal(close)))

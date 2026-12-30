@@ -1,6 +1,5 @@
 package com.alphaflow.engine.strategies;
 
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.configs.MarketConfig;
 import com.alphaflow.engine.services.NotificationTemplateEngine;
 import com.alphaflow.engine.services.TelegramNotificationService;
@@ -8,11 +7,11 @@ import com.alphaflow.engine.services.TradingCalendarService;
 import com.alphaflow.engine.strategies.enums.StrategyExecutionMode;
 import com.alphaflow.engine.strategies.enums.StrategyTickerScope;
 import com.alphaflow.engine.strategies.model.Reversal411StrategyState;
-import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.StrategyRun;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import com.alphaflow.persistence.repositories.StrategyRunRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -64,7 +63,7 @@ public class Reversal411Strategy implements Strategy {
   private static final DateTimeFormatter DATE_TIME_FORMATTER =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-  private final IntradayPriceRepository intradayPriceRepository;
+  private final PriceRepository priceRepository;
   private final StrategyRunRepository strategyRunRepository;
   private final TelegramNotificationService notificationService;
   private final NotificationTemplateEngine notificationTemplateEngine;
@@ -73,13 +72,13 @@ public class Reversal411Strategy implements Strategy {
   private final ConcurrentMap<Long, Reversal411StrategyState> stateMap = new ConcurrentHashMap<>();
 
   public Reversal411Strategy(
-      IntradayPriceRepository intradayPriceRepository,
+      PriceRepository priceRepository,
       StrategyRunRepository strategyRunRepository,
       TelegramNotificationService notificationService,
       NotificationTemplateEngine notificationTemplateEngine,
       ObjectMapper objectMapper,
       TradeReturnCalculator tradeReturnCalculator) {
-    this.intradayPriceRepository = intradayPriceRepository;
+    this.priceRepository = priceRepository;
     this.strategyRunRepository = strategyRunRepository;
     this.notificationService = notificationService;
     this.notificationTemplateEngine = notificationTemplateEngine;
@@ -148,11 +147,10 @@ public class Reversal411Strategy implements Strategy {
   }
 
   @Override
-  public void backtestSession(
-      Ticker ticker, LocalDate sessionDate, List<IntradayPrice> sessionCandles) {
+  public void backtestSession(Ticker ticker, LocalDate sessionDate, List<Price> sessionCandles) {
     if (isEligibleTicker(ticker) && sessionCandles != null && !sessionCandles.isEmpty()) {
       BigDecimal dayOpen = sessionCandles.getFirst().getPriceOpen();
-      IntradayPrice lastCandle = sessionCandles.getLast();
+      Price lastCandle = sessionCandles.getLast();
       BigDecimal dayClose = lastCandle.getPriceClose();
 
       Reversal411StrategyState sessionState =
@@ -257,29 +255,29 @@ public class Reversal411Strategy implements Strategy {
   private Reversal411StrategyState buildInitialSessionState(Ticker ticker, LocalDate sessionDate) {
     OffsetDateTime endOfDay =
         sessionDate.atTime(LocalTime.MAX).atZone(MarketConfig.IST_ZONE).toOffsetDateTime();
-    List<IntradayPrice> recentCandlesDesc =
-        intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, Timeframe._15M.getValue(), endOfDay, PageRequest.of(0, CANDLE_FETCH_LIMIT));
+    List<Price> recentCandlesDesc =
+        priceRepository.findLatestByTickerAndEndDate(
+            ticker, endOfDay, PageRequest.of(0, CANDLE_FETCH_LIMIT));
 
     if (!recentCandlesDesc.isEmpty()) {
-      Map<LocalDate, List<IntradayPrice>> candlesByDate = new LinkedHashMap<>();
-      for (IntradayPrice candle : recentCandlesDesc) {
+      Map<LocalDate, List<Price>> candlesByDate = new LinkedHashMap<>();
+      for (Price candle : recentCandlesDesc) {
         LocalDate candleDate =
             candle.getPriceTime().atZoneSameInstant(MarketConfig.IST_ZONE).toLocalDate();
         candlesByDate.computeIfAbsent(candleDate, dateKey -> new ArrayList<>()).add(candle);
       }
 
-      List<IntradayPrice> todayCandles = candlesByDate.get(sessionDate);
+      List<Price> todayCandles = candlesByDate.get(sessionDate);
       if (todayCandles != null) {
-        todayCandles.sort(Comparator.comparing(IntradayPrice::getPriceTime));
+        todayCandles.sort(Comparator.comparing(Price::getPriceTime));
         BigDecimal todayOpen = todayCandles.getFirst().getPriceOpen();
 
         List<String> priorDayColors = new ArrayList<>();
-        for (Map.Entry<LocalDate, List<IntradayPrice>> entry : candlesByDate.entrySet()) {
+        for (Map.Entry<LocalDate, List<Price>> entry : candlesByDate.entrySet()) {
           if (entry.getKey().isBefore(sessionDate)
               && priorDayColors.size() < PRIOR_TRADING_DAYS_LOOKBACK) {
-            List<IntradayPrice> dayCandles = entry.getValue();
-            dayCandles.sort(Comparator.comparing(IntradayPrice::getPriceTime));
+            List<Price> dayCandles = entry.getValue();
+            dayCandles.sort(Comparator.comparing(Price::getPriceTime));
             BigDecimal open = dayCandles.getFirst().getPriceOpen();
             BigDecimal close = dayCandles.getLast().getPriceClose();
             priorDayColors.add(classifyCandle(open, close));

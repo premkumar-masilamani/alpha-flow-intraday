@@ -29,16 +29,16 @@ import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.launch.JobOperator;
 
-class IntradaySchedulerTest {
+class MarketSchedulerTest {
 
   private AngelOneConfig config;
   private AngelOneScripMasterManager scripMasterManager;
   private AngelOneWebSocketClient webSocketClient;
   private StrategyExecutionService strategyExecutionService;
   private JobOperator jobOperator;
-  private Job intradayCandleJob;
+  private Job candleJob;
   private Job liveQuoteJob;
-  private IntradayScheduler scheduler;
+  private MarketScheduler scheduler;
 
   @BeforeEach
   void setUp() {
@@ -52,16 +52,16 @@ class IntradaySchedulerTest {
     webSocketClient = mock(AngelOneWebSocketClient.class);
     strategyExecutionService = mock(StrategyExecutionService.class);
     jobOperator = mock(JobOperator.class);
-    intradayCandleJob = mock(Job.class);
+    candleJob = mock(Job.class);
     liveQuoteJob = mock(Job.class);
     scheduler =
-        new IntradayScheduler(
+        new MarketScheduler(
             config,
             scripMasterManager,
             webSocketClient,
             strategyExecutionService,
             jobOperator,
-            intradayCandleJob,
+            candleJob,
             liveQuoteJob);
   }
 
@@ -74,7 +74,7 @@ class IntradaySchedulerTest {
   void testRunScheduledCandleSync() throws Exception {
     scheduler.runScheduledCandleSync();
 
-    verify(jobOperator, times(1)).start(eq(intradayCandleJob), any(JobParameters.class));
+    verify(jobOperator, times(1)).start(eq(candleJob), any(JobParameters.class));
     verify(jobOperator, never()).start(eq(liveQuoteJob), any(JobParameters.class));
   }
 
@@ -116,23 +116,23 @@ class IntradaySchedulerTest {
     scheduler.runOnStartup();
 
     verify(scripMasterManager, times(1)).syncScripMaster();
-    verify(jobOperator, times(1)).start(eq(intradayCandleJob), any(JobParameters.class));
+    verify(jobOperator, times(1)).start(eq(candleJob), any(JobParameters.class));
     verify(strategyExecutionService, times(1)).runAllStrategiesOnStartup();
     verify(jobOperator, times(2)).start(eq(liveQuoteJob), any(JobParameters.class));
   }
 
   @Test
-  void testSyncIntradayCandlesExceptionHandled() throws Exception {
+  void testSyncCandlesExceptionHandled() throws Exception {
     doThrow(new RuntimeException("Simulated candle sync failure"))
         .when(jobOperator)
-        .start(eq(intradayCandleJob), any(JobParameters.class));
+        .start(eq(candleJob), any(JobParameters.class));
 
-    scheduler.syncIntradayCandles();
-    verify(jobOperator, times(1)).start(eq(intradayCandleJob), any(JobParameters.class));
+    scheduler.syncCandles();
+    verify(jobOperator, times(1)).start(eq(candleJob), any(JobParameters.class));
   }
 
   @Test
-  void testSyncIntradayCandlesConcurrentSkipped() throws Exception {
+  void testSyncCandlesConcurrentSkipped() throws Exception {
     CountDownLatch startLatch = new CountDownLatch(1);
     CountDownLatch finishLatch = new CountDownLatch(1);
 
@@ -143,25 +143,25 @@ class IntradaySchedulerTest {
               return mock(JobExecution.class);
             })
         .when(jobOperator)
-        .start(eq(intradayCandleJob), any(JobParameters.class));
+        .start(eq(candleJob), any(JobParameters.class));
 
-    Thread thread = new Thread(scheduler::syncIntradayCandles);
+    Thread thread = new Thread(scheduler::syncCandles);
     thread.start();
 
     startLatch.await(2, TimeUnit.SECONDS);
-    scheduler.syncIntradayCandles();
+    scheduler.syncCandles();
 
     finishLatch.countDown();
     thread.join(2000);
 
-    verify(jobOperator, times(1)).start(eq(intradayCandleJob), any(JobParameters.class));
+    verify(jobOperator, times(1)).start(eq(candleJob), any(JobParameters.class));
   }
 
   @Test
   void testLiveQuoteUpdateExecutesDuringMarketHours() throws Exception {
     scheduler.runLiveQuoteUpdate();
 
-    verify(jobOperator, never()).start(eq(intradayCandleJob), any(JobParameters.class));
+    verify(jobOperator, never()).start(eq(candleJob), any(JobParameters.class));
     verify(jobOperator, times(1)).start(eq(liveQuoteJob), any(JobParameters.class));
   }
 

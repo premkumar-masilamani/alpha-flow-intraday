@@ -21,18 +21,9 @@ class SequenceBatchConfigTest {
 
   private static Stream<Arguments> sequenceEntityConfigurations() {
     return Stream.of(
-        Arguments.of(
-            IntradayPrice.class,
-            "intradayPriceId",
-            "intraday_prices_seq_gen",
-            "intraday_prices_intraday_price_id_seq"),
+        Arguments.of(Price.class, "priceId", "prices_seq_gen", "prices_price_id_seq"),
         Arguments.of(
             LiveQuote.class, "liveQuoteId", "live_quotes_seq_gen", "live_quotes_live_quote_id_seq"),
-        Arguments.of(
-            IntradayIndicator.class,
-            "intradayIndicatorId",
-            "intraday_indicators_seq_gen",
-            "intraday_indicators_intraday_indicator_id_seq"),
         Arguments.of(
             AngelOneScrip.class,
             "scripId",

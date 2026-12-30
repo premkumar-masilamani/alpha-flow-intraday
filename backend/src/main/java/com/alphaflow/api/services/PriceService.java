@@ -1,14 +1,13 @@
 package com.alphaflow.api.services;
 
 import com.alphaflow.api.dtos.OhlcvDto;
-import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.common.mappers.OhlcvMapper;
 import com.alphaflow.engine.configs.MarketConfig;
-import com.alphaflow.persistence.entities.IntradayPrice;
 import com.alphaflow.persistence.entities.LiveQuote;
+import com.alphaflow.persistence.entities.Price;
 import com.alphaflow.persistence.entities.Ticker;
-import com.alphaflow.persistence.repositories.IntradayPriceRepository;
 import com.alphaflow.persistence.repositories.LiveQuoteRepository;
+import com.alphaflow.persistence.repositories.PriceRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -27,30 +26,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @Slf4j
-public class IntradayPriceService {
+public class PriceService {
 
-  private final IntradayPriceRepository intradayPriceRepository;
+  private final PriceRepository priceRepository;
   private final LiveQuoteRepository liveQuoteRepository;
 
-  public IntradayPriceService(
-      IntradayPriceRepository intradayPriceRepository, LiveQuoteRepository liveQuoteRepository) {
-    this.intradayPriceRepository = intradayPriceRepository;
+  public PriceService(PriceRepository priceRepository, LiveQuoteRepository liveQuoteRepository) {
+    this.priceRepository = priceRepository;
     this.liveQuoteRepository = liveQuoteRepository;
   }
 
-  public List<OhlcvDto> getIntradayPrice(
-      Ticker ticker, Timeframe timeframe, LocalDate endDate, int page, int size) {
+  public List<OhlcvDto> getPrices(Ticker ticker, LocalDate endDate, int page, int size) {
     ZoneId marketZone = MarketConfig.IST_ZONE;
     OffsetDateTime endDateTime =
         endDate.atTime(LocalTime.MAX).atZone(marketZone).toOffsetDateTime();
-    List<IntradayPrice> persistedPrices =
-        intradayPriceRepository.findLatestByTickerAndTimeframeAndEndDate(
-            ticker, timeframe.getValue(), endDateTime, PageRequest.of(page, size));
+    List<Price> persistedPrices =
+        priceRepository.findLatestByTickerAndEndDate(
+            ticker, endDateTime, PageRequest.of(page, size));
 
     List<OhlcvDto> candles =
         new ArrayList<>(
             persistedPrices.stream()
-                .sorted(Comparator.comparing(IntradayPrice::getPriceTime))
+                .sorted(Comparator.comparing(Price::getPriceTime))
                 .map(OhlcvMapper::toDto)
                 .toList());
 

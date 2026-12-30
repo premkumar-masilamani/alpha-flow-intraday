@@ -12,13 +12,13 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @EnableAsync
 @ConfigurationPropertiesScan
-public class AlphaFlowIntradayApp {
+public class AlphaFlowApp {
 
-  private static final Logger logger = LoggerFactory.getLogger(AlphaFlowIntradayApp.class);
+  private static final Logger logger = LoggerFactory.getLogger(AlphaFlowApp.class);
 
   public static void main(String[] args) {
-    logger.info("Starting Alpha Flow Intraday Application...");
-    SpringApplication.run(AlphaFlowIntradayApp.class, args);
-    logger.info("Alpha Flow Intraday Application started successfully.");
+    logger.info("Starting Alpha Flow Application...");
+    SpringApplication.run(AlphaFlowApp.class, args);
+    logger.info("Alpha Flow Application started successfully.");
   }
 }

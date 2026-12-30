@@ -49,12 +49,12 @@ database/          # Postgres 16 / Docker / migrate
 - **PR conventions**: One logical change per PR. Never push directly to main.
 
 ## Key Invariants & Learnings
-- **Intraday Engine Independence**: `alpha-flow-intraday` operates exclusively on 15M candles (`intraday_prices`), `live_quotes`, `tickers`, `market_holidays`, and `strategy_runs`. There is no `daily_prices` table; previous day high (PDH), low (PDL), and close (PDC) are computed directly from the prior trading day's 15-minute candles via `intradayPriceRepository.findByTickerAndTimeframeAndPriceTimeBetweenOrderByPriceTimeAsc`.
+- **15M Engine Independence**: `alpha-flow` operates exclusively on 15M candles (`prices`), `live_quotes`, `tickers`, `market_holidays`, and `strategy_runs`. There is no `daily_prices` table; previous day high (PDH), low (PDL), and close (PDC) are computed directly from the prior trading day's 15-minute candles via `priceRepository.findByTickerAndPriceTimeBetweenOrderByPriceTimeAsc`.
 - **Dedicated Port Alignments**:
   - Backend: `8081`
   - Frontend: `5176` (Vite, strictPort, proxying `/api` -> `http://localhost:8081`)
   - PostgreSQL Database: `5433` (Database name: `alphaflow_intraday`)
-- **Single-Screen Intraday UI**: The root screen directly displays the 15-minute trading dashboard with session traversal (`<` and `>`), 15M candlestick chart, PriceSummaryBanner, and market status badge. Tab switchers and swing/positional modals are removed.
+- **Single-Screen 15M UI**: The root screen directly displays the 15-minute trading dashboard with session traversal (`<` and `>`), 15M candlestick chart, PriceSummaryBanner, and market status badge. Tab switchers and swing/positional modals are removed.
 - **Sleep Prevention (`make run`)**: On macOS, `make` and `make run` wrap `mprocs` with `caffeinate -is` to prevent system sleep while allowing display sleep.
 - **Trade-Based `strategy_runs` Persistence**: `strategy_runs` stores one row per trade (`entry_date`, `exit_date`, `direction`, `entry_price`, `exit_price`, `status`), keyed by `(strategy_name, ticker_id, entry_date, direction)`. Insert rows on entry (`OPEN`), update the same row on exit (`CLOSED`), and store intraday timestamps in `state` JSONB.
 - **Wide Indicator Persistence (`indicator_values`)**: `indicator_values` stores one row per `(ticker_id, price_time)` with a composite primary key and dedicated `REAL` and `SMALLINT` columns. Keep Java domain types as `BigDecimal` via `RealBigDecimalConverter`, implement `Persistable` on composite-key entities to avoid N+1 `SELECT` checks during `saveAll`, and log warnings in `IndicatorPrecisionGuard` when `REAL` conversion loss exceeds `0.01`.
