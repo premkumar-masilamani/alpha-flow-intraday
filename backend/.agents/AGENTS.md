@@ -208,7 +208,7 @@ if (dailyBars.size() >= MIN_BARS) {
 - **15M Bucket Gating and Indicator Read Parity (`TripleSuperTrendStrategy`)**:
   - Gate live `execute(...)` calls from the 1-minute WebSocket `live_quotes` pipeline to 15-minute IST bucket transitions so each finalized candle and `indicator_values` row evaluates once.
   - Use `IndicatorValueRepository.findSeriesBetween(...)` in `backtestSession(...)` for single-query bulk loading, and use `findLatestByTickerIdAndEndTime(...)` for cold-start regime warm-up.
-  - Fill `ST3` magnet `TP` exits at `min(Open, ST3)` for `SHORT` and `max(Open, ST3)` for `LONG` so overnight gap opens record accurate exit prices.
+  - Fill `ST3` close-break `TP` exits at the 15-minute candle `Close` (`dir3 == -1` for `SHORT`, `dir3 == +1` for `LONG`).
 - **In-Progress Candle Synthesis from Snapshot Quotes**:
   - When combining finalized candles from `prices` with the latest quote snapshot from `live_quotes`, merge whenever `candles.isEmpty()` or the quote timestamp is after the latest candle's timestamp (`liveQuote.getQuoteTime().isAfter(candles.getLast().priceDate())`). Floor the quote timestamp in the ticker's market timezone to the 15-minute boundary (`(minute / 15) * 15`). Append a new candle when the bucket exceeds the latest closed candle's timestamp, or update `high`/`low`/`close` in-place when matching the latest bucket.
 - **Batched Live Quote Polling and Bulk Upsert**:

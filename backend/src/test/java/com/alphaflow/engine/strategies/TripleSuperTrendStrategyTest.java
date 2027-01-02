@@ -188,7 +188,7 @@ class TripleSuperTrendStrategyTest {
             "2580",
             (short) -1,
             "2518",
-            (short) 1);
+            (short) -1);
 
     when(indicatorValueRepository.findSeriesBetween(eq((short) 1), any(), any()))
         .thenReturn(List.of(ind1, ind2, ind3))
@@ -214,15 +214,15 @@ class TripleSuperTrendStrategyTest {
     verify(strategyRunRepository, times(2)).save(savedCaptor.capture());
     StrategyRun closedRun = savedCaptor.getValue();
     assertEquals(DAY_TWO, closedRun.getExitDate());
-    assertEquals(new BigDecimal("2518.00"), closedRun.getExitPrice());
+    assertEquals(new BigDecimal("2522.00"), closedRun.getExitPrice());
     assertEquals("TP", closedRun.getState().get("exitType"));
-    assertEquals("ST3_MAGNET_TOUCH", closedRun.getState().get("exitReason"));
+    assertEquals("ST3_CLOSE_BREAK", closedRun.getState().get("exitReason"));
     assertEquals(new BigDecimal("29.00"), closedRun.getState().get("maxFavorableExcursionPts"));
     verifyNoInteractions(notificationService);
   }
 
   @Test
-  void backtestSession_singleBarBullDoubleBreakAndGapAboveSt3_closesTpAtOpen() {
+  void backtestSession_singleBarBullDoubleBreakAndSt3CloseBreak_closesTpAtClose() {
     Price bar1 =
         buildCandle(indexTicker, DAY_ONE, LocalTime.of(10, 0), "24100", "24110", "24050", "24060");
     Price bar2 =
@@ -299,7 +299,7 @@ class TripleSuperTrendStrategyTest {
             "24100",
             (short) 1,
             "24220",
-            (short) -1);
+            (short) 1);
     when(indicatorValueRepository.findSeriesBetween(eq((short) 2), any(), any()))
         .thenReturn(List.of(day2GapInd));
 
@@ -307,8 +307,9 @@ class TripleSuperTrendStrategyTest {
 
     verify(strategyRunRepository, times(2)).save(savedCaptor.capture());
     StrategyRun closedRun = savedCaptor.getValue();
-    assertEquals(new BigDecimal("24250.00"), closedRun.getExitPrice());
+    assertEquals(new BigDecimal("24280.00"), closedRun.getExitPrice());
     assertEquals("TP", closedRun.getState().get("exitType"));
+    assertEquals("ST3_CLOSE_BREAK", closedRun.getState().get("exitReason"));
   }
 
   @Test
@@ -477,62 +478,53 @@ class TripleSuperTrendStrategyTest {
   }
 
   @Test
-  void backtestSession_entryBarTouchesSt3_skipsEntryAndSetsNeutral() {
-    Price bullBar =
-        buildCandle(stockTicker, DAY_ONE, LocalTime.of(10, 0), "100", "105", "99", "104");
-    Price shortTouchBar =
-        buildCandle(stockTicker, DAY_ONE, LocalTime.of(10, 15), "104", "105", "84", "90");
-    Price bearBar = buildCandle(stockTicker, DAY_ONE, LocalTime.of(10, 30), "90", "92", "85", "86");
-    Price longTouchBar =
-        buildCandle(stockTicker, DAY_ONE, LocalTime.of(10, 45), "86", "125", "85", "110");
+  void backtestSession_wickBelowSt3WithoutClose_holdsPositionOpen() {
+    Price bar1 =
+        buildCandle(stockTicker, DAY_ONE, LocalTime.of(10, 0), "2580", "2600", "2575", "2595");
+    Price bar2 =
+        buildCandle(stockTicker, DAY_ONE, LocalTime.of(10, 15), "2595", "2596", "2540", "2544");
+    Price wickBar =
+        buildCandle(stockTicker, DAY_ONE, LocalTime.of(10, 30), "2544", "2545", "2500", "2525");
 
     IndicatorValue ind1 =
         buildIndicator(
             stockTicker,
-            bullBar.getPriceTime(),
-            "100",
+            bar1.getPriceTime(),
+            "2572",
             (short) 1,
-            "98",
+            "2550",
             (short) 1,
-            "85",
+            "2518",
             (short) 1);
     IndicatorValue ind2 =
         buildIndicator(
             stockTicker,
-            shortTouchBar.getPriceTime(),
-            "105",
+            bar2.getPriceTime(),
+            "2586",
             (short) -1,
-            "107",
+            "2590",
             (short) -1,
-            "85",
+            "2518",
             (short) 1);
-    IndicatorValue ind3 =
+    IndicatorValue wickInd =
         buildIndicator(
             stockTicker,
-            bearBar.getPriceTime(),
-            "95",
+            wickBar.getPriceTime(),
+            "2580",
             (short) -1,
-            "98",
+            "2585",
             (short) -1,
-            "120",
-            (short) -1);
-    IndicatorValue ind4 =
-        buildIndicator(
-            stockTicker,
-            longTouchBar.getPriceTime(),
-            "84",
-            (short) 1,
-            "82",
-            (short) 1,
-            "120",
-            (short) -1);
+            "2518",
+            (short) 1);
 
     when(indicatorValueRepository.findSeriesBetween(eq((short) 1), any(), any()))
-        .thenReturn(List.of(ind1, ind2, ind3, ind4));
+        .thenReturn(List.of(ind1, ind2, wickInd));
 
-    strategy.backtestSession(
-        stockTicker, DAY_ONE, List.of(bullBar, shortTouchBar, bearBar, longTouchBar));
-    verify(strategyRunRepository, never()).save(any());
+    strategy.backtestSession(stockTicker, DAY_ONE, List.of(bar1, bar2, wickBar));
+
+    ArgumentCaptor<StrategyRun> savedCaptor = ArgumentCaptor.forClass(StrategyRun.class);
+    verify(strategyRunRepository, times(1)).save(savedCaptor.capture());
+    assertEquals("SHORT", savedCaptor.getValue().getDirection());
   }
 
   @Test
@@ -750,9 +742,9 @@ class TripleSuperTrendStrategyTest {
             "102",
             (short) -1,
             "105",
-            (short) -1,
+            (short) 1,
             "90",
-            (short) 1);
+            (short) -1);
     when(indicatorValueRepository.findSeriesBetween(eq((short) 1), any(), any()))
         .thenReturn(List.of(nextInd));
 
@@ -760,7 +752,7 @@ class TripleSuperTrendStrategyTest {
 
     ArgumentCaptor<StrategyRun> savedCaptor = ArgumentCaptor.forClass(StrategyRun.class);
     verify(strategyRunRepository, times(1)).save(savedCaptor.capture());
-    assertEquals(new BigDecimal("90.00"), savedCaptor.getValue().getExitPrice());
+    assertEquals(new BigDecimal("88.00"), savedCaptor.getValue().getExitPrice());
     assertEquals("TP", savedCaptor.getValue().getState().get("exitType"));
   }
 
@@ -802,7 +794,7 @@ class TripleSuperTrendStrategyTest {
             "2585",
             (short) -1,
             "2518",
-            (short) 1);
+            (short) -1);
 
     when(priceRepository.findFirstByTickerOrderByPriceTimeDesc(stockTicker))
         .thenReturn(Optional.of(bar1))

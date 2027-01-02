@@ -43,7 +43,7 @@ public class TripleSuperTrendStrategy implements Strategy {
   private static final String DIRECTION_LONG = "LONG";
   private static final String EXIT_TYPE_TP = "TP";
   private static final String EXIT_TYPE_SL = "SL";
-  private static final String EXIT_REASON_ST3_TOUCH = "ST3_MAGNET_TOUCH";
+  private static final String EXIT_REASON_ST3_CLOSE = "ST3_CLOSE_BREAK";
   private static final String EXIT_REASON_ST2_FLIP = "ST2_FLIP_SL";
   private static final String KEY_CONFIRM_1_TIME = "confirm1Time";
   private static final String KEY_CONFIRM_1_CLOSE = "confirm1Close";
@@ -333,7 +333,6 @@ public class TripleSuperTrendStrategy implements Strategy {
     short dir1 = indicatorRow.getSupertrendClose211Dir();
     short dir2 = indicatorRow.getSupertrendClose142Dir();
     short dir3 = indicatorRow.getSupertrendClose73Dir();
-    BigDecimal st3Value = indicatorRow.getSupertrendClose73Val();
     TripleSuperTrendRegime regime = state.getRegime();
 
     if (isAllBullish(dir1, dir2, dir3)) {
@@ -357,54 +356,10 @@ public class TripleSuperTrendStrategy implements Strategy {
       state.setConfirm1Time(candle.getPriceTime());
       state.setConfirm1Close(scalePrice(candle.getPriceClose()));
     } else if (isBearEntryCandidate(regime, dir1, dir2, dir3)) {
-      handleBearEntryCandidate(ticker, state, candle, indicatorRow, st3Value, barDate, notifyLive);
-    } else if (isBullEntryCandidate(regime, dir1, dir2, dir3)) {
-      handleBullEntryCandidate(ticker, state, candle, indicatorRow, st3Value, barDate, notifyLive);
-    } else {
-      state.setRegime(TripleSuperTrendRegime.NEUTRAL);
-      clearConfirm1(state);
-    }
-  }
-
-  private void handleBearEntryCandidate(
-      Ticker ticker,
-      TripleSuperTrendStrategyState state,
-      Price candle,
-      IndicatorValue indicatorRow,
-      BigDecimal st3Value,
-      LocalDate barDate,
-      boolean notifyLive) {
-    if (candle.getPriceLow().compareTo(st3Value) > 0) {
       openTrade(ticker, state, candle, indicatorRow, barDate, DIRECTION_SHORT, notifyLive);
-    } else {
-      log.debug(
-          "Ticker {}: Skipping SHORT entry at {} because low {} already touched ST3 {}.",
-          ticker.getTickerSymbol(),
-          candle.getPriceTime(),
-          candle.getPriceLow(),
-          st3Value);
-      state.setRegime(TripleSuperTrendRegime.NEUTRAL);
-      clearConfirm1(state);
-    }
-  }
-
-  private void handleBullEntryCandidate(
-      Ticker ticker,
-      TripleSuperTrendStrategyState state,
-      Price candle,
-      IndicatorValue indicatorRow,
-      BigDecimal st3Value,
-      LocalDate barDate,
-      boolean notifyLive) {
-    if (candle.getPriceHigh().compareTo(st3Value) < 0) {
+    } else if (isBullEntryCandidate(regime, dir1, dir2, dir3)) {
       openTrade(ticker, state, candle, indicatorRow, barDate, DIRECTION_LONG, notifyLive);
     } else {
-      log.debug(
-          "Ticker {}: Skipping LONG entry at {} because high {} already touched ST3 {}.",
-          ticker.getTickerSymbol(),
-          candle.getPriceTime(),
-          candle.getPriceHigh(),
-          st3Value);
       state.setRegime(TripleSuperTrendRegime.NEUTRAL);
       clearConfirm1(state);
     }
@@ -516,13 +471,12 @@ public class TripleSuperTrendStrategy implements Strategy {
     BigDecimal favorablePts = state.getEntryPrice().subtract(candle.getPriceLow());
     updateMaxFavorable(state, favorablePts);
 
-    BigDecimal st3Value = indicatorRow.getSupertrendClose73Val();
     short dir1 = indicatorRow.getSupertrendClose211Dir();
     short dir2 = indicatorRow.getSupertrendClose142Dir();
     short dir3 = indicatorRow.getSupertrendClose73Dir();
 
-    if (candle.getPriceLow().compareTo(st3Value) <= 0) {
-      BigDecimal exitPrice = scalePrice(candle.getPriceOpen().min(st3Value));
+    if (dir3 == BEARISH) {
+      BigDecimal exitPrice = scalePrice(candle.getPriceClose());
       closeTrade(
           ticker,
           state,
@@ -530,7 +484,7 @@ public class TripleSuperTrendStrategy implements Strategy {
           barDate,
           exitPrice,
           EXIT_TYPE_TP,
-          EXIT_REASON_ST3_TOUCH,
+          EXIT_REASON_ST3_CLOSE,
           dir1,
           dir2,
           dir3,
@@ -562,13 +516,12 @@ public class TripleSuperTrendStrategy implements Strategy {
     BigDecimal favorablePts = candle.getPriceHigh().subtract(state.getEntryPrice());
     updateMaxFavorable(state, favorablePts);
 
-    BigDecimal st3Value = indicatorRow.getSupertrendClose73Val();
     short dir1 = indicatorRow.getSupertrendClose211Dir();
     short dir2 = indicatorRow.getSupertrendClose142Dir();
     short dir3 = indicatorRow.getSupertrendClose73Dir();
 
-    if (candle.getPriceHigh().compareTo(st3Value) >= 0) {
-      BigDecimal exitPrice = scalePrice(candle.getPriceOpen().max(st3Value));
+    if (dir3 == BULLISH) {
+      BigDecimal exitPrice = scalePrice(candle.getPriceClose());
       closeTrade(
           ticker,
           state,
@@ -576,7 +529,7 @@ public class TripleSuperTrendStrategy implements Strategy {
           barDate,
           exitPrice,
           EXIT_TYPE_TP,
-          EXIT_REASON_ST3_TOUCH,
+          EXIT_REASON_ST3_CLOSE,
           dir1,
           dir2,
           dir3,
