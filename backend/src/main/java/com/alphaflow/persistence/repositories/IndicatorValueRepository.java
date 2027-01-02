@@ -6,6 +6,7 @@ import com.alphaflow.persistence.projections.IndicatorColumnMaxTimeProjection;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +14,18 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface IndicatorValueRepository extends JpaRepository<IndicatorValue, IndicatorValueId> {
+
+  @Query(
+      """
+      SELECT v FROM IndicatorValue v
+      WHERE v.id.tickerId = :tickerId
+        AND v.id.priceTime < :endTime
+      ORDER BY v.id.priceTime DESC
+      """)
+  List<IndicatorValue> findLatestByTickerIdAndEndTime(
+      @Param("tickerId") Short tickerId,
+      @Param("endTime") OffsetDateTime endTime,
+      Pageable pageable);
 
   @Query(
       """
