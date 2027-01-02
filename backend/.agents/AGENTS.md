@@ -205,6 +205,10 @@ if (dailyBars.size() >= MIN_BARS) {
   - `StrategyApiService` maps `StrategySummaryDto.backtestEligible` from `isBacktestEnabled()` to keep REST clients compatible.
 - **Late-Session Gating and Multi-Day 15M Synthesis (`Reversal411Strategy`)**:
   - Gate late-session strategies inside `execute(...)` (such as `15:15:00` to `15:30:00` IST) before querying the database, synthesize prior daily Open and Close prices from `prices` once per session in `stateMap`, and set `strategy_runs.notification` to `true` after dispatch to prevent duplicate alerts.
+- **15M Bucket Gating and Indicator Read Parity (`TripleSuperTrendStrategy`)**:
+  - Gate live `execute(...)` calls from the 1-minute WebSocket `live_quotes` pipeline to 15-minute IST bucket transitions so each finalized candle and `indicator_values` row evaluates once.
+  - Use `IndicatorValueRepository.findSeriesBetween(...)` in `backtestSession(...)` for single-query bulk loading, and use `findLatestByTickerIdAndEndTime(...)` for cold-start regime warm-up.
+  - Fill `ST3` magnet `TP` exits at `min(Open, ST3)` for `SHORT` and `max(Open, ST3)` for `LONG` so overnight gap opens record accurate exit prices.
 - **In-Progress Candle Synthesis from Snapshot Quotes**:
   - When combining finalized candles from `prices` with the latest quote snapshot from `live_quotes`, merge whenever `candles.isEmpty()` or the quote timestamp is after the latest candle's timestamp (`liveQuote.getQuoteTime().isAfter(candles.getLast().priceDate())`). Floor the quote timestamp in the ticker's market timezone to the 15-minute boundary (`(minute / 15) * 15`). Append a new candle when the bucket exceeds the latest closed candle's timestamp, or update `high`/`low`/`close` in-place when matching the latest bucket.
 - **Batched Live Quote Polling and Bulk Upsert**:
